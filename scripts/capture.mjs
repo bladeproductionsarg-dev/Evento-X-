@@ -27,6 +27,9 @@ await page.screenshot({
 });
 await page.getByRole("link", { name: "Progreso", exact: true }).click();
 await page.screenshot({ path: "output/evento-x-progreso.png", fullPage: true });
+await page.getByRole('link', { name: 'Racha', exact: true }).click();
+await page.getByRole('heading', { name: 'Tu racha', exact: true }).waitFor();
+await page.screenshot({ path: 'output/evento-x-racha.png', fullPage: true });
 await context.close();
 const desktop = await browser.newPage({
   viewport: { width: 1440, height: 1100 },
