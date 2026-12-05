@@ -577,14 +577,36 @@ main {
 .nav-item[aria-current="page"] .icon {
   filter: drop-shadow(0 0 7px #bc64ff88);
 }
-.nav-item[aria-current="page"]:before {
+.bottom-nav::before {
   content: "";
   position: absolute;
+  pointer-events: none;
   top: 0;
+  left: calc(8px + (100% - 16px) * (var(--tab, 0) + .5) / 5 - 13px);
   width: 26px;
   height: 2px;
   background: #c277ff;
   box-shadow: 0 0 12px #b85cff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-nav::before { transition: left 200ms cubic-bezier(.2,.75,.25,1); }
+  .nav-item .icon { transition: transform 180ms ease-out; }
+  .nav-item[aria-current="page"] .icon { transform: translateY(-2px); }
+  .button, .set-check, .timer-control { transition: transform 110ms ease-out; }
+  .button:active:not(:disabled), .set-check:active, .timer-control:active {
+    transform: scale(.975);
+  }
+  .just-completed .icon { animation: confirm-series 230ms ease-out; }
+  dialog[open] { animation: open-dialog 160ms ease-out; }
+  @keyframes confirm-series {
+    0% { opacity: .45; transform: scale(.72); }
+    65% { transform: scale(1.12); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes open-dialog {
+    from { opacity: .4; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 .nav-item:hover {
   background: #9c4bf310;

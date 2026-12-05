@@ -58,11 +58,11 @@ jobs:
       - name: Verificar el APK y preparar descarga
         run: |
           mkdir -p download
-          cp android/app/build/outputs/apk/debug/app-debug.apk download/evento-x-v0.2.0.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose download/evento-x-v0.2.0.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging download/evento-x-v0.2.0.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk download/evento-x-v0.2.1.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose download/evento-x-v0.2.1.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging download/evento-x-v0.2.1.apk
           cd download
-          sha256sum evento-x-v0.2.0.apk > SHA256SUMS.txt
+          sha256sum evento-x-v0.2.1.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
           name: Evento-X-Android-APK
@@ -73,8 +73,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="android-v0.2.0-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" download/evento-x-v0.2.0.apk download/SHA256SUMS.txt \
+          TAG="android-v0.2.1-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" download/evento-x-v0.2.1.apk download/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Evento X 0.2.0 - Android (prueba ${GITHUB_RUN_NUMBER})" \
+            --title "Evento X 0.2.1 - Android (prueba ${GITHUB_RUN_NUMBER})" \
             --notes-file docs/android-release.md

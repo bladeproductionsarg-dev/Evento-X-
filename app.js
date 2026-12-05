@@ -196,8 +196,22 @@ function renderProfile() {
   const platformRow = isNative
     ? `<div class="setting-row setting-static">${icon("check")}<div><strong>Evento X para Android</strong><p>Instalada en tu teléfono. Lista para entrenar sin conexión.</p></div></div>`
     : `<a class="setting-row" href="https://github.com/bladeproductionsarg-dev/Evento-X-/releases" target="_blank" rel="noopener noreferrer">${icon("download")}<div><strong>Descargar para Android</strong><p>Instalá Evento X desde el APK de la última versión.</p></div>${icon("chevron")}</a>`;
-  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión de prueba. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.2.0</p>`;
+  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión de prueba. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.2.1</p>`;
 }
+
+const tabs = [
+  ["inicio", "Inicio", "home"],
+  ["rutina", "Rutina", "dumbbell"],
+  ["racha", "Racha", "flame"],
+  ["progreso", "Progreso", "chart"],
+  ["perfil", "Perfil", "user"],
+];
+const nav = document.querySelector(".bottom-nav");
+nav.innerHTML = tabs.map(([target, title, glyph]) =>
+  `<a class="nav-item" href="#${target}">${icon(glyph)}<span>${title}</span></a>`
+).join("");
+let previousTab = -1;
+const motionAllowed = matchMedia("(prefers-reduced-motion: no-preference)");
 
 function render({ focus = false } = {}) {
   const route = currentRoute();
@@ -214,18 +228,20 @@ function render({ focus = false } = {}) {
       ),
   };
   main.innerHTML = screens[route]();
-  document.querySelector(".bottom-nav").innerHTML = [
-    ["inicio", "Inicio", "home"],
-    ["rutina", "Rutina", "dumbbell"],
-    ["racha", "Racha", "flame"],
-    ["progreso", "Progreso", "chart"],
-    ["perfil", "Perfil", "user"],
-  ]
-    .map(
-      ([target, title, glyph]) =>
-        `<a class="nav-item" href="#${target}" ${route === target ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${title}</span></a>`,
-    )
-    .join("");
+  const tab = tabs.findIndex(([target]) => target === route);
+  if (tab !== previousTab) {
+    nav.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    nav.children[tab].setAttribute("aria-current", "page");
+    nav.style.setProperty("--tab", tab);
+    if (previousTab >= 0 && motionAllowed.matches) {
+      main.getAnimations().forEach(animation => animation.cancel());
+      main.animate([
+        { opacity: 0.65, transform: `translateX(${Math.sign(tab - previousTab) * 8}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ], { duration: 180, easing: "cubic-bezier(.2,.75,.25,1)" });
+    }
+    previousTab = tab;
+  }
   document.title = `Evento X — ${{ inicio: "Inicio", rutina: "Entrenamiento", racha: "Tu racha", progreso: "Tu progreso", perfil: "Tu espacio" }[route]}`;
   updateTimer();
   if (focus) {
@@ -365,9 +381,9 @@ main.addEventListener("click", async (event) => {
     const scroll = window.scrollY;
     render();
     window.scrollTo(0, scroll);
-    main
-      .querySelector(`[data-action="toggle-set"][data-index="${index}"]`)
-      ?.focus({ preventScroll: true });
+    const check = main.querySelector(`[data-action="toggle-set"][data-index="${index}"]`);
+    check.focus({ preventScroll: true });
+    if (done) check.classList.add("just-completed");
     toast(
       done
         ? `Serie ${index + 1} guardada. Buen trabajo.`

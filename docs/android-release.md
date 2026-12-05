@@ -1,6 +1,6 @@
-Primera versión descargable de Evento X para uso personal en Android.
+Evento X Preview 0.2.1 incluye transiciones entre pestañas, respuesta al tacto y confirmación animada de series. Se instala junto a la edición 0.2.0 y guarda sus datos por separado.
 
-1. Desde tu Pixel, descargá **evento-x-v0.2.0.apk** en los archivos de esta versión.
+1. Desde tu Pixel, descargá **evento-x-v0.2.1.apk** en los archivos de esta versión.
 2. Abrí el archivo. Si Android lo pide, habilitá la instalación desde esa aplicación y confirmá **Instalar**.
 3. Abrí **Evento X** desde su icono. No hace falta mantener una computadora encendida ni abrir una página.
 
