@@ -49,7 +49,7 @@ jobs:
       - name: Preparar Android SDK
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager 'platforms;android-37' 'build-tools;37.0.0'
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Compilar el APK de prueba
         working-directory: android
         run: |
@@ -59,8 +59,8 @@ jobs:
         run: |
           mkdir -p download
           cp android/app/build/outputs/apk/debug/app-debug.apk download/evento-x-v0.2.0.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose download/evento-x-v0.2.0.apk
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging download/evento-x-v0.2.0.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose download/evento-x-v0.2.0.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging download/evento-x-v0.2.0.apk
           cd download
           sha256sum evento-x-v0.2.0.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7

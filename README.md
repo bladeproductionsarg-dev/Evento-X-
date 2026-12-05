@@ -52,7 +52,7 @@ npm run android:sync
 npm run android:open
 ```
 
-El proyecto nativo está en `android/`. Compilación por terminal con Java 21 y Android SDK 37:
+El proyecto nativo está en `android/`. Compilación por terminal con Java 21 y Android SDK 36:
 
 ```sh
 cd android
