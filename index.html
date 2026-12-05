@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#09080f" />
+    <meta
+      name="description"
+      content="Tu espacio personal de entrenamiento. Rutinas, series y progreso con la identidad de Evento X."
+    />
+    <title>Evento X — Tu espacio de entrenamiento</title>
+    <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Ir al contenido</a>
+    <div id="splash" class="splash" aria-hidden="true">
+      <div class="splash-core">
+        <div class="glitch-logo">
+          <span></span><span></span><span></span><i></i>
+        </div>
+        <p>EVENTO <strong>X</strong></p>
+        <span class="splash-subtitle">TU PRÓXIMO NIVEL</span>
+        <div class="boot-line"></div>
+      </div>
+    </div>
+    <aside class="desktop-story" aria-label="Evento X">
+      <a class="desktop-brand" href="#inicio"
+        ><span class="x-mark" aria-hidden="true"></span>EVENTO X</a
+      >
+      <div class="story-body">
+        <span class="eyebrow">TU ESPACIO. TU EVOLUCIÓN.</span>
+        <h1>La próxima<br />versión de vos<br /><em>empieza acá.</em></h1>
+        <p>Entrená con intención.<br />Hacé visible tu progreso.</p>
+        <div class="story-rule"></div>
+        <span class="story-note">PERSONAL TRAINING SPACE / 01</span>
+      </div>
+      <div class="story-footer">
+        <span class="status-dot"></span> DISCIPLINA EN MOVIMIENTO
+      </div>
+    </aside>
+    <div class="app-shell">
+      <header class="app-header">
+        <a class="brand" href="#inicio" aria-label="Evento X, inicio"
+          ><span class="x-mark" aria-hidden="true"></span>EVENTO X</a
+        ><a
+          class="avatar"
+          href="#perfil"
+          aria-label="Ir a mi espacio"
+          id="profile-link"
+        ></a>
+      </header>
+      <main id="main" tabindex="-1"></main>
+      <nav class="bottom-nav" aria-label="Navegación principal"></nav>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog id="reset-dialog">
+      <h2>¿Reiniciar esta versión?</h2>
+      <p>
+        Se borrarán las sesiones guardadas en este dispositivo. Volverás a los
+        datos de ejemplo.
+      </p>
+      <div class="dialog-actions">
+        <button class="button secondary" id="cancel-reset">Cancelar</button
+        ><button class="button primary" id="confirm-reset">Reiniciar</button>
+      </div>
+    </dialog>
+    <noscript>Activá JavaScript en tu navegador para usar Evento X.</noscript>
+  </body>
+</html>

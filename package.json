@@ -1,0 +1,15 @@
+{
+  "name": "evento-x",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Primera versión personal de Evento X para Android.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/model.test.mjs",
+    "test:ui": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
