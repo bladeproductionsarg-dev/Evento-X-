@@ -15,6 +15,7 @@
     <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./streak.css" />
     <script type="module" src="./app.js"></script>
   </head>
   <body>
@@ -62,12 +63,30 @@
     <dialog id="reset-dialog">
       <h2>¿Reiniciar esta versión?</h2>
       <p>
-        Se borrarán las sesiones guardadas en este dispositivo. Volverás a los
-        datos de ejemplo.
+        Se borrarán los entrenamientos, la racha y el gimnasio guardados en este
+        dispositivo. Volverás al estado inicial.
       </p>
       <div class="dialog-actions">
         <button class="button secondary" id="cancel-reset">Cancelar</button
         ><button class="button primary" id="confirm-reset">Reiniciar</button>
+      </div>
+    </dialog>
+    <dialog id="background-dialog">
+      <h2>Tu racha al llegar al gimnasio</h2>
+      <p>
+        Evento X usará la ubicación en segundo plano para reconocer la llegada a
+        tu gimnasio, incluso con la app cerrada. No guarda tus recorridos.
+      </p>
+      <p>
+        En los permisos de Android, elegí <strong>Ubicación precisa</strong> y
+        <strong>Permitir siempre</strong>. Podés desactivarlo desde este panel
+        cuando quieras.
+      </p>
+      <div class="dialog-actions">
+        <button class="button secondary" id="cancel-background">Ahora no</button
+        ><button class="button primary" id="confirm-background">
+          Continuar
+        </button>
       </div>
     </dialog>
     <noscript>Activá JavaScript en tu navegador para usar Evento X.</noscript>

@@ -1,0 +1,15 @@
+{
+  "appId": "ar.bladeproductions.eventox",
+  "appName": "Evento X",
+  "webDir": "www",
+  "backgroundColor": "#09080f",
+  "android": { "backgroundColor": "#09080f", "allowMixedContent": false },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK",
+      "hidden": false
+    }
+  }
+}

@@ -2,6 +2,10 @@ node_modules/
 test-results/
 playwright-report/
 output/
+www/
+*.keystore
+*.jks
+android/local.properties
 .env
 .env.*
 !.env.example

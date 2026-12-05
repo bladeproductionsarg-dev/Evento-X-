@@ -1,3 +1,4 @@
+import { newStreak, sanitizeStreak } from "./streak.js";
 export const STORAGE_KEY = "evento-x:v1";
 export const EXERCISES = [
   { name: "Press de banca", muscle: "Pecho", sets: 3, reps: 10, kg: 60 },
@@ -15,7 +16,13 @@ export const EXERCISES = [
 ];
 
 export function newState() {
-  return { version: 1, sessions: [], active: null, weekGoal: 4 };
+  return {
+    version: 1,
+    sessions: [],
+    active: null,
+    weekGoal: 4,
+    streak: newStreak(),
+  };
 }
 
 export function newWorkout(now = Date.now()) {
@@ -80,6 +87,7 @@ export function readState(raw) {
       ...newState(),
       sessions: state.sessions.filter(validSession),
       active: validActive ? active : null,
+      streak: sanitizeStreak(state.streak),
     };
   } catch {
     return newState();

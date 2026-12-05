@@ -1,0 +1,76 @@
+name: Evento X - APK Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.js"
+      - "**.mjs"
+      - "**.css"
+      - "**.html"
+      - "assets/**"
+      - "android/**"
+      - "package*.json"
+      - "capacitor.config.json"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Instalar dependencias y comprobar la lógica
+        run: |
+          npm ci
+          npm test
+          npm run android:sync
+      - name: Preparar Android SDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0'
+      - name: Compilar el APK de prueba
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Verificar el APK y preparar descarga
+        run: |
+          mkdir -p download
+          cp android/app/build/outputs/apk/debug/app-debug.apk download/evento-x-v0.2.0.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose download/evento-x-v0.2.0.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging download/evento-x-v0.2.0.apk
+          cd download
+          sha256sum evento-x-v0.2.0.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Evento-X-Android-APK
+          path: download/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Crear descarga para Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-v0.2.0-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" download/evento-x-v0.2.0.apk download/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Evento X 0.2.0 - Android (prueba ${GITHUB_RUN_NUMBER})" \
+            --notes-file docs/android-release.md

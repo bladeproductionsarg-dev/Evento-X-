@@ -8,6 +8,15 @@ import {
   weeklyCount,
   periodSessions,
 } from "./model.js";
+import {
+  isNative,
+  readSavedState,
+  writeSavedState,
+  initializeAndroid,
+} from "./native.js";
+import { flame, streakTile, renderStreak } from "./streak-ui.js";
+import { renderHomeScreen } from "./home.js";
+import { createStreakController } from "./streak-controller.js";
 
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
@@ -42,14 +51,13 @@ const main = document.querySelector("main");
 let storageAvailable = true;
 let state;
 try {
-  state = readState(localStorage.getItem(STORAGE_KEY));
+  state = readState(await readSavedState(STORAGE_KEY));
 } catch {
   state = newState();
   storageAvailable = false;
 }
 let period = "Mes";
 let toastTimeout;
-let installPrompt;
 let timerEnd = state.active?.restEndsAt || null;
 let timerRemaining = state.active?.restRemaining ?? 90;
 
@@ -61,18 +69,31 @@ function toast(message) {
   toastTimeout = setTimeout(() => element.classList.remove("visible"), 3500);
 }
 
+let pendingSave = Promise.resolve();
+const streakController = createStreakController({
+  getState: () => state,
+  setStreak: (value) => {
+    state.streak = value;
+  },
+  render,
+  persist,
+  toast,
+  route: currentRoute,
+});
 function persist() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    storageAvailable = false;
-    toast("No se pudo guardar. Tus cambios durarán hasta cerrar esta página.");
-  }
+  const snapshot = JSON.stringify(state);
+  pendingSave = pendingSave
+    .then(() => writeSavedState(STORAGE_KEY, snapshot))
+    .catch(() => {
+      storageAvailable = false;
+      toast("No se pudo guardar en este dispositivo. Volvé a intentarlo.");
+    });
+  return pendingSave;
 }
 
 function currentRoute() {
   const route = location.hash.slice(1);
-  return ["inicio", "rutina", "progreso", "perfil"].includes(route)
+  return ["inicio", "rutina", "racha", "progreso", "perfil"].includes(route)
     ? route
     : "inicio";
 }
@@ -83,44 +104,6 @@ const actualNote = () =>
   '<div class="sample-note">Tu actividad en este dispositivo</div>';
 const equipment = () =>
   `<div class="equipment-visual"><svg viewBox="0 0 180 82" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="24" y="8" width="10" height="39" rx="3"/><rect x="12" y="15" width="9" height="26" rx="3"/><rect x="146" y="8" width="10" height="39" rx="3"/><rect x="159" y="15" width="9" height="26" rx="3"/><path d="M34 27h112M4 27h8m156 0h8M38 49h104l9 9H29l9-9Zm0 9v18m104-18v18M30 76h16m88 0h16M53 49V28m74 21V28"/></svg><span class="equipment-caption">EVENTO X / TRAINING</span></div>`;
-
-function weekDays(demo) {
-  const today = new Date();
-  const monday = new Date(today);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return ["L", "M", "M", "J", "V", "S", "D"]
-    .map((label, i) => {
-      const date = new Date(monday);
-      date.setDate(date.getDate() + i);
-      const done = demo
-        ? [0, 2, 4].includes(i)
-        : state.sessions.some(
-            (session) =>
-              new Date(session.finishedAt).toDateString() ===
-              date.toDateString(),
-          );
-      const isToday = date.toDateString() === today.toDateString();
-      return `<span class="week-day"><span>${label}</span><span class="day-dot ${done ? "done" : ""} ${isToday ? "today" : ""}" aria-label="${date.toLocaleDateString("es-AR", { weekday: "long" })}${done ? ", completado" : ""}${isToday ? ", hoy" : ""}">${done ? icon("check") : ""}</span></span>`;
-    })
-    .join("");
-}
-
-function renderHome() {
-  const demo = state.sessions.length === 0;
-  const weekly = demo ? 3 : weeklyCount(state.sessions);
-  const percentage = Math.min(100, Math.round((weekly / state.weekGoal) * 100));
-  const days = new Set(
-    state.sessions.map((session) =>
-      new Date(session.finishedAt).toDateString(),
-    ),
-  ).size;
-  return `<section class="home-intro"><span class="eyebrow">TU ESPACIO DE ENTRENAMIENTO</span><h1>Superá tus<br />límites.</h1><p>Un entrenamiento a la vez.</p><div class="hero-x" aria-hidden="true"></div></section>
-    <section class="panel workout-hero" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">${state.active ? "TU ENTRENAMIENTO EN CURSO" : "ENTRENAMIENTO DE HOY"}</span><span class="tag">${icon("spark")} FUERZA</span></div><span class="x-mark hero-emblem" aria-hidden="true"></span><h2 id="today-title">Tren superior</h2><p class="workout-meta">${icon("dumbbell")} 6 ejercicios <span>·</span> ${icon("clock")} 45 min</p><button class="button primary wide" data-action="start">${state.active ? "Continuar entrenamiento" : "Empezar entrenamiento"}${icon("arrow")}</button></section>
-    <div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("calendar")} ESTA SEMANA</div><strong class="stat-number">${weekly} <small>/ ${state.weekGoal}</small></strong><span class="stat-caption">entrenamientos</span></section><section class="panel stat"><div class="stat-label">${icon("flame")} ${demo ? "CONSTANCIA" : "DÍAS ACTIVOS"}</div><strong class="stat-number">${demo ? "12" : days} <small>días</small></strong><span class="stat-caption">${demo ? "construyendo tu mejor versión" : "con entrenamiento registrado"}</span></section></div>
-    <section aria-labelledby="goal-title"><div class="section-row"><h2 class="section-heading" id="goal-title">Tu próxima meta</h2><span class="tag">SEMANAL</span></div><div class="panel goal-panel"><div class="goal-caption"><span>Completar 4 entrenamientos</span><strong>${percentage} %</strong></div><div class="track" role="progressbar" aria-label="Meta semanal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}"><span style="width:${percentage}%"></span></div><div class="week-days">${weekDays(demo)}</div></div></section>
-    <section class="home-next"><div class="section-row"><h2 class="section-heading">El primer paso</h2><a class="section-link" href="#rutina">Ver rutina →</a></div><a href="#rutina" class="panel mini-exercise"><span class="exercise-glyph">${icon("dumbbell")}</span><div><h3>Press de banca</h3><p>3 series · 10 repeticiones</p></div>${icon("chevron")}</a></section>${demo ? sampleNote() : actualNote()}`;
-}
 
 function renderWorkout() {
   if (!state.active)
@@ -210,21 +193,31 @@ function renderProgress() {
 }
 
 function renderProfile() {
-  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? "Los registros se guardan en este navegador." : "Este navegador no permite guardar los registros."}</p></div></div><button class="setting-row" data-action="install">${icon("download")}<div><strong>En tu pantalla de inicio</strong><p>Abrí Evento X como una app en tu Android.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión visual. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.1</p>`;
+  const platformRow = isNative
+    ? `<div class="setting-row setting-static">${icon("check")}<div><strong>Evento X para Android</strong><p>Instalada en tu teléfono. Lista para entrenar sin conexión.</p></div></div>`
+    : `<a class="setting-row" href="https://github.com/bladeproductionsarg-dev/Evento-X-/releases" target="_blank" rel="noopener noreferrer">${icon("download")}<div><strong>Descargar para Android</strong><p>Instalá Evento X desde el APK de la última versión.</p></div>${icon("chevron")}</a>`;
+  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión de prueba. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.2.0</p>`;
 }
 
 function render({ focus = false } = {}) {
   const route = currentRoute();
   const screens = {
-    inicio: renderHome,
+    inicio: () => renderHomeScreen(state, icon),
     rutina: renderWorkout,
     progreso: renderProgress,
     perfil: renderProfile,
+    racha: () =>
+      renderStreak(
+        state.streak,
+        streakController.status,
+        streakController.draft,
+      ),
   };
   main.innerHTML = screens[route]();
   document.querySelector(".bottom-nav").innerHTML = [
     ["inicio", "Inicio", "home"],
     ["rutina", "Rutina", "dumbbell"],
+    ["racha", "Racha", "flame"],
     ["progreso", "Progreso", "chart"],
     ["perfil", "Perfil", "user"],
   ]
@@ -233,7 +226,7 @@ function render({ focus = false } = {}) {
         `<a class="nav-item" href="#${target}" ${route === target ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${title}</span></a>`,
     )
     .join("");
-  document.title = `Evento X — ${{ inicio: "Inicio", rutina: "Entrenamiento", progreso: "Tu progreso", perfil: "Tu espacio" }[route]}`;
+  document.title = `Evento X — ${{ inicio: "Inicio", rutina: "Entrenamiento", racha: "Tu racha", progreso: "Tu progreso", perfil: "Tu espacio" }[route]}`;
   updateTimer();
   if (focus) {
     window.scrollTo(0, 0);
@@ -343,6 +336,10 @@ main.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button || button.disabled) return;
   const action = button.dataset.action;
+  if (streakController.handles(action)) {
+    await streakController.handle(action, button);
+    return;
+  }
   if (action === "start") {
     if (!state.active) {
       state.active = newWorkout();
@@ -411,24 +408,19 @@ main.addEventListener("click", async (event) => {
   } else if (action === "replay") playIntro();
   else if (action === "reset")
     document.querySelector("#reset-dialog").showModal();
-  else if (action === "install") {
-    if (installPrompt) {
-      await installPrompt.prompt();
-      installPrompt = null;
-    } else
-      toast(
-        location.protocol === "https:" || location.hostname === "localhost"
-          ? "En Chrome: menú ⋮ → Agregar a pantalla principal."
-          : "La instalación requiere un enlace HTTPS. La vista previa ya funciona en el navegador.",
-      );
-  }
 });
 document
   .querySelector("#cancel-reset")
   .addEventListener("click", () =>
     document.querySelector("#reset-dialog").close(),
   );
-document.querySelector("#confirm-reset").addEventListener("click", () => {
+document.querySelector("#confirm-reset").addEventListener("click", async () => {
+  try {
+    await streakController.reset();
+  } catch (error) {
+    toast(error.message);
+    return;
+  }
   state = newState();
   timerEnd = null;
   timerRemaining = 90;
@@ -437,10 +429,7 @@ document.querySelector("#confirm-reset").addEventListener("click", () => {
   render();
   toast("Volviste al ejemplo inicial.");
 });
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  installPrompt = event;
-});
+
 window.addEventListener("hashchange", () => render({ focus: true }));
 document.querySelector("#profile-link").innerHTML = icon("user");
 render();
@@ -448,5 +437,30 @@ playIntro();
 setInterval(updateTimer, 250);
 if (!storageAvailable)
   toast("Este navegador no permite guardar tus registros.");
-if ("serviceWorker" in navigator)
+if (!isNative && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});
+
+document.body.classList.toggle("native", isNative);
+initializeAndroid({
+  onBack: async () => {
+    const dialog = document.querySelector("dialog[open]");
+    if (dialog) {
+      dialog.close();
+      return true;
+    }
+    if (currentRoute() !== "inicio") {
+      location.replace("#inicio");
+      return true;
+    }
+    await persist();
+    return false;
+  },
+  onPause: () => {
+    void persist();
+  },
+  onResume: () => {
+    updateTimer();
+    void streakController.refresh({ auto: true });
+  },
+}).catch(() => toast("No se pudieron inicializar los controles de Android."));
+streakController.init();

@@ -118,7 +118,7 @@ test("all screens fit small and large Android viewports without horizontal scrol
 }) => {
   for (const width of [320, 412, 448]) {
     await page.setViewportSize({ width, height: 915 });
-    for (const route of ["inicio", "rutina", "progreso", "perfil"]) {
+    for (const route of ["inicio", "rutina", "racha", "progreso", "perfil"]) {
       await page.goto(`/#${route}`);
       expect(
         await page.evaluate(
