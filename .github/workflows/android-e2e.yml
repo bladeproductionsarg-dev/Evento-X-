@@ -44,18 +44,10 @@ jobs:
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
           cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - name: Recorridos en el emulador
-        id: e2e
-        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 42
         env:
           E2E_OUT: e2e-out
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/e2e/run.sh
+        run: bash scripts/e2e/emulator.sh
       - name: Publicar evidencia (borrador privado)
         if: always()
         env:
