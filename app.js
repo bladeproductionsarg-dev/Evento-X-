@@ -13,7 +13,16 @@ import {
   readSavedState,
   writeSavedState,
   initializeAndroid,
+  saveTextFile,
+  openTextFile,
 } from "./native.js";
+import {
+  backupFileName,
+  createBackup,
+  parseBackup,
+  mergeBackup,
+} from "./backup.js";
+import { getGymStatus, saveGym } from "./location.js";
 import { openRoutineEditor } from "./routine-editor.js";
 import { stepsCard, refreshSteps } from "./steps.js";
 import { flame, streakTile, renderStreak } from "./streak-ui.js";
@@ -43,12 +52,14 @@ const paths = {
   shield:
     '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v5h16v-5"/>',
   spark: '<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>',
 };
 const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 const number = (value) =>
   new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
+const APP_VERSION = "0.4.0";
 const main = document.querySelector("main");
 let storageAvailable = true;
 let state;
@@ -200,7 +211,7 @@ function renderProfile() {
   const platformRow = isNative
     ? `<div class="setting-row setting-static">${icon("check")}<div><strong>Evento X para Android</strong><p>Instalada en tu teléfono. Lista para entrenar sin conexión.</p></div></div>`
     : `<a class="setting-row" href="https://github.com/bladeproductionsarg-dev/Evento-X-/releases" target="_blank" rel="noopener noreferrer">${icon("download")}<div><strong>Descargar para Android</strong><p>Instalá Evento X desde el APK de la última versión.</p></div>${icon("chevron")}</a>`;
-  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión de prueba. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.3.0</p>`;
+  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app. Las actualizaciones lo conservan." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="export">${icon("download")}<div><strong>Exportar mis datos</strong><p>Guardá una copia para cambiar de teléfono o tener un respaldo.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="import">${icon("upload")}<div><strong>Importar una copia</strong><p>Sumá tus registros desde un archivo de Evento X.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN ${APP_VERSION}</p>`;
 }
 
 const tabs = [
@@ -433,6 +444,67 @@ main.addEventListener("click", async (event) => {
   } else if (action === "replay") playIntro();
   else if (action === "reset")
     document.querySelector("#reset-dialog").showModal();
+  else if (action === "export") await exportData();
+  else if (action === "import") await chooseBackup();
+});
+
+let pendingImport = null;
+async function exportData() {
+  try {
+    await persist();
+    const { gym } = await getGymStatus().catch(() => ({ gym: null }));
+    const saved = await saveTextFile(
+      backupFileName(),
+      createBackup(state, gym, APP_VERSION),
+    );
+    if (saved) toast("Copia guardada. Llevala con vos.");
+  } catch (error) {
+    toast(error.message || "No se pudo guardar la copia.");
+  }
+}
+async function chooseBackup() {
+  try {
+    const text = await openTextFile();
+    if (text === null) return;
+    pendingImport = parseBackup(text);
+  } catch (error) {
+    toast(error.message || "No se pudo leer el archivo.");
+    return;
+  }
+  const when = Date.parse(pendingImport.exportedAt);
+  document.querySelector("#import-summary").textContent =
+    `Copia ${Number.isFinite(when) ? `del ${new Date(when).toLocaleDateString("es-AR")} ` : ""}con ${pendingImport.state.sessions.length} ${pendingImport.state.sessions.length === 1 ? "sesión" : "sesiones"} y ${pendingImport.state.streak.attendance.length} ${pendingImport.state.streak.attendance.length === 1 ? "asistencia" : "asistencias"}.`;
+  document.querySelector("#import-dialog").showModal();
+}
+document.querySelector("#cancel-import").addEventListener("click", () => {
+  pendingImport = null;
+  document.querySelector("#import-dialog").close();
+});
+document.querySelector("#confirm-import").addEventListener("click", async () => {
+  if (!pendingImport) return;
+  const backup = pendingImport;
+  pendingImport = null;
+  state = mergeBackup(state, backup.state);
+  timerEnd = state.active?.restEndsAt || null;
+  timerRemaining = state.active?.restRemaining ?? 90;
+  await persist();
+  let gymRestored = true;
+  if (backup.gym) {
+    try {
+      const { gym } = await getGymStatus();
+      if (!gym) await saveGym({ ...backup.gym });
+    } catch {
+      gymRestored = false;
+    }
+  }
+  await streakController.refresh();
+  document.querySelector("#import-dialog").close();
+  render();
+  toast(
+    gymRestored
+      ? "Copia importada. Tus registros ya están acá."
+      : "Copia importada. Volvé a guardar la ubicación del gimnasio en Racha.",
+  );
 });
 document
   .querySelector("#cancel-reset")
