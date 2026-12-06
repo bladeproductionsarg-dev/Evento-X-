@@ -57,7 +57,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk e2e-out/ 2>/dev/null || true
           (cd e2e-out && zip -qr ../e2e-evidencia.zip .)
           TAG="e2e-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$TAG" e2e-evidencia.zip e2e-out/results.md --draft \
+          gh release create "$TAG" e2e-evidencia.zip --draft \
             --target "${{ github.event.pull_request.head.sha || github.sha }}" \
             --title "Evidencia emulador ${GITHUB_RUN_NUMBER}" --notes "Pruebas automáticas en emulador. Borrador temporal." 2> release-error.txt \
             || echo "::warning title=evidencia::$(tr '\n' ' ' < release-error.txt)"

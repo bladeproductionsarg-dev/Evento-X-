@@ -10,10 +10,15 @@ API="${E2E_API:-35}"
 IMG="system-images;android-${API};google_apis;x86_64"
 ls -l /dev/kvm 2>&1 | note notice "kvm"
 yes | sdkmanager --licenses > /dev/null 2>&1 || true
-sdkmanager "$IMG" "emulator" "platform-tools" > /dev/null
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+sdkmanager "$IMG" "emulator" "platform-tools" > "$OUT/sdkmanager.log" 2>&1 || tail -20 "$OUT/sdkmanager.log" | note warning "sdkmanager"
+ls "$ANDROID_HOME/system-images/android-${API}/google_apis/" 2>&1 | note notice "imagen"
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | note notice "aceleración"
-echo no | avdmanager create avd -n e2e -k "$IMG" -d pixel_6 --force
+AVDMANAGER="$(command -v avdmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | head -1)"
+echo no | "$AVDMANAGER" create avd -n e2e -k "$IMG" -d pixel_6 --force > "$OUT/avdmanager.log" 2>&1
+"$ANDROID_HOME/emulator/emulator" -list-avds 2>&1 | cat - "$OUT/avdmanager.log" | tail -15 | note notice "avd"
 "$ANDROID_HOME/emulator/emulator" -avd e2e -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim \
   -camera-back none -no-snapshot -memory 4096 > "$OUT/emulator.log" 2>&1 &
 echo "Esperando el emulador…"
