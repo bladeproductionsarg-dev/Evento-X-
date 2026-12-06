@@ -15,9 +15,23 @@ export const EXERCISES = [
   },
 ];
 
+export const defaultRoutine = () => ({ name: "Tren superior", exercises: EXERCISES.map(e => ({ ...e })) });
+const label = value => typeof value === "string" && value.trim().length > 0 && value.length <= 80;
+export function validRoutine(routine) {
+  return label(routine?.name) && Array.isArray(routine.exercises) &&
+    routine.exercises.length > 0 && routine.exercises.length <= 40 &&
+    routine.exercises.every(e => label(e?.name) && label(e.muscle) &&
+      Number.isInteger(e.sets) && e.sets >= 1 && e.sets <= 20 &&
+      Number.isInteger(e.reps) && e.reps >= 1 && e.reps <= 100 &&
+      Number.isFinite(e.kg) && e.kg >= 0 && e.kg <= 1000);
+}
+export function html(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
 export function newState() {
   return {
     version: 1,
+    routine: defaultRoutine(),
     sessions: [],
     active: null,
     weekGoal: 4,
@@ -25,11 +39,12 @@ export function newState() {
   };
 }
 
-export function newWorkout(now = Date.now()) {
+export function newWorkout(now = Date.now(), routine = defaultRoutine()) {
   return {
+    routine: structuredClone(routine),
     startedAt: now,
     exercise: 0,
-    sets: EXERCISES.map((exercise) =>
+    sets: routine.exercises.map((exercise) =>
       Array.from({ length: exercise.sets }, () => ({
         kg: exercise.kg,
         reps: exercise.reps,
@@ -54,7 +69,7 @@ export function readState(raw) {
       Array.isArray(session.records) &&
       session.records.every(
         (record) =>
-          EXERCISES.some((exercise) => exercise.name === record.exercise) &&
+          label(record?.exercise) &&
           Number.isFinite(record.kg) &&
           record.kg >= 0 &&
           Number.isFinite(record.reps) &&
@@ -69,24 +84,26 @@ export function readState(raw) {
       set.reps <= 100 &&
       typeof set.done === "boolean";
     const active = state.active;
+    const snapshot = active?.routine ?? defaultRoutine();
     const validActive =
-      active &&
+      active && validRoutine(snapshot) &&
       Number.isFinite(active.startedAt) &&
       Number.isInteger(active.exercise) &&
       active.exercise >= 0 &&
-      active.exercise < EXERCISES.length &&
+      active.exercise < snapshot.exercises.length &&
       Array.isArray(active.sets) &&
-      active.sets.length === EXERCISES.length &&
+      active.sets.length === snapshot.exercises.length &&
       active.sets.every(
         (sets, i) =>
           Array.isArray(sets) &&
-          sets.length === EXERCISES[i].sets &&
+          sets.length === snapshot.exercises[i].sets &&
           sets.every(validSet),
       );
     return {
       ...newState(),
       sessions: state.sessions.filter(validSession),
-      active: validActive ? active : null,
+      routine: validRoutine(state.routine) ? state.routine : defaultRoutine(),
+      active: validActive ? { ...active, routine: snapshot } : null,
       streak: sanitizeStreak(state.streak),
     };
   } catch {
@@ -105,7 +122,7 @@ export function finishWorkout(workout, now = Date.now()) {
     sets
       .filter((set) => set.done)
       .map((set) => ({
-        exercise: EXERCISES[i].name,
+        exercise: workout.routine.exercises[i].name,
         kg: set.kg,
         reps: set.reps,
       })),
@@ -113,6 +130,7 @@ export function finishWorkout(workout, now = Date.now()) {
   if (!records.length) return null;
   return {
     id: `${workout.startedAt}-${now}`,
+    routineName: workout.routine.name,
     finishedAt: now,
     duration: Math.max(1, Math.round((now - workout.startedAt) / 60000)),
     volume: workoutVolume(workout),

@@ -1,0 +1,30 @@
+import { test, expect } from "@playwright/test";
+
+test("custom routine keeps its order, session snapshot and saved record", async ({ page }) => {
+  await page.goto("/#rutina");
+  await page.getByRole("button", { name: "Personalizar rutina" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nombre de la rutina").fill("Piernas & core");
+  const second = dialog.locator("fieldset").nth(1);
+  await second.getByLabel("Nombre del ejercicio").fill("Sentadilla frontal");
+  await second.getByLabel("Kg", { exact: true }).fill("32.5");
+  await second.getByRole("button", { name: "Subir" }).click();
+  await dialog.getByRole("button", { name: "Agregar ejercicio" }).click();
+  await dialog.locator("fieldset").last().getByLabel("Nombre del ejercicio").fill("Plancha");
+  await dialog.locator("fieldset").nth(2).getByRole("button", { name: "Quitar" }).click();
+  await dialog.getByRole("button", { name: "Guardar rutina" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Piernas & core" })).toBeVisible();
+  await page.getByRole("button", { name: "Empezar entrenamiento" }).click();
+  await expect(page.getByRole("heading", { name: "Sentadilla frontal" })).toBeVisible();
+  await page.getByRole("button", { name: "Editar rutina para la próxima sesión" }).click();
+  await dialog.getByLabel("Nombre de la rutina").fill("Fuerza");
+  await dialog.getByRole("button", { name: "Guardar rutina" }).click();
+  await page.getByRole("button", { name: "Guardar serie" }).click();
+  await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
+  await page.reload();
+  await expect(page.locator(".history-row")).toContainText("Piernas & core");
+  await expect(page.locator(".record")).toContainText("Sentadilla frontal");
+  await page.getByRole("link", { name: "Rutina", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Fuerza" })).toBeVisible();
+});

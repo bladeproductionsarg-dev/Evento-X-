@@ -1,5 +1,5 @@
 import {
-  EXERCISES,
+  html,
   STORAGE_KEY,
   newState,
   newWorkout,
@@ -14,6 +14,8 @@ import {
   writeSavedState,
   initializeAndroid,
 } from "./native.js";
+import { openRoutineEditor } from "./routine-editor.js";
+import { stepsCard, refreshSteps } from "./steps.js";
 import { flame, streakTile, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen } from "./home.js";
 import { createStreakController } from "./streak-controller.js";
@@ -106,15 +108,17 @@ const equipment = () =>
   `<div class="equipment-visual"><svg viewBox="0 0 180 82" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="24" y="8" width="10" height="39" rx="3"/><rect x="12" y="15" width="9" height="26" rx="3"/><rect x="146" y="8" width="10" height="39" rx="3"/><rect x="159" y="15" width="9" height="26" rx="3"/><path d="M34 27h112M4 27h8m156 0h8M38 49h104l9 9H29l9-9Zm0 9v18m104-18v18M30 76h16m88 0h16M53 49V28m74 21V28"/></svg><span class="equipment-caption">EVENTO X / TRAINING</span></div>`;
 
 function renderWorkout() {
+  const routine = state.active?.routine ?? state.routine;
+  const exercises = routine.exercises;
   if (!state.active)
-    return `<section class="workout-not-started"><span class="eyebrow">TU RUTINA</span><h1 class="page-heading">Tren superior</h1><p>Un recorrido de 6 ejercicios.<br />Registrá cada serie a tu ritmo.</p>${equipment()}<div class="exercise-list">${EXERCISES.map((exercise, i) => `<div class="setting-row setting-static"><span class="muted tiny">0${i + 1}</span><div><strong>${exercise.name}</strong><p>${exercise.sets} series · ${exercise.reps} repeticiones</p></div></div>`).join("")}</div>${sampleNote()}<button class="button primary wide" data-action="start">Empezar entrenamiento ${icon("arrow")}</button></section>`;
+    return `<section class="workout-not-started"><span class="eyebrow">TU RUTINA</span><h1 class="page-heading">${html(routine.name)}</h1><p>${exercises.length} ejercicios · ${exercises.reduce((n, e) => n + e.sets, 0)} series</p><button class="button secondary wide" data-action="edit-routine">Personalizar rutina</button><div class="exercise-list">${exercises.map((exercise, i) => `<div class="setting-row setting-static"><span class="muted tiny">${String(i + 1).padStart(2, "0")}</span><div><strong>${html(exercise.name)}</strong><p>${exercise.sets} series · ${exercise.reps} repeticiones</p></div></div>`).join("")}</div><button class="button primary wide" data-action="start">Empezar entrenamiento ${icon("arrow")}</button></section>`;
   const workout = state.active;
-  const exercise = EXERCISES[workout.exercise];
+  const exercise = exercises[workout.exercise];
   const sets = workout.sets[workout.exercise];
   const allDone = sets.every((set) => set.done);
-  return `<div class="workout-bar"><a href="#inicio" class="icon-button" aria-label="Volver al inicio">${icon("back")}</a><h1>Entrenamiento</h1><span class="workout-counter">${workout.exercise + 1} / ${EXERCISES.length}</span></div><span class="eyebrow">TREN SUPERIOR</span><h2 class="exercise-heading">${exercise.name}</h2><p class="exercise-subtitle">${exercise.muscle} · Ejercicio ${workout.exercise + 1} de ${EXERCISES.length}</p><div class="exercise-steps" aria-label="Ejercicio ${workout.exercise + 1} de ${EXERCISES.length}">${EXERCISES.map((_, i) => `<span class="exercise-step ${i === workout.exercise ? "current" : workout.sets[i].every((set) => set.done) ? "completed" : ""}"></span>`).join("")}</div>${equipment()}
-    <section class="set-section" aria-labelledby="sets-title"><h2 class="section-heading" id="sets-title">Registrá tus series</h2><div class="set-table"><div class="set-row set-head" aria-hidden="true"><span>SERIE</span><span>KG</span><span>REPS</span><span>✓</span></div>${sets.map((set, i) => `<div class="set-row"><span class="set-index">${i + 1}</span><input class="set-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${set.kg}" aria-label="Peso de la serie ${i + 1} en kilogramos" data-set="${i}" data-field="kg"/><input class="set-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${set.reps}" aria-label="Repeticiones de la serie ${i + 1}" data-set="${i}" data-field="reps"/><button class="set-check" data-action="toggle-set" data-index="${i}" aria-pressed="${set.done}" aria-label="${set.done ? "Desmarcar" : "Completar"} serie ${i + 1}">${set.done ? icon("check") : ""}</button></div>`).join("")}</div><p class="set-hint">Pesos de ejemplo. Ajustalos a tu rutina antes de guardar.</p></section>
-    <section class="panel timer" aria-label="Temporizador de descanso"><div class="timer-ring">${icon("clock")}</div><div><span class="eyebrow">DESCANSO</span><time class="timer-time" id="timer-time">01:30</time></div><button class="timer-control" data-action="timer" aria-label="Iniciar descanso" id="timer-control">${icon("play")}</button></section><div class="workout-actions"><button class="button primary wide" data-action="save-set" ${allDone ? "disabled" : ""}>${allDone ? "Series completas" : "Guardar serie"}${icon("check")}</button><button class="button text wide" data-action="next">${workout.exercise === EXERCISES.length - 1 ? "Finalizar entrenamiento" : "Siguiente ejercicio"}${icon("arrow")}</button></div><section class="workout-summary"><details><summary>Ver ejercicios de la rutina</summary><div class="exercise-list">${EXERCISES.map((item, i) => `<button data-action="select-exercise" data-index="${i}" class="${i === workout.exercise ? "active" : ""}"><span>${item.name}</span><small>${workout.sets[i].filter((set) => set.done).length} / ${item.sets}</small></button>`).join("")}</div></details><button class="button text wide" data-action="finish">Terminar y guardar sesión</button></section>`;
+  return `<div class="workout-bar"><a href="#inicio" class="icon-button" aria-label="Volver al inicio">${icon("back")}</a><h1>Entrenamiento</h1><span class="workout-counter">${workout.exercise + 1} / ${exercises.length}</span></div><span class="eyebrow">${html(routine.name)}</span><h2 class="exercise-heading">${html(exercise.name)}</h2><p class="exercise-subtitle">${html(exercise.muscle)} · Ejercicio ${workout.exercise + 1} de ${exercises.length}</p><div class="exercise-steps" aria-label="Ejercicio ${workout.exercise + 1} de ${exercises.length}">${exercises.map((_, i) => `<span class="exercise-step ${i === workout.exercise ? "current" : workout.sets[i].every((set) => set.done) ? "completed" : ""}"></span>`).join("")}</div>${equipment()}
+    <section class="set-section" aria-labelledby="sets-title"><h2 class="section-heading" id="sets-title">Registrá tus series</h2><div class="set-table"><div class="set-row set-head" aria-hidden="true"><span>SERIE</span><span>KG</span><span>REPS</span><span>✓</span></div>${sets.map((set, i) => `<div class="set-row"><span class="set-index">${i + 1}</span><input class="set-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${set.kg}" aria-label="Peso de la serie ${i + 1} en kilogramos" data-set="${i}" data-field="kg"/><input class="set-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${set.reps}" aria-label="Repeticiones de la serie ${i + 1}" data-set="${i}" data-field="reps"/><button class="set-check" data-action="toggle-set" data-index="${i}" aria-pressed="${set.done}" aria-label="${set.done ? "Desmarcar" : "Completar"} serie ${i + 1}">${set.done ? icon("check") : ""}</button></div>`).join("")}</div><p class="set-hint">Podés ajustar el peso y las repeticiones de cada serie.</p></section>
+    <section class="panel timer" aria-label="Temporizador de descanso"><div class="timer-ring">${icon("clock")}</div><div><span class="eyebrow">DESCANSO</span><time class="timer-time" id="timer-time">01:30</time></div><button class="timer-control" data-action="timer" aria-label="Iniciar descanso" id="timer-control">${icon("play")}</button></section><div class="workout-actions"><button class="button primary wide" data-action="save-set" ${allDone ? "disabled" : ""}>${allDone ? "Series completas" : "Guardar serie"}${icon("check")}</button><button class="button text wide" data-action="next">${workout.exercise === exercises.length - 1 ? "Finalizar entrenamiento" : "Siguiente ejercicio"}${icon("arrow")}</button></div><section class="workout-summary"><button class="button secondary wide" data-action="edit-routine">Editar rutina para la próxima sesión</button><details><summary>Ver ejercicios de la rutina</summary><div class="exercise-list">${exercises.map((item, i) => `<button data-action="select-exercise" data-index="${i}" class="${i === workout.exercise ? "active" : ""}"><span>${html(item.name)}</span><small>${workout.sets[i].filter((set) => set.done).length} / ${item.sets}</small></button>`).join("")}</div></details><button class="button text wide" data-action="finish">Terminar y guardar sesión</button></section>`;
 }
 
 function chart(values, labels, demo) {
@@ -174,7 +178,7 @@ function renderProgress() {
   const data = demo
     ? { values: [3, 6, 9, 12], labels: ["SEM 1", "SEM 2", "SEM 3", "SEM 4"] }
     : chartData(sessions);
-  return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1>${icon("calendar")}</div><div class="segmented" role="group" aria-label="Período del progreso">${["Semana", "Mes", "Año"].map((item) => `<button class="segment" data-action="period" data-period="${item}" aria-pressed="${period === item}">${item}</button>`).join("")}</div><section aria-label="Volumen de entrenamiento"><div class="big-metric"><strong>${demo ? "+12 %" : number(volume)}</strong>${icon(demo ? "up" : "dumbbell")}</div><p class="metric-caption">${demo ? "Volumen de entrenamiento" : "kg acumulados · peso × repeticiones"}</p>${chart(data.values, data.labels, demo)}<p class="chart-caption">${demo ? "Evolución ilustrativa" : `Volumen del período · ${period.toLowerCase()}`}</p></section><div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("dumbbell")} ENTRENAMIENTOS</div><strong class="stat-number">${demo ? 14 : sessions.length}</strong><span class="stat-caption">${demo ? "este mes" : "en este período"}</span></section><section class="panel stat"><div class="stat-label">${icon("trophy")} ${demo ? "RÉCORDS PERSONALES" : "EJERCICIOS"}</div><strong class="stat-number">${demo ? 3 : bestByExercise.size}</strong><span class="stat-caption">${demo ? "nuevas marcas" : "con series registradas"}</span></section></div><section><h2 class="section-heading">${demo ? "Último récord" : "Mayor carga registrada"}</h2>${demo || best ? `<div class="panel record"><div class="exercise-glyph">${icon("dumbbell")}</div><div><h3>${demo ? "Press de banca" : best.exercise}</h3><strong>${demo ? 65 : number(best.kg)} kg</strong><p>${demo ? 10 : best.reps} repeticiones${demo ? "" : " · en este período"}</p></div></div>` : `<div class="panel empty-state">${icon("chart")}<h3>Tu próximo registro empieza acá.</h3><p>Completá una sesión para ver el progreso de este período.</p><a href="#rutina" class="button secondary">Ir a mi rutina</a></div>`}</section>${
+  return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1>${icon("calendar")}</div><div class="segmented" role="group" aria-label="Período del progreso">${["Semana", "Mes", "Año"].map((item) => `<button class="segment" data-action="period" data-period="${item}" aria-pressed="${period === item}">${item}</button>`).join("")}</div><section aria-label="Volumen de entrenamiento"><div class="big-metric"><strong>${demo ? "+12 %" : number(volume)}</strong>${icon(demo ? "up" : "dumbbell")}</div><p class="metric-caption">${demo ? "Volumen de entrenamiento" : "kg acumulados · peso × repeticiones"}</p>${chart(data.values, data.labels, demo)}<p class="chart-caption">${demo ? "Evolución ilustrativa" : `Volumen del período · ${period.toLowerCase()}`}</p></section><div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("dumbbell")} ENTRENAMIENTOS</div><strong class="stat-number">${demo ? 14 : sessions.length}</strong><span class="stat-caption">${demo ? "este mes" : "en este período"}</span></section><section class="panel stat"><div class="stat-label">${icon("trophy")} ${demo ? "RÉCORDS PERSONALES" : "EJERCICIOS"}</div><strong class="stat-number">${demo ? 3 : bestByExercise.size}</strong><span class="stat-caption">${demo ? "nuevas marcas" : "con series registradas"}</span></section></div><section><h2 class="section-heading">${demo ? "Último récord" : "Mayor carga registrada"}</h2>${demo || best ? `<div class="panel record"><div class="exercise-glyph">${icon("dumbbell")}</div><div><h3>${demo ? "Press de banca" : html(best.exercise)}</h3><strong>${demo ? 65 : number(best.kg)} kg</strong><p>${demo ? 10 : best.reps} repeticiones${demo ? "" : " · en este período"}</p></div></div>` : `<div class="panel empty-state">${icon("chart")}<h3>Tu próximo registro empieza acá.</h3><p>Completá una sesión para ver el progreso de este período.</p><a href="#rutina" class="button secondary">Ir a mi rutina</a></div>`}</section>${
     state.sessions.length
       ? `<section class="history-list"><h2 class="section-heading">Sesiones recientes</h2>${
           sessions.length
@@ -183,7 +187,7 @@ function renderProgress() {
                 .slice(0, 5)
                 .map(
                   (session) =>
-                    `<div class="history-row"><div>Tren superior<p>${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${session.duration} min</p></div><strong>${number(session.volume)} kg</strong></div>`,
+                    `<div class="history-row"><div>${html(session.routineName ?? "Tren superior")}<p>${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${session.duration} min</p></div><strong>${number(session.volume)} kg</strong></div>`,
                 )
                 .join("")
             : '<p class="profile-note">Todavía no hay sesiones en este período.</p>'
@@ -196,7 +200,7 @@ function renderProfile() {
   const platformRow = isNative
     ? `<div class="setting-row setting-static">${icon("check")}<div><strong>Evento X para Android</strong><p>Instalada en tu teléfono. Lista para entrenar sin conexión.</p></div></div>`
     : `<a class="setting-row" href="https://github.com/bladeproductionsarg-dev/Evento-X-/releases" target="_blank" rel="noopener noreferrer">${icon("download")}<div><strong>Descargar para Android</strong><p>Instalá Evento X desde el APK de la última versión.</p></div>${icon("chevron")}</a>`;
-  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión de prueba. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.2.1</p>`;
+  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>EVENTO X · PERSONAL</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La X. El neón. Tu punto de partida.</p></div>${icon("play")}</button><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar sesiones y volver al ejemplo inicial.</p></div>${icon("chevron")}</button></div><p class="profile-note">Primera versión de prueba. La rutina y las estadísticas iniciales son ejemplos. Cuando guardes tu primera sesión, vas a ver tus propios registros.<br /><br />La intro respeta la opción de reducir movimiento de tu teléfono.</p><p class="version-label">EVENTO X / VERSIÓN 0.3.0</p>`;
 }
 
 const tabs = [
@@ -216,7 +220,7 @@ const motionAllowed = matchMedia("(prefers-reduced-motion: no-preference)");
 function render({ focus = false } = {}) {
   const route = currentRoute();
   const screens = {
-    inicio: () => renderHomeScreen(state, icon),
+    inicio: () => renderHomeScreen(state, icon) + stepsCard(),
     rutina: renderWorkout,
     progreso: renderProgress,
     perfil: renderProfile,
@@ -356,9 +360,14 @@ main.addEventListener("click", async (event) => {
     await streakController.handle(action, button);
     return;
   }
+  if (action === "edit-routine") {
+    openRoutineEditor(state.routine, routine => { state.routine = routine; persist(); render(); toast("Rutina guardada."); });
+    return;
+  }
+  if (action === "steps") { await refreshSteps(true); return; }
   if (action === "start") {
     if (!state.active) {
-      state.active = newWorkout();
+      state.active = newWorkout(Date.now(), state.routine);
       timerEnd = null;
       timerRemaining = 90;
       persist();
@@ -392,7 +401,7 @@ main.addEventListener("click", async (event) => {
   } else if (action === "next" || action === "select-exercise") {
     if (!validInputs()) return;
     storeInputs();
-    if (action === "next" && state.active.exercise === EXERCISES.length - 1) {
+    if (action === "next" && state.active.exercise === state.active.routine.exercises.length - 1) {
       completeSession();
       return;
     }
@@ -476,7 +485,10 @@ initializeAndroid({
   },
   onResume: () => {
     updateTimer();
+    void refreshSteps();
     void streakController.refresh({ auto: true });
   },
 }).catch(() => toast("No se pudieron inicializar los controles de Android."));
 streakController.init();
+void refreshSteps();
+setInterval(() => { if (!document.hidden && currentRoute() === "inicio") void refreshSteps(); }, 60000);

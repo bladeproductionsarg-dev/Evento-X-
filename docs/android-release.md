@@ -1,6 +1,6 @@
-Evento X Preview 0.2.1 incluye transiciones entre pestañas, respuesta al tacto y confirmación animada de series. Se instala junto a la edición 0.2.0 y guarda sus datos por separado.
+Evento X 0.3 incorpora una rutina personalizable, una intro con la X entera y el total de pasos de hoy desde Health Connect en Android 14 o posterior. Se instala por separado y empieza con sus propios datos.
 
-1. Desde tu Pixel, descargá **evento-x-v0.2.1.apk** en los archivos de esta versión.
+1. Desde tu Pixel, descargá **evento-x-v0.3.0.apk** en los archivos de esta versión.
 2. Abrí el archivo. Si Android lo pide, habilitá la instalación desde esa aplicación y confirmá **Instalar**.
 3. Abrí **Evento X** desde su icono. No hace falta mantener una computadora encendida ni abrir una página.
 

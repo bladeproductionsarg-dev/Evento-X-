@@ -1174,213 +1174,17 @@ dialog p {
 .splash[hidden] {
   display: none;
 }
-.splash-core {
-  text-align: center;
-  animation: core-arrive 0.3s both;
-}
-.splash-core > p {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: 5px;
-  margin: 30px 0 10px;
-}
-.splash-core > p strong {
-  color: #c77aff;
-}
-.splash-subtitle {
-  font-size: 8px;
-  letter-spacing: 4px;
-  color: #b6a0c8;
-}
-.glitch-logo {
-  height: 115px;
-  width: 120px;
-  position: relative;
-  margin: auto;
-  filter: drop-shadow(0 0 26px #a240f455);
-}
-.glitch-logo > span {
-  display: block;
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    #ebbbff,
-    #a943f1 42%,
-    #eccdff 49%,
-    #862be9 73%,
-    #c078ff
-  );
-  clip-path: polygon(
-    0 7%,
-    25% 7%,
-    51% 36%,
-    77% 7%,
-    100% 7%,
-    65% 49%,
-    100% 93%,
-    73% 93%,
-    49% 63%,
-    23% 93%,
-    0 93%,
-    35% 49%
-  );
-  animation: x-fade-in 1.35s both;
-}
-.glitch-logo > span:nth-child(2) {
-  background: #e2aeff;
-  clip-path: polygon(
-    0 23%,
-    100% 23%,
-    100% 30%,
-    0 30%,
-    0 64%,
-    100% 64%,
-    100% 70%,
-    0 70%
-  );
-  opacity: 0;
-  animation: glitch-slices 0.8s 0.15s both;
-}
-.glitch-logo > span:nth-child(3) {
-  background: #9138ed;
-  clip-path: polygon(
-    0 39%,
-    100% 39%,
-    100% 43%,
-    0 43%,
-    0 80%,
-    100% 80%,
-    100% 84%,
-    0 84%
-  );
-  opacity: 0;
-  animation: glitch-slices 0.65s 0.28s reverse both;
-}
-.glitch-logo > i {
-  position: absolute;
-  width: 34px;
-  height: 2px;
-  background: #d397ff;
-  right: -8px;
-  top: 37px;
-  box-shadow:
-    -90px 32px 0 #b75dff,
-    4px 47px 0 #8b32e6;
-  opacity: 0;
-  animation: particles 0.8s 0.3s both;
-}
-.boot-line {
-  height: 2px;
-  background: #31203e;
-  width: 115px;
-  margin: 28px auto 0;
-  overflow: hidden;
-  border-radius: 3px;
-}
-.boot-line:after {
-  content: "";
-  display: block;
-  height: 100%;
-  background: #bc69ff;
-  box-shadow: 0 0 10px #b552f4;
-  transform-origin: left;
-  animation: boot 1.35s both;
-}
-@keyframes x-fade-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.92);
-    filter: blur(5px);
-  }
-  20% {
-    opacity: 0.5;
-    transform: scale(1);
-  }
-  27% {
-    opacity: 0.8;
-    transform: translateX(-3px);
-  }
-  30% {
-    opacity: 0.35;
-    transform: translateX(3px);
-  }
-  33%,
-  65%,
-  100% {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-  68% {
-    opacity: 0.7;
-    transform: translateX(2px);
-  }
-  71% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes glitch-slices {
-  0%,
-  13%,
-  31%,
-  52%,
-  75%,
-  100% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-  10%,
-  28% {
-    opacity: 0.65;
-    transform: translateX(9px);
-  }
-  29%,
-  50% {
-    opacity: 0.45;
-    transform: translateX(-7px);
-  }
-  72% {
-    opacity: 0.5;
-    transform: translateX(4px);
-  }
-}
-@keyframes particles {
-  0% {
-    opacity: 0;
-    transform: translateX(-7px);
-  }
-  25%,
-  50% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(11px);
-  }
-}
-@keyframes core-arrive {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes boot {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
+
+.intro-emblem { width: min(40vw, 180px); aspect-ratio: 1; display: grid; place-items: center; position: relative; isolation: isolate; }
+.intro-emblem .x-mark { width: 100%; height: 100%; animation: emblem-arrive 550ms ease-out both; }
+.intro-emblem::before { content: ""; position: absolute; inset: 12%; z-index: -1; background: radial-gradient(ellipse, #ab51ff70, transparent 68%); animation: violet-echo 1.7s ease-out both; }
+@keyframes emblem-arrive { from {opacity: 0} to {opacity: 1} }
+@keyframes violet-echo { 0%, 100% {opacity: 0} 40%, 72% {opacity: 1} 83% {opacity: .36; transform: translateX(4px)} 89% {opacity: .72; transform: translateX(6px)} }
 @keyframes splash-exit {
   to {
     opacity: 0;
     visibility: hidden;
-    transform: scale(1.025);
+
   }
 }
 @media (min-width: 900px) {
@@ -1570,3 +1374,15 @@ body.native .toast {
     94px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
   );
 }
+
+.routine-editor { max-height: 86dvh; width: min(94vw, 450px); overflow: auto; }
+.routine-editor fieldset { min-width: 0; margin: 20px 0; padding: 14px; border: 1px solid #513660; border-radius: 14px; }
+.routine-editor legend { padding: 0 6px; color: #dbb7ff; }
+.routine-editor label { display: grid; gap: 5px; margin: 8px 0; color: #decee6; font-size: .85rem; }
+.routine-editor input { min-width: 0; width: 100%; border: 1px solid #685171; border-radius: 8px; padding: 10px; background: #100d14; color: white; font: inherit; font-size: 1rem; }
+.routine-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.routine-tools { display: flex; gap: 6px; }
+.routine-tools button { min-height: 42px; padding: 4px 9px; color: #d9adff; }
+.routine-tools button:disabled { opacity: .4; }
+.daily-steps { padding: 20px; margin: 20px 0; }
+.daily-steps p { color: #cbbdd5; margin: 10px 0; }

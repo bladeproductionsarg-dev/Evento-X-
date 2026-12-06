@@ -4,7 +4,7 @@ App personal de gimnasio con diseño negro, violeta y blanco, neón y una X orig
 
 ## Instalar en tu Pixel
 
-Entrar a las [versiones descargables](https://github.com/bladeproductionsarg-dev/Evento-X-/releases), abrir la más reciente y descargar **evento-x-v0.2.1.apk**. Abrir el archivo desde el teléfono y confirmar la instalación. Android puede pedir habilitar la instalación desde la aplicación que abrió el APK.
+Entrar a las [versiones descargables](https://github.com/bladeproductionsarg-dev/Evento-X-/releases), abrir la más reciente y descargar **evento-x-v0.3.0.apk**. Abrir el archivo desde el teléfono y confirmar la instalación. Android puede pedir habilitar la instalación desde la aplicación que abrió el APK.
 
 Es una versión de prueba firmada para desarrollo. No está publicada en Google Play.
 
@@ -45,7 +45,7 @@ npm run test:ui
 
 Las pruebas verifican calendario, descansos, faltas, duplicados, niveles del fuego, GPS fuera de zona, permisos denegados y precisión insuficiente, además de las sesiones, la intro, los tamaños móviles y el modo sin conexión. Las pruebas de ubicación de la interfaz usan GPS simulado; el comportamiento del sistema de ubicación en segundo plano requiere verificación en un Android físico.
 
-La edición 0.2.1 aparece como **Evento X Preview** para probar el movimiento junto a la edición 0.2.0. Cada instalación conserva su propio historial.
+La edición **Evento X 0.3** se instala junto a las pruebas anteriores. Cada instalación conserva su propio historial. En **Rutina** podés personalizar ejercicios, orden y objetivos. En **Inicio → Pasos de hoy** podés permitir la lectura del total diario de Health Connect en Android 14 o posterior. La app consulta el total mientras está abierta y no almacena esos datos.
 
 ## Generar el APK
 
