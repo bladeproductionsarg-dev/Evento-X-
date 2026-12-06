@@ -59,4 +59,5 @@ jobs:
           TAG="e2e-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$TAG" e2e-evidencia.zip e2e-out/results.md --draft \
             --target "${{ github.event.pull_request.head.sha || github.sha }}" \
-            --title "Evidencia emulador ${GITHUB_RUN_NUMBER}" --notes "Pruebas automáticas en emulador. Borrador temporal." || true
+            --title "Evidencia emulador ${GITHUB_RUN_NUMBER}" --notes "Pruebas automáticas en emulador. Borrador temporal." 2> release-error.txt \
+            || echo "::warning title=evidencia::$(tr '\n' ' ' < release-error.txt)"
