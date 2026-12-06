@@ -16,6 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./streak.css" />
+    <link rel="stylesheet" href="./v5.css" />
     <script type="module" src="./app.js"></script>
   </head>
   <body>
@@ -53,6 +54,7 @@
       <nav class="bottom-nav" aria-label="Navegación principal"></nav>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="celebration" id="celebration" hidden></div>
     <dialog id="reset-dialog">
       <h2>¿Reiniciar esta versión?</h2>
       <p>
@@ -68,8 +70,7 @@
       <h2>¿Importar esta copia?</h2>
       <p id="import-summary"></p>
       <p>
-        Las sesiones y asistencias se suman a las de este teléfono, sin borrar
-        nada. La rutina y los días de la racha pasan a ser los de la copia.
+        Las sesiones, asistencias y rutinas se suman a las de este teléfono, sin borrar nada. Los días de la racha pasan a ser los de la copia.
       </p>
       <div class="dialog-actions">
         <button class="button secondary" id="cancel-import">Cancelar</button

@@ -47,6 +47,8 @@ jobs:
         run: |
           npm ci
           npm test
+          npx playwright install --with-deps chromium
+          npm run test:ui
           npm run android:sync
       - name: Preparar Android SDK
         run: |
@@ -74,7 +76,7 @@ jobs:
           EVENTOX_KEY_PASSWORD: ${{ secrets.EVENTOX_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon
       - name: Verificar firma e identificador
         run: |
           APK="evento-x-v${APP_VERSION}.apk"
@@ -102,6 +104,16 @@ jobs:
           path: download/
           if-no-files-found: error
           retention-days: 30
+      - name: APK firmado del PR (borrador privado)
+        if: github.event_name == 'pull_request' && env.EVENTOX_KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-v${APP_VERSION}-pr${{ github.event.pull_request.number }}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "download/evento-x-v${APP_VERSION}.apk" download/SHA256SUMS.txt \
+            --draft --target "${{ github.event.pull_request.head.sha }}" \
+            --title "Evento X ${APP_VERSION} - PR ${{ github.event.pull_request.number }} (compilación ${GITHUB_RUN_NUMBER})" \
+            --notes-file docs/android-release.md
       - name: Crear descarga para Android
         if: github.event_name != 'pull_request'
         env:

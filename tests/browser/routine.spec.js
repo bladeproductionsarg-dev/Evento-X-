@@ -1,30 +1,103 @@
 import { test, expect } from "@playwright/test";
 
-test("custom routine keeps its order, session snapshot and saved record", async ({ page }) => {
+// Journey 1: build a routine from scratch, train, close the app mid-session, resume the exact set,
+// then find the session in the history.
+test("journey 1: new routine, train, close, resume the right set, history", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.clock.install({ time: new Date("2026-12-07T18:00:00-03:00") }); // a Monday
   await page.goto("/#rutina");
-  await page.getByRole("button", { name: "Personalizar rutina" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nombre de la rutina").fill("Piernas & core");
-  const second = dialog.locator("fieldset").nth(1);
-  await second.getByLabel("Nombre del ejercicio").fill("Sentadilla frontal");
-  await second.getByLabel("Kg", { exact: true }).fill("32.5");
-  await second.getByRole("button", { name: "Subir" }).click();
-  await dialog.getByRole("button", { name: "Agregar ejercicio" }).click();
-  await dialog.locator("fieldset").last().getByLabel("Nombre del ejercicio").fill("Plancha");
-  await dialog.locator("fieldset").nth(2).getByRole("button", { name: "Quitar" }).click();
-  await dialog.getByRole("button", { name: "Guardar rutina" }).click();
+  await page.getByRole("button", { name: "+ Nueva" }).click();
+  const editor = page.getByRole("dialog", { name: "Nueva rutina" });
+  await editor.getByLabel("Nombre de la rutina").fill("Piernas");
+  await editor.getByRole("button", { name: "Lunes", exact: true }).click();
+  await editor.getByLabel("Series iniciales").fill("2");
+  await editor.getByLabel("Repeticiones iniciales").fill("8");
+  await editor.getByRole("button", { name: "+ Agregar ejercicios" }).click();
+  const picker = page.getByRole("dialog", { name: "Agregar ejercicios" });
+  await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
+  await picker.getByRole("checkbox", { name: /^Sentadilla Piernas$/ }).check();
+  await picker.getByLabel("Buscar ejercicio").fill("prensa");
+  await picker.getByRole("checkbox", { name: /Prensa de piernas/ }).check();
+  // An exercise that is not in the library.
+  await picker.getByLabel("Buscar ejercicio").fill("Sentadilla en Smith");
+  await picker.getByRole("button", { name: /Crear «Sentadilla en Smith»/ }).click();
+  await picker.getByRole("button", { name: "Guardar ejercicio propio" }).click();
+  await picker.getByRole("button", { name: "Agregar 3 ejercicios" }).click();
+  await expect(editor.locator(".edit-row")).toHaveCount(3);
+  await expect(editor.getByLabel("Series de Sentadilla", { exact: true })).toHaveValue("2");
+  await expect(editor.getByLabel("Peso de Sentadilla", { exact: true })).toHaveValue("");
+  await editor.getByRole("button", { name: "Subir Sentadilla en Smith" }).click();
+  await editor.getByRole("button", { name: "Quitar Prensa de piernas" }).click();
+  await editor.getByRole("button", { name: "Guardar rutina" }).click();
+  await expect(page.getByRole("heading", { name: "Piernas" })).toBeVisible();
+
+  // Inicio knows that Monday is leg day.
+  await page.goto("/#inicio");
+  await expect(page.getByRole("heading", { name: "Hoy toca Piernas" })).toBeVisible();
+  await page.getByRole("button", { name: "Empezar Piernas" }).click();
+  await expect(page.getByRole("heading", { name: "Sentadilla" })).toBeVisible();
+  // Weight was left pending: it has to be filled before saving the set.
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await expect(page.getByRole("button", { name: "Completar serie 1", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("60");
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await page.getByLabel("Peso de la serie 2 en kilogramos").fill("60");
+  await page.getByRole("button", { name: "Guardar serie 2" }).click();
+  await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+  await expect(page.getByRole("heading", { name: "Sentadilla en Smith" })).toBeVisible();
+  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("40");
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+
+  // Close the app between sets and come back.
+  await page.goto("about:blank");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Sentadilla en Smith" })).toBeVisible();
+  await expect(page.locator(".set-row.current-set .set-index")).toHaveText("2");
+  await expect(page.getByRole("button", { name: "Guardar serie 2" })).toBeVisible();
+  await expect(page.locator("#splash")).toBeHidden();
+  await page.getByRole("link", { name: "Inicio", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Retomar serie 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Retomar serie 2" }).click();
+  await page.getByLabel("Peso de la serie 2 en kilogramos").fill("40");
+  await page.getByRole("button", { name: "Guardar serie 2" }).click();
+  await page.getByRole("button", { name: "Finalizar entrenamiento" }).click();
+  await expect(page.locator(".mode-finished")).toContainText("Piernas");
+  await page.getByRole("link", { name: "Ver en mi historial →" }).click();
+  await expect(page.locator(".history-row").first()).toContainText("Piernas");
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Piernas & core" })).toBeVisible();
-  await page.getByRole("button", { name: "Empezar entrenamiento" }).click();
-  await expect(page.getByRole("heading", { name: "Sentadilla frontal" })).toBeVisible();
-  await page.getByRole("button", { name: "Editar rutina para la próxima sesión" }).click();
-  await dialog.getByLabel("Nombre de la rutina").fill("Fuerza");
-  await dialog.getByRole("button", { name: "Guardar rutina" }).click();
-  await page.getByRole("button", { name: "Guardar serie" }).click();
+  await expect(page.locator(".history-row").first()).toContainText("Piernas");
+  expect(errors).toEqual([]);
+});
+
+test("last time, reuse, today-only swap and a real improvement", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-07T18:00:00-03:00") });
+  await page.goto("/#rutina");
+  await page.getByRole("button", { name: "Empezar" }).first().click();
+  await expect(page.getByRole("heading", { name: "Press de banca" })).toBeVisible();
+  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("60");
+  await page.getByLabel("Repeticiones de la serie 1", { exact: true }).fill("8");
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
   await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
-  await page.reload();
-  await expect(page.locator(".history-row")).toContainText("Piernas & core");
-  await expect(page.locator(".record")).toContainText("Sentadilla frontal");
-  await page.getByRole("link", { name: "Rutina", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Fuerza" })).toBeVisible();
+
+  await page.clock.setFixedTime(new Date("2026-12-09T18:00:00-03:00"));
+  await page.goto("/#rutina");
+  await page.getByRole("button", { name: "Empezar" }).first().click();
+  await expect(page.getByTestId("last-time")).toHaveText("Última vez: 60 kg × 8");
+  await page.getByRole("button", { name: "Usar 60 × 8" }).click();
+  await expect(page.getByLabel("Repeticiones de la serie 2", { exact: true })).toHaveValue("8");
+  await page.getByLabel("Repeticiones de la serie 1", { exact: true }).fill("9");
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  // Machine taken: swap the next exercise only for today.
+  await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+  await page.getByRole("button", { name: "Máquina ocupada: reemplazar solo por hoy" }).click();
+  const picker = page.getByRole("dialog");
+  await picker.getByLabel("Buscar ejercicio").fill("remo con barra");
+  await picker.getByRole("button", { name: /Remo con barra/ }).click();
+  await expect(page.getByRole("heading", { name: "Remo con barra" })).toBeVisible();
+  await expect(page.locator(".swap-note")).toHaveText("Hoy en lugar de Remo con mancuerna");
+  await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
+  await expect(page.locator(".improvements")).toContainText("Press de banca: una repetición más con 60 kg.");
+  await page.goto("/#rutina");
+  await expect(page.locator(".routine-preview").first()).toContainText("Remo con mancuerna");
 });

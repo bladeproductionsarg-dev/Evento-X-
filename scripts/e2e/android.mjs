@@ -1,0 +1,285 @@
+// End-to-end checks on an Android emulator with the real debug APK (CI only).
+// Drives the WebView with Playwright and the launcher/widget with UiAutomator.
+import { _android as android } from "playwright";
+import { execSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const PKG = "ar.bladeproductions.eventox.dev";
+const ACTIVITY = `${PKG}/ar.bladeproductions.eventox.MainActivity`;
+const OUT = process.env.E2E_OUT || "e2e-out";
+const GYM = { lat: -34.6037, lon: -58.3816 };
+const AWAY = { lat: -34.62, lon: -58.42 }; // ~4 km away
+mkdirSync(OUT, { recursive: true });
+
+const results = [];
+function check(journey, name, ok, detail = "") {
+  results.push({ journey, name, ok: Boolean(ok), detail: String(detail).slice(0, 400) });
+  console.log(`${ok ? "PASS" : "FAIL"} [${journey}] ${name}${detail ? ` — ${detail}` : ""}`);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const host = (cmd) => execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const geo = ({ lat, lon }) => host(`adb emu geo fix ${lon} ${lat}`);
+
+const [device] = await android.devices();
+const shell = async (cmd) => (await device.shell(cmd)).toString().trim();
+let shot = 0;
+const screenshot = async (name) => device.screenshot({ path: `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png` });
+const prefs = async (file) => shell(`run-as ${PKG} cat shared_prefs/${file}.xml 2>/dev/null || true`);
+
+async function launch() {
+  await shell(`am start -W -n ${ACTIVITY}`);
+  const webview = await device.webView({ pkg: PKG }, { timeout: 60000 });
+  const page = await webview.page();
+  await page.waitForSelector("main", { timeout: 30000 });
+  await page.waitForTimeout(2500);
+  return page;
+}
+async function step(journey, name, fn) {
+  try {
+    await fn();
+  } catch (error) {
+    check(journey, name, false, error.message.split("\n")[0]);
+    try { await screenshot(`error-${journey}`); } catch {}
+  }
+}
+const weekdayName = await (async () => ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][Number(await shell("date +%w"))])();
+console.log("Emulator weekday:", weekdayName, await shell("date"));
+
+// ---------------------------------------------------------------- Journey 1
+await step("1-rutina", "flujo completo", async () => {
+  let page = await launch();
+  await page.evaluate(() => (location.hash = "rutina"));
+  await page.getByRole("button", { name: "+ Nueva" }).click();
+  const editor = page.getByRole("dialog", { name: "Nueva rutina" });
+  await editor.getByLabel("Nombre de la rutina").fill("Piernas");
+  await editor.getByRole("button", { name: weekdayName, exact: true }).click();
+  await editor.getByLabel("Series iniciales").fill("2");
+  await editor.getByRole("button", { name: "+ Agregar ejercicios" }).click();
+  const picker = page.getByRole("dialog", { name: "Agregar ejercicios" });
+  await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
+  await picker.getByRole("checkbox", { name: /^Sentadilla Piernas$/ }).check();
+  await picker.getByRole("checkbox", { name: /Sentadilla búlgara/ }).check();
+  await picker.getByRole("button", { name: "Agregar 2 ejercicios" }).click();
+  await editor.getByRole("button", { name: "Guardar rutina" }).click();
+  await page.evaluate(() => (location.hash = "inicio"));
+  await page.getByRole("heading", { name: "Hoy toca Piernas" }).waitFor();
+  check("1-rutina", "Inicio muestra «Hoy toca Piernas»", true);
+  await screenshot("inicio-hoy-toca");
+  await page.getByRole("button", { name: "Empezar Piernas" }).click();
+  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("60");
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await page.getByLabel("Peso de la serie 2 en kilogramos").fill("60");
+  await page.getByRole("button", { name: "Guardar serie 2" }).click();
+  await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("20");
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await screenshot("serie-guardada");
+  // Close the app completely between sets.
+  await shell(`am force-stop ${PKG}`);
+  await sleep(1500);
+  page = await launch();
+  const heading = await page.locator(".exercise-heading").textContent();
+  const current = await page.locator(".set-row.current-set .set-index").textContent();
+  const splashHidden = await page.locator("#splash").isHidden();
+  check("1-rutina", "al reabrir retoma ejercicio y serie exactos", heading === "Sentadilla búlgara" && current === "2", `${heading} / serie ${current}`);
+  check("1-rutina", "no repite la intro al volver entre series", splashHidden);
+  await screenshot("retoma-serie-2");
+  await page.getByLabel("Peso de la serie 2 en kilogramos").fill("20");
+  await page.getByRole("button", { name: "Guardar serie 2" }).click();
+  await page.getByRole("button", { name: "Finalizar entrenamiento" }).click();
+  await page.locator(".mode-finished").waitFor();
+  await page.evaluate(() => (location.hash = "progreso"));
+  const history = await page.locator(".history-row").first().textContent();
+  check("1-rutina", "la sesión aparece en el historial", history.includes("Piernas"), history);
+  await screenshot("historial");
+});
+
+// ---------------------------------------------------------------- Journey 2
+await step("2-racha", "configuración", async () => {
+  await shell("cmd location set-location-enabled true");
+  for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION"])
+    await shell(`pm grant ${PKG} android.permission.${p}`);
+  geo(GYM);
+  await sleep(3000);
+  geo(GYM);
+  const page = await launch();
+  await page.evaluate(() => (location.hash = "racha"));
+  await page.getByRole("button", { name: "7 días por semana" }).click();
+  for (const day of ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"])
+    await page.getByRole("button", { name: day, exact: true }).click();
+  await page.getByRole("button", { name: "Guardar mis días" }).click();
+  await page.getByRole("textbox", { name: "Nombre del gimnasio" }).fill("Gimnasio de prueba");
+  await page.getByLabel("Latitud").fill(String(GYM.lat));
+  await page.getByLabel("Longitud").fill(String(GYM.lon));
+  await page.getByRole("button", { name: "Guardar gimnasio" }).click();
+  await page.waitForTimeout(1500);
+  // Go away before turning detection on, so the arrival is a real entry.
+  geo(AWAY);
+  await sleep(4000);
+  await page.getByRole("button", { name: "Activar", exact: true }).click();
+  await page.locator("#confirm-background").click();
+  await page.waitForTimeout(3000);
+  const reason = await page.getByTestId("streak-reason").textContent();
+  check("2-racha", "antes de llegar: «Esperando llegada al gimnasio»", reason.includes("Esperando llegada"), reason);
+  const prefsXml = await prefs("evento_x_gym");
+  check("2-racha", "zona de Android registrada", /name="registered" value="true"/.test(prefsXml), prefsXml.match(/registered[^/]*/)?.[0]);
+  await screenshot("racha-esperando");
+});
+
+await step("2-racha", "llegada con el teléfono bloqueado", async () => {
+  await shell("input keyevent KEYCODE_HOME");
+  await shell("input keyevent KEYCODE_SLEEP");
+  let visits = "";
+  const started = Date.now();
+  // Walk in: a few fixes on the way, then stay inside (enter or dwell after 2 minutes).
+  for (const t of [0.6, 0.3, 0.1, 0, 0]) {
+    geo({ lat: GYM.lat + (AWAY.lat - GYM.lat) * t, lon: GYM.lon + (AWAY.lon - GYM.lon) * t });
+    await sleep(5000);
+  }
+  while (Date.now() - started < 6 * 60000) {
+    geo(GYM);
+    visits = await prefs("evento_x_gym");
+    if (visits.includes("geofence")) break;
+    await sleep(10000);
+  }
+  const seconds = Math.round((Date.now() - started) / 1000);
+  check("2-racha", "Android registró la llegada con pantalla bloqueada (geofence)", visits.includes("geofence"), `${seconds} s`);
+  writeFileSync(`${OUT}/gym-prefs-after-arrival.xml`, visits);
+});
+
+await step("2-racha", "una sola asistencia y motivo visible", async () => {
+  // Leave and come back, open the app several times: still one attendance.
+  geo(AWAY);
+  await sleep(20000);
+  geo(GYM);
+  await sleep(20000);
+  await shell("input keyevent KEYCODE_WAKEUP");
+  await shell("wm dismiss-keyguard");
+  let page = await launch();
+  await page.evaluate(() => (location.hash = "racha"));
+  await page.waitForTimeout(2000);
+  const count1 = await page.getByTestId("streak-count").textContent();
+  const reason = await page.getByTestId("streak-reason").textContent();
+  await screenshot("racha-confirmada");
+  // Verify from the app too.
+  const verify = page.getByRole("button", { name: "Verificar mi ubicación", exact: true });
+  if (await verify.isVisible()) await verify.click();
+  await page.waitForTimeout(3000);
+  await shell(`am force-stop ${PKG}`);
+  page = await launch();
+  await page.evaluate(() => (location.hash = "racha"));
+  await page.waitForTimeout(1500);
+  const count2 = await page.getByTestId("streak-count").textContent();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1") || "null"));
+  const attendance = (saved?.streak?.attendance || []).length;
+  check("2-racha", "la llegada suma exactamente una asistencia", count1 === "1" && count2 === "1", `antes ${count1}, después ${count2}`);
+  check("2-racha", "«Asistencia confirmada a las HH:MM»", /Asistencia confirmada a las \d\d:\d\d/.test(reason), reason);
+  await page.evaluate(() => (location.hash = "inicio"));
+  await page.waitForTimeout(800);
+  const home = await page.locator(".workout-hero").first().textContent();
+  check("2-racha", "Inicio: «Llegada confirmada · Hoy toca …»", /LLEGADA CONFIRMADA/i.test(home) && /Hoy toca Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
+  await screenshot("inicio-llegada-confirmada");
+  // Native store keeps the date and time of the visit, never a route.
+  const xml = await prefs("evento_x_gym");
+  check("2-racha", "solo se guarda fecha/hora de la visita", !/"latitude":-34\.6[0-9]+,"longitude":-58\.3[0-9]+,"accuracy"/.test(xml) && (xml.match(/"date"/g) || []).length === 1, `visitas: ${(xml.match(/"date"/g) || []).length}`);
+  void attendance;
+});
+
+await step("2-racha", "permiso revocado se explica", async () => {
+  await shell(`pm revoke ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
+  const page = await launch();
+  await page.evaluate(() => (location.hash = "racha"));
+  await page.waitForTimeout(1500);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")));
+  // Today already counts, so the reason stays "confirmada"; the gym panel shows the missing permission.
+  const text = await page.locator("main").textContent();
+  check("2-racha", "sin «Permitir siempre» la app lo indica", /Permitir siempre|ubicación siempre/.test(text), saved.streak.attendance.length);
+  await screenshot("racha-sin-permiso-siempre");
+  await shell(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
+});
+
+// ---------------------------------------------------------------- Journey 3
+await step("3-pasos", "Health Connect y widget", async () => {
+  for (const p of ["READ_STEPS", "READ_HEALTH_DATA_IN_BACKGROUND", "WRITE_STEPS"]) {
+    try { await shell(`pm grant ${PKG} android.permission.health.${p}`); } catch (e) { console.log("grant", p, e.message); }
+  }
+  const granted = await shell(`dumpsys package ${PKG} | grep -E "health.READ_STEPS|READ_HEALTH_DATA_IN_BACKGROUND" || true`);
+  writeFileSync(`${OUT}/health-permissions.txt`, granted);
+  await shell(`am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugStepsReceiver --el count 4321`);
+  await sleep(4000);
+  let page = await launch();
+  await page.evaluate(() => (location.hash = "pasos"));
+  await page.getByRole("button", { name: "Actualizar ahora" }).click().catch(() => {});
+  await page.waitForTimeout(3000);
+  const inApp = await page.getByTestId("steps-count").textContent();
+  check("3-pasos", "la app lee el total de hoy de Health Connect", inApp === "4.321", inApp);
+  await screenshot("pasos-app");
+  const pin = page.getByRole("button", { name: "Agregar widget «Pasos de hoy»" });
+  let pinned = false;
+  if (await pin.isVisible()) {
+    await pin.click();
+    try {
+      await device.tap({ text: /^(Add|ADD|Agregar|AGREGAR|Add automatically|Añadir)$/ }, { timeout: 15000 });
+      pinned = true;
+    } catch (error) {
+      await screenshot("pin-dialog");
+      console.log("pin dialog", error.message);
+    }
+  }
+  check("3-pasos", "el lanzador acepta el widget «Pasos de hoy»", pinned);
+  await shell("input keyevent KEYCODE_HOME");
+  await sleep(4000);
+  await screenshot("home-con-widget");
+  let onHome = false;
+  try { await device.wait({ text: "4.321" }, { timeout: 15000 }); onHome = true; } catch {}
+  check("3-pasos", "el widget en la pantalla principal muestra el total de hoy", onHome);
+  const caption = onHome ? await device.info({ textContains: "Actualizado" }).catch(() => null) : null;
+  check("3-pasos", "el widget muestra la hora de la última lectura", Boolean(caption), caption?.text);
+  if (onHome) {
+    await device.tap({ text: "4.321" });
+    await sleep(3000);
+    const webview = await device.webView({ pkg: PKG });
+    page = await webview.page();
+    await page.waitForTimeout(1500);
+    const hash = await page.evaluate(() => location.hash);
+    check("3-pasos", "tocar el widget abre la sección de pasos", hash === "#pasos", hash);
+    await screenshot("toque-abre-pasos");
+  }
+  // Revoke the permission: the widget must say so and lead to where it can be enabled.
+  await shell(`pm revoke ${PKG} android.permission.health.READ_STEPS`);
+  await sleep(1500);
+  page = await launch();
+  await page.waitForTimeout(2000);
+  await shell("input keyevent KEYCODE_HOME");
+  await sleep(3000);
+  let revoked = false;
+  try { await device.wait({ textContains: "Falta permiso" }, { timeout: 15000 }); revoked = true; } catch {}
+  await screenshot("widget-sin-permiso");
+  check("3-pasos", "sin permiso el widget lo indica claramente", revoked);
+  if (revoked) {
+    await device.tap({ textContains: "Falta permiso" });
+    await sleep(3000);
+    const webview = await device.webView({ pkg: PKG });
+    page = await webview.page();
+    await page.waitForTimeout(1500);
+    const visible = await page.getByRole("button", { name: "Permitir leer mis pasos" }).isVisible();
+    check("3-pasos", "el toque lleva a habilitar el permiso", visible);
+    await screenshot("toque-sin-permiso");
+  }
+  // Two widgets show the same total.
+  await shell(`pm grant ${PKG} android.permission.health.READ_STEPS`);
+  await shell(`appwidget grantbind --package ${PKG}`);
+  await shell(`am start -W -n ${PKG}/ar.bladeproductions.eventox.DebugWidgetHostActivity`);
+  await sleep(6000);
+  let second = false;
+  try { await device.wait({ text: "4.321", pkg: PKG }, { timeout: 15000 }); second = true; } catch {}
+  await screenshot("segundo-widget");
+  check("3-pasos", "una segunda instancia muestra el mismo total", second);
+});
+
+writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
+const failed = results.filter((r) => !r.ok);
+writeFileSync(`${OUT}/results.md`, results.map((r) => `- ${r.ok ? "✅" : "❌"} [${r.journey}] ${r.name}${r.detail ? ` — ${r.detail}` : ""}`).join("\n") + "\n");
+await device.close();
+console.log(`${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);

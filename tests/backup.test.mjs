@@ -19,7 +19,7 @@ const session = (id, finishedAt) => ({
 
 test("a backup round-trips the routine, sessions, streak and gym", () => {
   const state = newState();
-  state.routine.name = "Mi rutina";
+  state.routines[0].name = "Mi rutina";
   state.sessions.push(session("a", 1000));
   state.streak = {
     schedules: [{ from: "2026-12-01", weekdays: [1, 3, 5] }],
@@ -54,7 +54,9 @@ test("importing joins history without losing what is already on the phone", () =
     attendance: [{ date: "2026-11-03", source: "gps", at: 1 }],
   };
   const incoming = newState();
-  incoming.routine.name = "Rutina de la copia";
+  incoming.routines[0].name = "Rutina de la copia";
+  incoming.routines[0].days = [2];
+  current.routines.push({ id: "local", name: "Solo en el teléfono", days: [2, 5], exercises: current.routines[0].exercises });
   incoming.weekGoal = 5;
   incoming.sessions = [session("b", 3000), session("c", 2000)];
   incoming.streak = {
@@ -66,7 +68,8 @@ test("importing joins history without losing what is already on the phone", () =
   };
   const merged = mergeBackup(current, incoming);
   assert.deepEqual(merged.sessions.map((s) => s.id), ["a", "c", "b"]);
-  assert.equal(merged.routine.name, "Rutina de la copia");
+  assert.equal(merged.routines[0].name, "Rutina de la copia");
+  assert.deepEqual(merged.routines[1].days, [5]);
   assert.equal(merged.weekGoal, 5);
   assert.deepEqual(merged.streak.schedules, incoming.streak.schedules);
   assert.deepEqual(merged.streak.attendance.map((a) => a.date), ["2026-10-02", "2026-11-03"]);
@@ -77,4 +80,12 @@ test("an active workout on this phone is kept when importing", () => {
   current.active = { marker: true };
   const merged = mergeBackup(current, newState());
   assert.deepEqual(merged.active, { marker: true });
+});
+
+test("a copy made by version 0.4 (one routine) imports into the new format", () => {
+  const legacy = { version: 1, routine: { name: "Vieja", exercises: [{ name: "Remo con barra", muscle: "Espalda", sets: 3, reps: 10, kg: 40 }] }, sessions: [], active: null, weekGoal: 4, streak: { schedules: [], attendance: [] } };
+  const text = JSON.stringify({ app: "evento-x", kind: "backup", format: 1, appVersion: "0.4.0", exportedAt: "2026-12-06T10:00:00Z", data: legacy, gym: null });
+  const parsed = parseBackup(text);
+  assert.equal(parsed.state.routines[0].name, "Vieja");
+  assert.equal(parsed.state.routines[0].exercises[0].kg, 40);
 });
