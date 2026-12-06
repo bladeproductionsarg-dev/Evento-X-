@@ -20,7 +20,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const host = (cmd) => execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const geo = ({ lat, lon }) => host(`adb emu geo fix ${lon} ${lat}`);
 
+console.log("Buscando el emulador…");
 const [device] = await android.devices();
+console.log("Emulador:", device.model(), device.serial());
 const shell = async (cmd) => (await device.shell(cmd)).toString().trim();
 let shot = 0;
 const screenshot = async (name) => device.screenshot({ path: `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png` });
@@ -34,12 +36,20 @@ async function launch() {
   await page.waitForTimeout(2500);
   return page;
 }
-async function step(journey, name, fn) {
+async function step(journey, name, fn, minutes = 4) {
+  console.log(`--- ${journey}: ${name}`);
+  let timer;
   try {
-    await fn();
+    await Promise.race([
+      fn(),
+      new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`tiempo agotado (${minutes} min)`)), minutes * 60000))),
+    ]);
   } catch (error) {
     check(journey, name, false, error.message.split("\n")[0]);
     try { await screenshot(`error-${journey}`); } catch {}
+  } finally {
+    clearTimeout(timer);
+    writeFileSync(`${OUT}/results.md`, results.map((r) => `- ${r.ok ? "✅" : "❌"} [${r.journey}] ${r.name}${r.detail ? ` — ${r.detail}` : ""}`).join("\n") + "\n");
   }
 }
 const weekdayName = await (async () => ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][Number(await shell("date +%w"))])();
@@ -145,7 +155,7 @@ await step("2-racha", "llegada con el teléfono bloqueado", async () => {
   const seconds = Math.round((Date.now() - started) / 1000);
   check("2-racha", "Android registró la llegada con pantalla bloqueada (geofence)", visits.includes("geofence"), `${seconds} s`);
   writeFileSync(`${OUT}/gym-prefs-after-arrival.xml`, visits);
-});
+}, 8);
 
 await step("2-racha", "una sola asistencia y motivo visible", async () => {
   // Leave and come back, open the app several times: still one attendance.

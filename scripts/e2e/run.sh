@@ -10,8 +10,8 @@ adb shell settings put global animator_duration_scale 0
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c
-node scripts/e2e/android.mjs
-status=$?
+timeout 30m node scripts/e2e/android.mjs 2>&1 | tee "$OUT/run-log.txt"
+status=${PIPESTATUS[0]}
 adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
 adb shell dumpsys appwidget > "$OUT/appwidget.txt" 2>&1 || true
 adb shell dumpsys activity service WorkManager > /dev/null 2>&1 || true
