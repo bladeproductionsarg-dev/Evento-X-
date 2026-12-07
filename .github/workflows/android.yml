@@ -13,6 +13,8 @@ on:
       - "package*.json"
       - "capacitor.config.json"
       - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -50,31 +52,63 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Compilar el APK de prueba
+      - name: Preparar la clave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.EVENTOX_KEYSTORE_BASE64 }}
+        run: |
+          echo "APP_VERSION=$(node -p 'require("./package.json").version')" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/evento-x.jks"
+            echo "EVENTOX_KEYSTORE_FILE=$RUNNER_TEMP/evento-x.jks" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::Sin la clave de firma: se compila un APK sin firmar solo para comprobar el código."
+          else
+            echo "::error::Falta el secreto EVENTOX_KEYSTORE_BASE64. Sin la clave fija, el APK no podría actualizar la app instalada."
+            exit 1
+          fi
+      - name: Compilar el APK firmado
         working-directory: android
+        env:
+          EVENTOX_KEYSTORE_PASSWORD: ${{ secrets.EVENTOX_KEYSTORE_PASSWORD }}
+          EVENTOX_KEY_ALIAS: ${{ secrets.EVENTOX_KEY_ALIAS }}
+          EVENTOX_KEY_PASSWORD: ${{ secrets.EVENTOX_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-      - name: Verificar el APK y preparar descarga
+          ./gradlew assembleRelease --no-daemon
+      - name: Verificar firma e identificador
         run: |
+          APK="evento-x-v${APP_VERSION}.apk"
           mkdir -p download
-          cp android/app/build/outputs/apk/debug/app-debug.apk download/evento-x-v0.3.0.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose download/evento-x-v0.3.0.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging download/evento-x-v0.3.0.apk
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          if [ -z "$EVENTOX_KEYSTORE_FILE" ]; then
+            "$BT/aapt" dump badging android/app/build/outputs/apk/release/app-release-unsigned.apk | grep "package: name='ar.bladeproductions.eventox' "
+            exit 0
+          fi
+          cp android/app/build/outputs/apk/release/app-release.apk "download/$APK"
+          "$BT/apksigner" verify --print-certs "download/$APK" | tee signature.txt
+          "$BT/aapt" dump badging "download/$APK" | tee badging.txt
+          grep -q "package: name='ar.bladeproductions.eventox' " badging.txt
+          if [ -n "$EXPECTED_CERT_SHA256" ]; then
+            grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" signature.txt || { echo "::error::El APK no está firmado con la clave de Evento X."; exit 1; }
+          fi
           cd download
-          sha256sum evento-x-v0.3.0.apk > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v7
+          sha256sum "$APK" > SHA256SUMS.txt
+        env:
+          EXPECTED_CERT_SHA256: ${{ vars.EVENTOX_CERT_SHA256 }}
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
         with:
           name: Evento-X-Android-APK
           path: download/
           if-no-files-found: error
           retention-days: 30
       - name: Crear descarga para Android
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="android-v0.3.0-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" download/evento-x-v0.3.0.apk download/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "Evento X 0.3.0 - Android (prueba ${GITHUB_RUN_NUMBER})" \
+          TAG="android-v${APP_VERSION}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "download/evento-x-v${APP_VERSION}.apk" download/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" \
+            --title "Evento X ${APP_VERSION} - Android (compilación ${GITHUB_RUN_NUMBER})" \
             --notes-file docs/android-release.md

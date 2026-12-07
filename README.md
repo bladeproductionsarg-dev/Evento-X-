@@ -4,9 +4,26 @@ App personal de gimnasio con diseño negro, violeta y blanco, neón y una X orig
 
 ## Instalar en tu Pixel
 
-Entrar a las [versiones descargables](https://github.com/bladeproductionsarg-dev/Evento-X-/releases), abrir la más reciente y descargar **evento-x-v0.3.0.apk**. Abrir el archivo desde el teléfono y confirmar la instalación. Android puede pedir habilitar la instalación desde la aplicación que abrió el APK.
+Entrar a las [versiones descargables](https://github.com/bladeproductionsarg-dev/Evento-X-/releases), abrir la más reciente y descargar **evento-x-v….apk**. Abrir el archivo desde el teléfono y confirmar la instalación o la actualización.
 
-Es una versión de prueba firmada para desarrollo. No está publicada en Google Play.
+Desde la 0.4.0 la app usa un solo identificador (`ar.bladeproductions.eventox`) y una firma fija, así que cada versión nueva se instala encima de la anterior y conserva los datos. Los builds locales de desarrollo (`assembleDebug`) se instalan aparte como `ar.bladeproductions.eventox.dev`.
+
+## Copia de seguridad y cambio de teléfono
+
+En **Perfil → Exportar mis datos** se genera un archivo JSON con la rutina, las sesiones, la racha y el gimnasio. **Perfil → Importar una copia** lo lee en cualquier instalación: suma sesiones y asistencias sin borrar las existentes y toma la rutina y el calendario de la copia. Es el camino para pasar a otro Pixel o para llevar los datos a una futura versión de Google Play.
+
+## Firma del APK
+
+GitHub Actions firma el APK con una clave fija guardada en los secretos del repositorio:
+
+| Secreto | Contenido |
+|---|---|
+| `EVENTOX_KEYSTORE_BASE64` | El archivo `.jks` en base64 |
+| `EVENTOX_KEYSTORE_PASSWORD` | Contraseña del keystore |
+| `EVENTOX_KEY_ALIAS` | Alias de la clave |
+| `EVENTOX_KEY_PASSWORD` | Contraseña de la clave |
+
+La variable opcional `EVENTOX_CERT_SHA256` hace que el workflow rechace un APK firmado con otra clave. **Guardá una copia del keystore y sus contraseñas fuera de GitHub**: si se pierde, Android no acepta más actualizaciones sobre la app instalada. En los pull requests se compila un APK sin firmar solo para comprobar el código.
 
 ## Racha por ubicación
 
@@ -24,7 +41,7 @@ Es una versión de prueba firmada para desarrollo. No está publicada en Google 
 
 Rutina de ejemplo con seis ejercicios, pesos y repeticiones editables, series completadas, temporizador y sesiones guardadas. El progreso de entrenamiento inicial es ilustrativo y se reemplaza por registros propios después de la primera sesión.
 
-Los registros de Android se guardan con almacenamiento nativo privado. No hay cuenta, sincronización, nutrición ni copia en la nube. Desinstalar o reiniciar la app borra los registros y el gimnasio.
+Los registros de Android se guardan con almacenamiento nativo privado y se conservan al actualizar. No hay cuenta, sincronización ni nutrición. Desinstalar o reiniciar la app borra los registros y el gimnasio, salvo que hayas exportado una copia.
 
 ## Desarrollo y pruebas
 

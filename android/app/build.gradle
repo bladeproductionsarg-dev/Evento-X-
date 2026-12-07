@@ -14,8 +14,9 @@ android {
         applicationId "ar.bladeproductions.eventox"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "0.3.0"
+        // Each GitHub Actions build gets a higher number, so Android accepts it as an update.
+        versionCode 10 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+        versionName "0.4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,12 +24,27 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The release key never changes: every APK signed with it updates the installed app and keeps its data.
+    def releaseKeystore = System.getenv("EVENTOX_KEYSTORE_FILE")
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("EVENTOX_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("EVENTOX_KEY_ALIAS")
+                keyPassword System.getenv("EVENTOX_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         debug {
-            applicationIdSuffix ".preview03"
+            // Local development builds install next to the real app and never touch its data.
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
         }
         release {
-            minifyEnabled true
+            if (releaseKeystore) signingConfig signingConfigs.release
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
