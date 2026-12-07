@@ -102,7 +102,7 @@ function toast(message) {
   toastTimeout = setTimeout(() => element.classList.remove("visible"), 3500);
 }
 
-let pendingSave = Promise.resolve();
+let pendingSave = null;
 const streakController = createStreakController({
   getState: () => state,
   setStreak: (value) => {
@@ -114,15 +114,27 @@ const streakController = createStreakController({
   route: currentRoute,
   onAttendance: () => setTimeout(maybeCelebrate, 0),
 });
+// Only the newest state matters: while a write is on its way, later changes collapse into one next write,
+// so a slow bridge never builds a backlog of stale snapshots.
+let latestSnapshot = null;
 function persist() {
   if (state.active) state.active.updatedAt = Date.now();
-  const snapshot = JSON.stringify(state);
-  pendingSave = pendingSave
-    .then(() => writeSavedState(STORAGE_KEY, snapshot))
-    .catch(() => {
+  latestSnapshot = JSON.stringify(state);
+  if (pendingSave) return pendingSave;
+  pendingSave = (async () => {
+    try {
+      while (latestSnapshot !== null) {
+        const snapshot = latestSnapshot;
+        latestSnapshot = null;
+        await writeSavedState(STORAGE_KEY, snapshot);
+      }
+    } catch {
       storageAvailable = false;
       toast("No se pudo guardar en este dispositivo. Volvé a intentarlo.");
-    });
+    } finally {
+      pendingSave = null;
+    }
+  })();
   return pendingSave;
 }
 

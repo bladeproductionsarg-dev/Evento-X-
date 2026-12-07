@@ -21,7 +21,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (args, timeout = 60000) =>
   execFileSync("adb", args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"] }).trim();
 const shell = async (cmd, timeout = 60000) => adb(["shell", cmd], timeout);
-const geo = ({ lat, lon }) => adb(["emu", "geo", "fix", String(lon), String(lat)], 15000);
+// Both the emulator GPS and Play services' fused location (what geofencing listens to; see DebugLocationReceiver).
+const geo = ({ lat, lon }) => {
+  adb(["emu", "geo", "fix", String(lon), String(lat)], 15000);
+  try {
+    adb(["shell", `am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugLocationReceiver --ef lat ${lat} --ef lon ${lon}`], 15000);
+  } catch (error) { console.log("mock location:", error.message.split("\n")[0]); }
+};
 let shot = 0;
 const screenshot = async (name) => {
   const file = `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png`;
@@ -56,7 +62,9 @@ const tap = (node) => shell(`input tap ${node.x} ${node.y}`);
 async function addStepsPriority() {
   await shell("am start -a android.health.connect.action.HEALTH_HOME_SETTINGS");
   await sleep(3000);
-  const path = [/^(Data and access|App permissions)$/, /^Activity$/, /^Steps$/, /^Data sources and priority$/, /^Add an app$|^Add app$/, /^Evento X/, /^(Save|Add|Done)$/];
+  const intro = await find((n) => /^Get started$/.test(n.text), 6000);
+  if (intro) { await tap(intro); await sleep(2500); }
+  const path = [/^(Data and access|Browse data)$/, /^Activity$/, /^Steps$/, /^(Data sources and priority|App sources)$/, /^(Add an app|Add app|Add apps)$/, /^Evento X/, /^(Save|Add|Done|OK)$/];
   for (const [i, re] of path.entries()) {
     let node = await find((n) => re.test(n.text), 8000);
     for (let s = 0; !node && s < 3; s++) {
@@ -149,7 +157,7 @@ await step("1-rutina", "flujo completo", async () => {
   await page.getByLabel("Peso de la serie 1 en kilogramos").fill("20");
   await page.getByRole("button", { name: "Guardar serie 1" }).click();
   await page.getByRole("button", { name: "Guardar serie 2" }).waitFor();
-  await sleep(1500);
+  await sleep(4000);
   await screenshot("serie-guardada");
   // Kill the app outright between sets (harsher than swiping it away: no chance to save on the way out).
   await shell(`am force-stop ${PKG}`);
@@ -174,6 +182,7 @@ await step("1-rutina", "flujo completo", async () => {
 // ---------------------------------------------------------------- Journey 2
 await step("2-racha", "configuración", async () => {
   await shell("cmd location set-location-enabled true");
+  await shell(`appops set ${PKG} android:mock_location allow`);
   for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION"])
     await shell(`pm grant ${PKG} android.permission.${p}`);
   geo(GYM);
