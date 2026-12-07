@@ -9,6 +9,7 @@ for (const name of [
   "styles.css",
   "streak.css",
   "v5.css",
+  "v6.css",
   "model.js",
   "streak.js",
   "library.js",

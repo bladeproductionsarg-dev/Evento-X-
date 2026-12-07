@@ -88,6 +88,16 @@ public class HealthStepsPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Daily totals for the last days (today included), for the weekly and monthly charts. Only read on screen. */
+    @PluginMethod public void history(PluginCall call) {
+        int days = Math.max(1, Math.min(30, call.getInt("days", 7)));
+        StepsRepository.history(getContext(), days, list -> {
+            JSObject data = new JSObject();
+            data.put("days", list);
+            call.resolve(data);
+        });
+    }
+
     @PluginMethod public void pinWidget(PluginCall call) {
         JSObject data = new JSObject();
         data.put("requested", StepsWidgetProvider.requestPin(getContext()));

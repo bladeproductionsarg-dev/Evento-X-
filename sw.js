@@ -1,10 +1,11 @@
-const CACHE = "evento-x-v6";
+const CACHE = "evento-x-v7";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./streak.css",
   "./v5.css",
+  "./v6.css",
   "./app.js",
   "./model.js",
   "./streak.js",

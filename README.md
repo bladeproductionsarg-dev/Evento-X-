@@ -51,6 +51,14 @@ La variable opcional `EVENTOX_CERT_SHA256` hace que el workflow rechace un APK f
 - Frecuencia: WorkManager cada 30 minutos (con margen de 10) y una alarma en la ventana de 5 minutos posterior a la medianoche. Con el teléfono en reposo profundo Android puede demorarlas; el widget muestra la hora de la última lectura y tiene un botón para actualizar. Tocarlo abre la sección Pasos; sin permiso, lleva a habilitarlo.
 - La lectura con la app cerrada usa el permiso `READ_HEALTH_DATA_IN_BACKGROUND`. Sin ese permiso, el widget se actualiza cada vez que abrís la app.
 
+## Diseño 0.6
+
+- Inicio con un anillo doble: pasos del día por fuera y días de gimnasio de la semana por dentro. Tocarlo abre Pasos.
+- **Pasos** es una pestaña propia: vista del día con anillo, gráfico de la semana y del mes con línea de meta, y meta diaria elegible (5.000 a 12.000). El historial sale de Health Connect agrupado por día (`StepsRepository.history`); si no se puede leer, el gráfico usa los totales que la app ya vio.
+- Perfil pasa al botón de arriba a la derecha. Barra de navegación flotante: Inicio, Rutinas, Racha, Pasos y Progreso.
+- Descanso con anillo y botones de ±15 s. Progreso con barras por tramo.
+- Violeta para el gimnasio y menta solo para los pasos. Estilos en `v6.css`; maquetas en `docs/rediseno/`.
+
 ## Desarrollo y pruebas
 
 Node.js 24 o posterior. Para revisar las pantallas en la computadora:

@@ -4,19 +4,25 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.health.connect.AggregateRecordsRequest;
+import android.health.connect.AggregateRecordsGroupedByPeriodResponse;
 import android.health.connect.AggregateRecordsResponse;
 import android.health.connect.HealthConnectException;
 import android.health.connect.HealthConnectManager;
+import android.health.connect.LocalTimeRangeFilter;
 import android.health.connect.TimeInstantRangeFilter;
 import android.health.connect.datatypes.StepsRecord;
 import android.os.Build;
 import android.os.OutcomeReceiver;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 
@@ -29,6 +35,7 @@ final class StepsRepository {
     static final String READ_IN_BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND";
 
     interface Callback { void done(StepsState state); }
+    interface HistoryCallback { void done(JSArray days); }
 
     private StepsRepository() { }
 
@@ -110,6 +117,45 @@ final class StepsRepository {
         } catch (RuntimeException error) {
             markError(c, "No se pudo consultar Health Connect.");
             finish(c, callback);
+        }
+    }
+
+    /**
+     * Totals per local day for the last {@code days} days, grouped by Health Connect itself. Nothing is stored:
+     * the chart asks again each time. Days without data are left out; errors answer an empty list.
+     */
+    static void history(Context context, int days, HistoryCallback callback) {
+        Context c = context.getApplicationContext();
+        if (!available(c) || !permitted(c)) {
+            callback.done(new JSArray());
+            return;
+        }
+        LocalDateTime start = LocalDate.now(ZoneId.systemDefault()).minusDays(days - 1).atStartOfDay();
+        LocalDateTime end = LocalDate.now(ZoneId.systemDefault()).plusDays(1).atStartOfDay();
+        LocalTimeRangeFilter range = new LocalTimeRangeFilter.Builder().setStartTime(start).setEndTime(end).build();
+        AggregateRecordsRequest<Long> request = new AggregateRecordsRequest.Builder<Long>(range)
+            .addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build();
+        try {
+            c.getSystemService(HealthConnectManager.class).aggregateGroupByPeriod(request, Period.ofDays(1), Executors.newSingleThreadExecutor(),
+                new OutcomeReceiver<List<AggregateRecordsGroupedByPeriodResponse<Long>>, HealthConnectException>() {
+                    @Override public void onResult(List<AggregateRecordsGroupedByPeriodResponse<Long>> result) {
+                        JSArray list = new JSArray();
+                        for (AggregateRecordsGroupedByPeriodResponse<Long> group : result) {
+                            Long total = group.get(StepsRecord.STEPS_COUNT_TOTAL);
+                            if (total == null) continue;
+                            JSObject day = new JSObject();
+                            day.put("day", group.getStartTime().toLocalDate().toString());
+                            day.put("count", total);
+                            list.put(day);
+                        }
+                        callback.done(list);
+                    }
+                    @Override public void onError(HealthConnectException error) {
+                        callback.done(new JSArray());
+                    }
+                });
+        } catch (RuntimeException error) {
+            callback.done(new JSArray());
         }
     }
 

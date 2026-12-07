@@ -78,6 +78,8 @@ test("cannot save an empty session or invalid numbers and reset requires confirm
   await expect(
     page.getByRole("button", { name: "Completar serie 1", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
+  // Perfil lives in the header of the other screens; the workout keeps the whole screen for the sets.
+  await page.getByRole("link", { name: "Inicio", exact: true }).click();
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Reiniciar esta versión" }).click();
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();

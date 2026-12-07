@@ -10,7 +10,7 @@ import {
 } from "./model.js";
 import { streakStats, attendanceReason, WEEKDAYS } from "./streak.js";
 import { streakTile } from "./streak-ui.js";
-import { stepsCard } from "./steps.js";
+import { stepsState, stepsView, stepGoal } from "./steps.js";
 
 const dayName = (date) => WEEKDAYS.find((day) => day.id === date.getDay()).name.toLowerCase();
 const series = (routine) => routine.exercises.reduce((n, e) => n + e.sets, 0);
@@ -32,7 +32,7 @@ function activeHero(state, icon) {
   const done = workout.sets.flat().filter((set) => set.done).length;
   const total = workout.sets.flat().length;
   const minutes = Math.max(1, Math.round((Date.now() - workout.startedAt) / 60000));
-  return `<section class="panel workout-hero mode-active" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">SESIÓN EN CURSO · ${minutes} MIN</span><span class="tag">${done} / ${total} SERIES</span></div>
+  return `<section class="panel workout-hero mode-active" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión en curso · ${minutes} min</span><span class="tag">${done} / ${total} series</span></div>
     <h2 id="today-title">${html(exercise.name)}</h2>
     <p class="workout-meta">${point.set >= 0 ? `Serie ${point.set + 1} de ${workout.sets[point.exercise].length}` : "Todas las series completas"} · ${html(workout.routine.name)}</p>
     <button class="button primary wide" data-action="start">${point.set >= 0 ? `Retomar serie ${point.set + 1}` : "Terminar sesión"}${icon("arrow")}</button></section>`;
@@ -41,7 +41,7 @@ function activeHero(state, icon) {
 function finishedHero(state, icon, now) {
   const session = lastSessionToday(state, now);
   const better = improvements(session, state.sessions);
-  return `<section class="panel workout-hero mode-finished" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">SESIÓN TERMINADA</span><span class="tag">${icon("check")} GUARDADA</span></div>
+  return `<section class="panel workout-hero mode-finished" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión terminada</span><span class="tag">${icon("check")} Guardada</span></div>
     <h2 id="today-title">${html(session.routineName ?? "Entrenamiento")}</h2>
     <p class="workout-meta">${session.duration} min · ${session.records.length} series · ${formatKg(session.volume)} kg de volumen</p>
     ${better.length ? `<ul class="improvements" aria-label="Mejoras">${better.map((item) => `<li>${icon("up")} ${html(item.text)}</li>`).join("")}</ul>` : '<p class="muted tiny">Sin marcas nuevas hoy: repetir lo de la última vez también es constancia.</p>'}
@@ -53,7 +53,7 @@ function trainingHero(state, icon, reason, now) {
   const assigned = routineForDay(state, now);
   const confirmed = reason.kind === "recorded";
   const setup = reason.kind === "setup" || reason.kind === "rest";
-  return `<section class="panel workout-hero mode-training ${confirmed ? "confirmed" : ""}" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow arrival ${confirmed ? "ok" : ""}">${confirmed ? `LLEGADA CONFIRMADA · ${html(reason.title.slice(-5))}` : setup ? "TU PRÓXIMA RUTINA" : html(reason.title.toUpperCase())}</span></div>
+  return `<section class="panel workout-hero mode-training ${confirmed ? "confirmed" : ""}" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow arrival ${confirmed ? "ok" : ""}">${confirmed ? `Llegada confirmada · ${html(reason.title.slice(-5))}` : setup ? "Tu próxima rutina" : html(reason.title)}</span></div>
     <h2 id="today-title">${assigned ? `Hoy toca ${html(routine.name)}` : html(routine.name)}</h2>
     <p class="workout-meta">${icon("dumbbell")} ${routine.exercises.length} ejercicios · ${series(routine)} series${assigned ? "" : " · próxima en tu lista"}</p>
     <button class="button primary wide" data-action="start" data-routine="${html(routine.id)}">Empezar ${html(routine.name)}${icon("arrow")}</button>
@@ -62,16 +62,47 @@ function trainingHero(state, icon, reason, now) {
 
 function restHero(state, icon, now) {
   const next = nextRoutine(state, now);
-  return `<section class="panel workout-hero mode-rest" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">HOY DESCANSÁS</span><span class="tag">RACHA A SALVO</span></div>
+  return `<section class="panel workout-hero mode-rest" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Hoy descansás</span><span class="tag">Racha a salvo</span></div>
     <h2 id="today-title">Próxima: ${html(next.routine.name)}</h2>
     <p class="workout-meta">${next.date ? `${next.offset === 1 ? "Mañana" : `El ${dayName(next.date)}`} · ` : ""}${next.routine.exercises.length} ejercicios · ${series(next.routine)} series</p>
     <a class="section-link" href="#rutina">Ver mis rutinas →</a>
     <button class="button text wide" data-action="start" data-routine="${html(next.routine.id)}">Entrenar igual hoy</button></section>`;
 }
 
+const STEP_RING = 2 * Math.PI * 110;
+const GYM_RING = 2 * Math.PI * 84;
+
+// The double ring of Inicio: today's steps outside, this week's gym days inside.
+export function activityRing(state, now = new Date()) {
+  const steps = stepsState();
+  const view = stepsView(steps);
+  const goal = stepGoal();
+  const count = typeof steps.count === "number" && ["ready", "empty"].includes(steps.status) ? steps.count : null;
+  const stepShare = count == null ? 0 : Math.min(1, count / goal);
+  const stats = streakStats(state.streak, now);
+  const configured = state.streak.schedules.length > 0;
+  const gymShare = configured && stats.weekGoal ? Math.min(1, stats.weekCount / stats.weekGoal) : 0;
+  const arc = (r, length, share, color, width) =>
+    `<circle cx="125" cy="125" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${width}"/>${share > 0 ? `<circle cx="125" cy="125" r="${r}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${length.toFixed(1)}" stroke-dashoffset="${(length * (1 - share)).toFixed(1)}" transform="rotate(-90 125 125)"/>` : ""}`;
+  return `<a class="activity-ring" href="#pasos" aria-label="Pasos de hoy: ${html(view.number)}${count == null ? "" : ` de ${goal.toLocaleString("es-AR")}`}. Gimnasio: ${configured ? `${stats.weekCount} de ${stats.weekGoal} esta semana` : "sin días elegidos"}." id="steps-card">
+    <div class="ring-figure"><svg viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="ring-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient><linearGradient id="ring-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>${arc(110, STEP_RING, stepShare, "url(#ring-mint)", 18)}${arc(84, GYM_RING, gymShare, "url(#ring-violet)", 14)}</svg>
+      <div class="ring-center"><strong class="ring-number">${html(view.number)}</strong><span>${count == null ? html(view.short) : `de ${goal.toLocaleString("es-AR")} pasos`}</span></div></div>
+    <div class="ring-legend"><span><i class="dot mint"></i>Pasos <b>${count == null ? "—" : `${Math.round(stepShare * 100)}%`}</b></span><span><i class="dot violet"></i>Gimnasio <b>${configured ? `${stats.weekCount} de ${stats.weekGoal}` : "—"}</b></span></div>
+  </a>`;
+}
+
+function greeting(now) {
+  const hour = now.getHours();
+  return hour < 5 ? "Buenas noches" : hour < 13 ? "Buen día" : hour < 20 ? "Buenas tardes" : "Buenas noches";
+}
+
+export function homeHeader(now = new Date()) {
+  const date = now.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  return `<div class="home-greeting"><span>${html(date.charAt(0).toUpperCase() + date.slice(1))}</span><strong>${greeting(now)}</strong></div>`;
+}
+
 export function renderHomeScreen(state, icon, { gym = {}, native = false, now = new Date() } = {}) {
   const mode = homeMode(state, now);
-  const stats = streakStats(state.streak, now);
   const reason = attendanceReason(state.streak, gym, { native, now });
   const hero = {
     active: () => activeHero(state, icon),
@@ -80,11 +111,8 @@ export function renderHomeScreen(state, icon, { gym = {}, native = false, now = 
     rest: () => restHero(state, icon, now),
     setup: () => trainingHero(state, icon, reason, now),
   }[mode]();
-  const steps = stepsCard({ prominent: mode === "rest" });
-  const week = state.streak.schedules.length
-    ? `<section><div class="section-row"><h2 class="section-heading">Tu semana</h2><a class="section-link" href="#racha">Racha →</a></div><div class="panel goal-panel"><div class="goal-caption"><span>Asistencias</span><strong>${stats.weekCount} / ${stats.weekGoal}</strong></div><div class="week-days">${stats.week.map((day) => `<span class="week-day"><span>${day.short}</span><span class="day-dot ${day.done ? "done" : ""} ${day.today ? "today" : ""}" aria-label="${day.name}${day.planned ? ", programado" : ", descanso"}${day.done ? ", asistencia confirmada" : ""}">${day.done ? icon("check") : day.planned ? "·" : ""}</span></span>`).join("")}</div></div></section>`
+  const setup = state.streak.schedules.length
+    ? ""
     : `<section class="panel setup-hint"><p class="muted tiny">Elegí tus días de gimnasio y guardá su ubicación: la racha suma sola cuando llegás.</p><a href="#racha" class="button secondary wide">Configurar mi racha</a></section>`;
-  const order = mode === "rest" ? [steps, hero, streakTile(state.streak, reason)] : [hero, streakTile(state.streak, reason), steps];
-  return `<section class="home-intro compact"><span class="eyebrow">${mode === "active" ? "SEGUIMOS DONDE QUEDASTE" : mode === "rest" ? "DÍA DE DESCANSO" : "TU ESPACIO DE ENTRENAMIENTO"}</span><div class="hero-x" aria-hidden="true"></div></section>
-    <div class="home-stack" data-mode="${mode}">${order.join("")}</div>${week}`;
+  return `<div class="home-stack" data-mode="${mode}">${activityRing(state, now)}${hero}${streakTile(state.streak, reason)}${setup}</div>`;
 }
