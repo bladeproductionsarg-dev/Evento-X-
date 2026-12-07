@@ -37,6 +37,7 @@ adb shell wm dismiss-keyguard
 bash scripts/e2e/run.sh
 status=$?
 [ -f "$OUT/results.md" ] && note notice "Recorridos en Android" < "$OUT/results.md"
-grep -E "Error|error:" "$OUT/run-log.txt" 2>/dev/null | tail -15 | note warning "errores del script" || true
-adb emu kill > /dev/null 2>&1 || true
+[ -s "$OUT/logcat-app.txt" ] && note warning "logcat de la app" < "$OUT/logcat-app.txt"
+timeout 10 adb devices 2>&1 | note notice "adb al final"
+timeout 20 adb emu kill > /dev/null 2>&1 || true
 exit $status

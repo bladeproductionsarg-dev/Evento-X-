@@ -1,7 +1,8 @@
 // End-to-end checks on an Android emulator with the real debug APK (CI only).
-// Drives the WebView with Playwright and the launcher/widget with UiAutomator.
-import { _android as android } from "playwright";
-import { execSync } from "node:child_process";
+// The WebView is driven through Chrome DevTools (Playwright connectOverCDP); the launcher and the widget
+// through UiAutomator dumps and taps. Every adb call has a time limit so nothing can hang the run.
+import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const PKG = "ar.bladeproductions.eventox.dev";
@@ -13,27 +14,63 @@ mkdirSync(OUT, { recursive: true });
 
 const results = [];
 function check(journey, name, ok, detail = "") {
-  results.push({ journey, name, ok: Boolean(ok), detail: String(detail).slice(0, 400) });
+  results.push({ journey, name, ok: Boolean(ok), detail: String(detail ?? "").slice(0, 400) });
   console.log(`${ok ? "PASS" : "FAIL"} [${journey}] ${name}${detail ? ` — ${detail}` : ""}`);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const host = (cmd) => execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-const geo = ({ lat, lon }) => host(`adb emu geo fix ${lon} ${lat}`);
-
-console.log("Buscando el emulador…");
-const [device] = await android.devices();
-console.log("Emulador:", device.model(), device.serial());
-const shell = async (cmd) => (await device.shell(cmd)).toString().trim();
+const adb = (args, timeout = 60000) =>
+  execFileSync("adb", args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"] }).trim();
+const shell = async (cmd, timeout = 60000) => adb(["shell", cmd], timeout);
+const geo = ({ lat, lon }) => adb(["emu", "geo", "fix", String(lon), String(lat)], 15000);
 let shot = 0;
-const screenshot = async (name) => device.screenshot({ path: `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png` });
+const screenshot = async (name) => {
+  const file = `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png`;
+  try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 20000 })); } catch {}
+};
 const prefs = async (file) => shell(`run-as ${PKG} cat shared_prefs/${file}.xml 2>/dev/null || true`);
 
-async function launch() {
-  await shell(`am start -W -n ${ACTIVITY}`);
-  const webview = await device.webView({ pkg: PKG }, { timeout: 60000 });
-  const page = await webview.page();
-  await page.waitForSelector("main", { timeout: 30000 });
-  await page.waitForTimeout(2500);
+// ---- UiAutomator (launcher, dialogs, widget)
+async function dump() {
+  await shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true", 30000);
+  return shell("cat /sdcard/ui.xml", 15000);
+}
+function nodes(xml) {
+  return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
+    const attr = (name) => (m[0].match(new RegExp(` ${name}="([^"]*)"`)) || [])[1] || "";
+    const b = attr("bounds").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
+    return { text: attr("text"), desc: attr("content-desc"), pkg: attr("package"), res: attr("resource-id"), x: b ? (+b[1] + +b[3]) >> 1 : 0, y: b ? (+b[2] + +b[4]) >> 1 : 0 };
+  });
+}
+async function find(test, timeout = 15000) {
+  const until = Date.now() + timeout;
+  do {
+    const found = nodes(await dump()).find(test);
+    if (found) return found;
+    await sleep(1500);
+  } while (Date.now() < until);
+  return null;
+}
+const tap = (node) => shell(`input tap ${node.x} ${node.y}`);
+
+// ---- WebView through DevTools
+let browser;
+async function launch({ start = true } = {}) {
+  if (start) await shell(`am start -W -n ${ACTIVITY}`);
+  await sleep(2500);
+  let pid = "";
+  for (let i = 0; i < 20 && !pid; i++) {
+    pid = (await shell(`pidof ${PKG} || true`)).split(/\s+/)[0];
+    if (!pid) await sleep(1000);
+  }
+  if (!pid) throw new Error("la app no está corriendo");
+  try { adb(["forward", "--remove", "tcp:9333"]); } catch {}
+  adb(["forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`]);
+  if (browser) await browser.close().catch(() => {});
+  browser = await chromium.connectOverCDP("http://127.0.0.1:9333", { timeout: 30000 });
+  const page = browser.contexts()[0].pages().find((p) => p.url().startsWith("https://localhost")) || browser.contexts()[0].pages()[0];
+  page.setDefaultTimeout(20000);
+  await page.waitForSelector("main nav, main section, main div", { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(1500);
   return page;
 }
 async function step(journey, name, fn, minutes = 4) {
@@ -46,13 +83,14 @@ async function step(journey, name, fn, minutes = 4) {
     ]);
   } catch (error) {
     check(journey, name, false, error.message.split("\n")[0]);
-    try { await screenshot(`error-${journey}`); } catch {}
+    try { writeFileSync(`${OUT}/devices-${journey}.txt`, adb(["devices", "-l"], 10000)); } catch (e) { console.log("adb devices:", e.message); }
+    await screenshot(`error-${journey}`);
   } finally {
     clearTimeout(timer);
     writeFileSync(`${OUT}/results.md`, results.map((r) => `- ${r.ok ? "✅" : "❌"} [${r.journey}] ${r.name}${r.detail ? ` — ${r.detail}` : ""}`).join("\n") + "\n");
   }
 }
-const weekdayName = await (async () => ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][Number(await shell("date +%w"))])();
+const weekdayName = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][Number(await shell("date +%w"))];
 console.log("Emulator weekday:", weekdayName, await shell("date"));
 
 // ---------------------------------------------------------------- Journey 1
@@ -228,29 +266,25 @@ await step("3-pasos", "Health Connect y widget", async () => {
   let pinned = false;
   if (await pin.isVisible()) {
     await pin.click();
-    try {
-      await device.tap({ text: /^(Add|ADD|Agregar|AGREGAR|Add automatically|Añadir)$/ }, { timeout: 15000 });
-      pinned = true;
-    } catch (error) {
-      await screenshot("pin-dialog");
-      console.log("pin dialog", error.message);
-    }
+    await sleep(2500);
+    await screenshot("pin-dialog");
+    const add = await find((n) => /^(Add|ADD|Agregar|AGREGAR|Add automatically|Añadir)$/.test(n.text));
+    if (add) { await tap(add); pinned = true; }
+    else writeFileSync(`${OUT}/pin-dialog.xml`, await dump());
   }
   check("3-pasos", "el lanzador acepta el widget «Pasos de hoy»", pinned);
   await shell("input keyevent KEYCODE_HOME");
   await sleep(4000);
   await screenshot("home-con-widget");
-  let onHome = false;
-  try { await device.wait({ text: "4.321" }, { timeout: 15000 }); onHome = true; } catch {}
+  const onHome = await find((n) => n.text === "4.321");
+  writeFileSync(`${OUT}/home.xml`, await dump());
   check("3-pasos", "el widget en la pantalla principal muestra el total de hoy", onHome);
-  const caption = onHome ? await device.info({ textContains: "Actualizado" }).catch(() => null) : null;
+  const caption = onHome ? await find((n) => n.text.startsWith("Actualizado"), 3000) : null;
   check("3-pasos", "el widget muestra la hora de la última lectura", Boolean(caption), caption?.text);
   if (onHome) {
-    await device.tap({ text: "4.321" });
+    await tap(onHome);
     await sleep(3000);
-    const webview = await device.webView({ pkg: PKG });
-    page = await webview.page();
-    await page.waitForTimeout(1500);
+    page = await launch({ start: false });
     const hash = await page.evaluate(() => location.hash);
     check("3-pasos", "tocar el widget abre la sección de pasos", hash === "#pasos", hash);
     await screenshot("toque-abre-pasos");
@@ -262,16 +296,13 @@ await step("3-pasos", "Health Connect y widget", async () => {
   await page.waitForTimeout(2000);
   await shell("input keyevent KEYCODE_HOME");
   await sleep(3000);
-  let revoked = false;
-  try { await device.wait({ textContains: "Falta permiso" }, { timeout: 15000 }); revoked = true; } catch {}
+  const revoked = await find((n) => n.text.includes("Falta permiso"));
   await screenshot("widget-sin-permiso");
-  check("3-pasos", "sin permiso el widget lo indica claramente", revoked);
+  check("3-pasos", "sin permiso el widget lo indica claramente", revoked, revoked?.text);
   if (revoked) {
-    await device.tap({ textContains: "Falta permiso" });
+    await tap(revoked);
     await sleep(3000);
-    const webview = await device.webView({ pkg: PKG });
-    page = await webview.page();
-    await page.waitForTimeout(1500);
+    page = await launch({ start: false });
     const visible = await page.getByRole("button", { name: "Permitir leer mis pasos" }).isVisible();
     check("3-pasos", "el toque lleva a habilitar el permiso", visible);
     await screenshot("toque-sin-permiso");
@@ -281,8 +312,7 @@ await step("3-pasos", "Health Connect y widget", async () => {
   await shell(`appwidget grantbind --package ${PKG}`);
   await shell(`am start -W -n ${PKG}/ar.bladeproductions.eventox.DebugWidgetHostActivity`);
   await sleep(6000);
-  let second = false;
-  try { await device.wait({ text: "4.321", pkg: PKG }, { timeout: 15000 }); second = true; } catch {}
+  const second = await find((n) => n.text === "4.321" && n.pkg === PKG);
   await screenshot("segundo-widget");
   check("3-pasos", "una segunda instancia muestra el mismo total", second);
 });
@@ -290,6 +320,6 @@ await step("3-pasos", "Health Connect y widget", async () => {
 writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
 const failed = results.filter((r) => !r.ok);
 writeFileSync(`${OUT}/results.md`, results.map((r) => `- ${r.ok ? "✅" : "❌"} [${r.journey}] ${r.name}${r.detail ? ` — ${r.detail}` : ""}`).join("\n") + "\n");
-await device.close();
+if (browser) await browser.close().catch(() => {});
 console.log(`${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
