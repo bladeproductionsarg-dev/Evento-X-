@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8" />
+<title>Evento X · Propuesta de rediseño</title>
+<style>
+@font-face { font-family: Manrope; src: url(../../assets/fonts/manrope-latin.woff2) format("woff2"); font-weight: 200 800; }
+:root {
+  --bg: #0a0910;
+  --s1: #14121c;
+  --s2: #1c1927;
+  --s3: #262236;
+  --line: rgba(255,255,255,.07);
+  --text: #f4f2f9;
+  --muted: #958fa8;
+  --dim: #5f5a70;
+  --violet: #a66bff;
+  --violet-2: #7c3aed;
+  --violet-soft: rgba(166,107,255,.14);
+  --mint: #5ee6c4;
+  --mint-soft: rgba(94,230,196,.13);
+  --flame: #c9a2ff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Manrope, system-ui, sans-serif; background: #050408; color: var(--text); padding: 40px; -webkit-font-smoothing: antialiased; }
+.board { display: flex; gap: 36px; flex-wrap: wrap; }
+.phone { width: 412px; height: 915px; background: var(--bg); position: relative; overflow: hidden; border-radius: 0; display: flex; flex-direction: column; }
+.status { height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; font-size: 13px; font-weight: 600; color: var(--text); flex: none; }
+.status i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; background: var(--text); margin-left: 5px; opacity: .9; }
+.scroll { flex: 1; padding: 8px 20px 120px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+
+/* top bar */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 4px; }
+.top .date { font-size: 13px; color: var(--muted); font-weight: 600; }
+.top h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-top: 2px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--s2); display: grid; place-items: center; }
+.xm { width: 20px; height: 20px; background: linear-gradient(135deg,#edb7ff,#b95cff 50%,#7133ed); clip-path: polygon(0 0,28% 0,50% 30%,72% 0,100% 0,64% 50%,100% 100%,72% 100%,50% 70%,28% 100%,0 100%,36% 50%); }
+.back { width: 42px; height: 42px; border-radius: 14px; background: var(--s1); display: grid; place-items: center; font-size: 20px; color: var(--text); }
+.bar-title { display: flex; align-items: center; gap: 14px; padding: 6px 0 4px; }
+.bar-title h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; flex: 1; }
+.chip { font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 99px; background: var(--s1); color: var(--muted); }
+.chip.on { background: var(--violet-soft); color: var(--violet); }
+.chip.mint { background: var(--mint-soft); color: var(--mint); }
+
+.scroll > * { flex: none; }
+.card { background: var(--s1); border-radius: 24px; padding: 18px; }
+.label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.row { display: flex; gap: 12px; }
+.row > * { flex: 1; }
+.btn { height: 54px; border-radius: 16px; background: linear-gradient(135deg,#b07bff,var(--violet-2)); color: #fff; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 10px 30px -12px rgba(140,70,255,.8); }
+.btn.ghost { background: var(--s2); box-shadow: none; color: var(--text); }
+.link { color: var(--violet); font-weight: 700; font-size: 14px; }
+
+/* ring hero */
+.hero { position: relative; display: grid; place-items: center; padding: 10px 0 4px; }
+.hero svg { display: block; }
+.hero .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.hero .big { font-size: 52px; font-weight: 800; line-height: 1; }
+.hero .sub { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 6px; }
+.legend { display: flex; justify-content: center; gap: 22px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.legend b { color: var(--text); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+
+/* stat tiles */
+.tile { background: var(--s1); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.tile .v { font-size: 28px; font-weight: 800; }
+.tile .v small { font-size: 14px; color: var(--muted); font-weight: 700; margin-left: 3px; letter-spacing: 0; }
+.tile .t { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; }
+
+/* week strip */
+.week { display: flex; justify-content: space-between; }
+.wd { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-weight: 700; width: 40px; }
+.wd span { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--s2); color: var(--dim); font-size: 14px; }
+.wd .ok { background: var(--violet); color: #fff; }
+.wd .rest { background: transparent; border: 1.5px dashed var(--s3); }
+.wd .today { background: transparent; border: 2px solid var(--violet); color: var(--violet); }
+.wd .miss { background: var(--s2); color: var(--dim); }
+
+/* next workout */
+.next { background: linear-gradient(150deg,#2a1d45 0%,#16121f 70%); border-radius: 24px; padding: 20px; position: relative; overflow: hidden; }
+.next::after { content: ""; position: absolute; right: -40px; top: -40px; width: 170px; height: 170px; background: radial-gradient(circle,rgba(166,107,255,.35),transparent 65%); }
+.next h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin: 6px 0 4px; }
+.next p { color: var(--muted); font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+
+/* nav */
+.nav { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 70px; background: rgba(24,21,33,.92); backdrop-filter: blur(16px); border-radius: 24px; display: flex; justify-content: space-around; align-items: center; border: 1px solid var(--line); }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--dim); width: 64px; }
+.nav div.on { color: var(--text); }
+.nav div.on svg { stroke: var(--violet); }
+.nav svg { width: 24px; height: 24px; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gesture { position: absolute; bottom: 7px; left: 50%; width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: rgba(255,255,255,.35); }
+
+/* bar chart */
+.chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; position: relative; padding-top: 10px; }
+.chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; }
+.chart .b { width: 100%; border-radius: 8px; background: var(--s3); }
+.chart .b.hit { background: var(--mint); }
+.chart .b.v { background: var(--violet); }
+.chart .b.now { background: repeating-linear-gradient(135deg,var(--mint) 0 6px,#49c7a8 6px 12px); }
+.chart .col span { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.goal { position: absolute; left: 0; right: 0; border-top: 1.5px dashed rgba(94,230,196,.5); }
+.goal em { position: absolute; right: 0; top: -20px; font-style: normal; font-size: 11px; color: var(--mint); font-weight: 700; }
+.seg { display: flex; background: var(--s2); border-radius: 12px; padding: 4px; }
+.seg div { flex: 1; text-align: center; font-size: 13px; font-weight: 700; padding: 8px; border-radius: 9px; color: var(--muted); }
+.seg div.on { background: var(--s3); color: var(--text); }
+
+/* list */
+.li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.label + .li { border-top: 0; }
+.li .grow { flex: 1; }
+.li .h { font-size: 15px; font-weight: 700; }
+.li .s { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+.li .r { font-size: 15px; font-weight: 800; }
+.up { color: var(--mint); font-size: 12.5px; font-weight: 700; }
+
+/* workout */
+.prog { display: flex; gap: 6px; }
+.prog i { flex: 1; height: 5px; border-radius: 4px; background: var(--s3); }
+.prog i.d { background: var(--violet); }
+.sets { display: flex; flex-direction: column; gap: 8px; }
+.set { display: grid; grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; align-items: center; }
+.set .n { font-size: 14px; color: var(--muted); font-weight: 800; text-align: center; }
+.set .f { height: 52px; border-radius: 14px; background: var(--s2); display: flex; align-items: baseline; justify-content: center; gap: 4px; padding-top: 13px; font-size: 21px; font-weight: 800; }
+.set .f small { font-size: 12px; color: var(--muted); font-weight: 700; }
+.set .f.empty { color: var(--dim); border: 1.5px solid var(--violet); background: transparent; }
+.set .c { height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--s2); color: var(--dim); font-weight: 800; }
+.set .c.d { background: var(--mint); color: #062a20; }
+.set.done .f { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.hd { display: grid; grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; font-size: 11.5px; color: var(--dim); font-weight: 800; text-align: center; }
+.last { display: flex; align-items: center; justify-content: space-between; background: var(--violet-soft); border-radius: 16px; padding: 12px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.last b { color: var(--text); }
+
+/* streak */
+.flame-hero { display: flex; flex-direction: column; align-items: center; padding: 12px 0 0; position: relative; }
+.flame-hero::before { content: ""; position: absolute; top: 0; width: 240px; height: 240px; background: radial-gradient(circle,rgba(166,107,255,.28),transparent 62%); }
+.flame-hero .big { font-size: 64px; font-weight: 800; line-height: 1; margin-top: 4px; position: relative; }
+.flame-hero .sub { color: var(--muted); font-size: 14px; font-weight: 600; position: relative; }
+.status-ok { display: flex; align-items: center; gap: 12px; background: var(--mint-soft); border-radius: 18px; padding: 14px 16px; }
+.status-ok .h { font-size: 15px; font-weight: 800; color: var(--mint); }
+.status-ok .s { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+.heat { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; }
+.heat i { aspect-ratio: 1; border-radius: 8px; background: var(--s2); font-style: normal; font-size: 11px; font-weight: 700; color: var(--dim); display: grid; place-items: center; }
+.heat i.a { background: var(--violet); color: #fff; }
+.heat i.r { background: transparent; border: 1.5px dashed #2e2a3e; }
+.heat i.f { background: transparent; border: 1px solid var(--line); color: #3d3950; }
+.heat i.t { border: 2px solid var(--violet); background: transparent; color: var(--violet); }
+.heat i.x { background: var(--s2); color: #8a5060; }
+.heat-h { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; font-size: 11px; color: var(--dim); font-weight: 800; text-align: center; margin-bottom: 6px; }
+
+.caption { color: #fff; font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.caption span { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 3px; }
+</style>
+</head>
+<body>
+<div class="board">
+
+<!-- ===================== 1. INICIO ===================== -->
+<section>
+<div class="caption">1 · Inicio<span>Anillo de pasos + semana de gimnasio, y la rutina de hoy</span></div>
+<div class="phone" id="inicio">
+  <div class="status"><span>18:42</span><span><i></i><i></i></span></div>
+  <div class="scroll">
+    <div class="top">
+      <div><div class="date">Domingo 6 de diciembre</div><h1>Buenas tardes</h1></div>
+      <div class="avatar"><div class="xm"></div></div>
+    </div>
+
+    <div class="hero">
+      <svg width="250" height="250" viewBox="0 0 250 250">
+        <defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient>
+        <linearGradient id="gv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+        <circle cx="125" cy="125" r="110" fill="none" stroke="#1c1927" stroke-width="18"/>
+        <circle cx="125" cy="125" r="110" fill="none" stroke="url(#gm)" stroke-width="18" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="100" transform="rotate(-90 125 125)"/>
+        <circle cx="125" cy="125" r="84" fill="none" stroke="#1c1927" stroke-width="14"/>
+        <circle cx="125" cy="125" r="84" fill="none" stroke="url(#gv)" stroke-width="14" stroke-linecap="round" stroke-dasharray="528" stroke-dashoffset="0" transform="rotate(-90 125 125)"/>
+      </svg>
+      <div class="center"><div class="big num">6.842</div><div class="sub">de 8.000 pasos</div></div>
+    </div>
+    <div class="legend">
+      <div><span class="dot" style="background:var(--mint)"></span>Pasos <b>86%</b></div>
+      <div><span class="dot" style="background:var(--violet)"></span>Gimnasio <b>5 de 5</b></div>
+    </div>
+
+    <div class="next">
+      <div class="label" style="color:#c9a2ff">Hoy toca</div>
+      <h2>Piernas</h2>
+      <p>5 ejercicios · 16 series · ~50 min</p>
+      <div class="btn">Empezar Piernas <span>→</span></div>
+    </div>
+
+    <div class="row">
+      <div class="tile">
+        <div class="ico" style="background:var(--violet-soft)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#b98cff"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg></div>
+        <div class="v num">12<small>días</small></div>
+        <div class="t">Racha · llegaste 18:42</div>
+      </div>
+      <div class="tile">
+        <div class="ico" style="background:var(--mint-soft)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5ee6c4" stroke-width="2.4" stroke-linecap="round"><path d="M4 17l5-5 4 4 7-8"/></svg></div>
+        <div class="v num">+5<small>kg</small></div>
+        <div class="t">Sentadilla vs. la semana pasada</div>
+      </div>
+    </div>
+  </div>
+  <div class="nav">
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</div>
+    <div><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Rutinas</div>
+    <div><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"/></svg>Racha</div>
+    <div><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Pasos</div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>Progreso</div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</section>
+
+<!-- ===================== 2. PASOS ===================== -->
+<section>
+<div class="caption">2 · Pasos<span>Número grande, meta diaria y gráfico por semana</span></div>
+<div class="phone" id="pasos">
+  <div class="status"><span>18:42</span><span><i></i><i></i></span></div>
+  <div class="scroll">
+    <div class="bar-title"><h1>Pasos</h1><span class="chip mint">Actualizado 18:40</span></div>
+    <div class="seg"><div>Día</div><div class="on">Semana</div><div>Mes</div></div>
+
+    <div class="card">
+      <div class="label">Promedio diario</div>
+      <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 2px"><span class="num" style="font-size:40px;font-weight:800">7.315</span><span class="up">↑ 12% vs. semana anterior</span></div>
+      <div class="label" style="font-weight:600">30 nov – 6 dic</div>
+      <div class="chart" style="margin-top:18px">
+        <div class="goal" style="bottom:calc(26px + 8000/12000*124px)"><em>Meta 8.000</em></div>
+        <div class="col"><div class="b hit" style="height:calc(9120/12000*124px)"></div><span>L</span></div>
+        <div class="col"><div class="b" style="height:calc(5400/12000*124px)"></div><span>M</span></div>
+        <div class="col"><div class="b hit" style="height:calc(10850/12000*124px)"></div><span>M</span></div>
+        <div class="col"><div class="b" style="height:calc(6200/12000*124px)"></div><span>J</span></div>
+        <div class="col"><div class="b hit" style="height:calc(8400/12000*124px)"></div><span>V</span></div>
+        <div class="col"><div class="b" style="height:calc(4390/12000*124px)"></div><span>S</span></div>
+        <div class="col"><div class="b now" style="height:calc(6842/12000*124px)"></div><span style="color:var(--text)">D</span></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="tile"><div class="t">Hoy</div><div class="v num">6.842</div><div class="t">Faltan 1.158</div></div>
+      <div class="tile"><div class="t">Días con meta</div><div class="v num">3<small>/ 7</small></div><div class="t">Mejor: miércoles</div></div>
+    </div>
+
+    <div class="card" style="display:flex;align-items:center;gap:14px">
+      <div style="width:84px;height:84px;border-radius:20px;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none">
+        <svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="#262236" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="#5ee6c4" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="17" transform="rotate(-90 23 23)"/></svg>
+        <span class="num" style="font-size:11px;font-weight:800;margin-top:3px">6.842</span>
+      </div>
+      <div style="flex:1">
+        <div style="font-weight:800;font-size:15px">Widget de pasos</div>
+        <div class="label" style="font-weight:600;margin:3px 0 8px">Se actualiza cada 30 min con la app cerrada</div>
+        <span class="link">Agregar a la pantalla →</span>
+      </div>
+    </div>
+    <div class="label" style="font-weight:600;text-align:center;font-size:12px">Los pasos no suman asistencias: la racha depende de llegar al gimnasio.</div>
+  </div>
+  <div class="nav">
+    <div><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</div>
+    <div><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Rutinas</div>
+    <div><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"/></svg>Racha</div>
+    <div class="on"><svg viewBox="0 0 24 24" style="stroke:var(--mint)"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Pasos</div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>Progreso</div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</section>
+
+<!-- ===================== 3. ENTRENAMIENTO ===================== -->
+<section>
+<div class="caption">3 · Entrenamiento<span>Una sola cosa por vez: la serie que sigue y el descanso</span></div>
+<div class="phone" id="entrenamiento">
+  <div class="status"><span>18:55</span><span><i></i><i></i></span></div>
+  <div class="scroll">
+    <div class="bar-title"><div class="back">×</div><h1 style="font-size:17px;color:var(--muted)">Piernas · 12:40</h1><span class="chip on">2 de 5</span></div>
+    <div class="prog"><i class="d"></i><i class="d"></i><i></i><i></i><i></i></div>
+    <div>
+      <div class="label" style="color:#c9a2ff">Ejercicio 2</div>
+      <h2 style="font-size:30px;font-weight:800;letter-spacing:-0.03em;margin-top:4px">Sentadilla búlgara</h2>
+    </div>
+    <div class="last"><span>Última vez <b>20 kg × 10</b></span><span class="link">Usar</span></div>
+
+    <div class="sets">
+      <div class="hd"><span>#</span><span>Peso</span><span>Reps</span><span></span></div>
+      <div class="set done"><span class="n">1</span><div class="f num">20<small>kg</small></div><div class="f num">10</div><div class="c d">✓</div></div>
+      <div class="set done"><span class="n">2</span><div class="f num">22,5<small>kg</small></div><div class="f num">10</div><div class="c d">✓</div></div>
+      <div class="set"><span class="n" style="color:var(--violet)">3</span><div class="f num empty" style="color:var(--text)">22,5<small>kg</small></div><div class="f num">10</div><div class="c">✓</div></div>
+    </div>
+
+    <div class="card" style="display:flex;align-items:center;gap:18px;margin-top:2px">
+      <div style="position:relative;width:96px;height:96px;flex:none">
+        <svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="#262236" stroke-width="8"/><circle cx="48" cy="48" r="42" fill="none" stroke="#a66bff" stroke-width="8" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="95" transform="rotate(-90 48 48)"/></svg>
+        <div class="num" style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:800">1:16</div>
+      </div>
+      <div style="flex:1">
+        <div style="font-weight:800;font-size:16px">Descanso</div>
+        <div class="label" style="font-weight:600;margin:3px 0 10px">Te avisamos al terminar</div>
+        <div style="display:flex;gap:8px"><span class="chip">−15 s</span><span class="chip">+15 s</span><span class="chip on">Saltar</span></div>
+      </div>
+    </div>
+
+    <div class="btn" style="margin-top:4px">Guardar serie 3 ✓</div>
+    <div style="display:flex;justify-content:space-between;padding:0 4px"><span class="link" style="color:var(--muted)">Máquina ocupada</span><span class="link">Siguiente: Prensa →</span></div>
+<div class="card" style="padding:14px 18px 6px">
+      <div class="label" style="margin-bottom:2px">A continuación</div>
+      <div class="li"><div class="grow"><div class="h">Prensa</div><div class="s">4 × 12 · última vez 120 kg</div></div><span class="chip">3</span></div>
+      <div class="li"><div class="grow"><div class="h">Camilla femoral</div><div class="s">3 × 12 · última vez 35 kg</div></div><span class="chip">4</span></div>
+    </div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</section>
+
+<!-- ===================== 4. RACHA ===================== -->
+<section>
+<div class="caption">4 · Racha<span>El fuego, el estado de hoy y el mes de un vistazo</span></div>
+<div class="phone" id="racha">
+  <div class="status"><span>18:42</span><span><i></i><i></i></span></div>
+  <div class="scroll">
+    <div class="bar-title"><h1>Racha</h1><span class="chip">Mi gimnasio</span></div>
+    <div class="flame-hero">
+      <svg width="96" height="110" viewBox="0 0 24 28" style="position:relative;filter:drop-shadow(0 0 18px rgba(166,107,255,.6))"><defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e2ff"/><stop offset=".5" stop-color="#b98cff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><path d="M12 1c1.4 5 8 7.6 8 15a8 8 0 0 1-16 0c0-4 2.6-6.6 4-8 0 2.6 1.3 4 2.6 4 0-5.3-1.3-8 1.4-11z" fill="url(#fl)"/><path d="M12 14c.6 2 3.5 3 3.5 6a3.5 3.5 0 0 1-7 0c0-1.6 1-2.6 1.7-3.3.2 1 .7 1.6 1.3 1.6 0-2-.6-3 .5-4.3z" fill="#f6efff"/></svg>
+      <div class="big num">12</div>
+      <div class="sub">asistencias seguidas · nivel violeta</div>
+    </div>
+    <div class="status-ok">
+      <div class="ico" style="background:rgba(94,230,196,.2);color:var(--mint);font-weight:800">✓</div>
+      <div><div class="h">Asistencia confirmada</div><div class="s">Llegaste al gimnasio a las 18:42</div></div>
+    </div>
+    <div class="card">
+      <div class="label" style="margin-bottom:12px">Esta semana</div>
+      <div class="week">
+        <div class="wd"><span class="ok">✓</span>L</div>
+        <div class="wd"><span class="ok">✓</span>M</div>
+        <div class="wd"><span class="rest"></span>M</div>
+        <div class="wd"><span class="ok">✓</span>J</div>
+        <div class="wd"><span class="rest"></span>V</div>
+        <div class="wd"><span class="ok">✓</span>S</div>
+        <div class="wd"><span class="ok" style="box-shadow:0 0 0 3px rgba(166,107,255,.35)">✓</span>D</div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:12px"><span class="label">Diciembre</span><span class="label" style="color:var(--text)">4 de 4 días</span></div>
+      <div class="heat-h"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div class="heat">
+        <i class="a" style="opacity:.45">30</i><i class="a">1</i><i class="r">2</i><i class="a">3</i><i class="r">4</i><i class="a">5</i><i class="a" style="box-shadow:0 0 0 2px #0a0910,0 0 0 4px #a66bff">6</i>
+        <i class="f">7</i><i class="f">8</i><i class="f">9</i><i class="f">10</i><i class="f">11</i><i class="f">12</i><i class="f">13</i>
+        <i class="f">14</i><i class="f">15</i><i class="f">16</i><i class="f">17</i><i class="f">18</i><i class="f">19</i><i class="f">20</i>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:12px;font-size:11.5px;color:var(--muted);font-weight:700"><span><span class="dot" style="background:var(--violet)"></span>Fuiste</span><span><span class="dot" style="border:1.5px dashed #3d3950"></span>Descanso</span><span><span class="dot" style="background:#1c1927"></span>Faltaste</span></div>
+    </div>
+  </div>
+  <div class="nav">
+    <div><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</div>
+    <div><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Rutinas</div>
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"/></svg>Racha</div>
+    <div><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Pasos</div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>Progreso</div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</section>
+
+<!-- ===================== 5. PROGRESO ===================== -->
+<section>
+<div class="caption">5 · Progreso<span>Volumen por semana, marcas y último historial</span></div>
+<div class="phone" id="progreso">
+  <div class="status"><span>18:42</span><span><i></i><i></i></span></div>
+  <div class="scroll">
+    <div class="bar-title"><h1>Progreso</h1></div>
+    <div class="seg"><div class="on">Volumen</div><div>Sesiones</div><div>Marcas</div></div>
+    <div class="card">
+      <div class="label">Volumen semanal</div>
+      <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 2px"><span class="num" style="font-size:40px;font-weight:800">18.450</span><span style="color:var(--muted);font-weight:700">kg</span><span class="up">↑ 8%</span></div>
+      <div class="label" style="font-weight:600">Últimas 8 semanas</div>
+      <div class="chart" style="margin-top:14px;height:130px">
+        <div class="col"><div class="b" style="height:44px"></div><span>O3</span></div>
+        <div class="col"><div class="b" style="height:52px"></div><span>O4</span></div>
+        <div class="col"><div class="b" style="height:40px"></div><span>N1</span></div>
+        <div class="col"><div class="b" style="height:61px"></div><span>N2</span></div>
+        <div class="col"><div class="b" style="height:66px"></div><span>N3</span></div>
+        <div class="col"><div class="b" style="height:72px"></div><span>N4</span></div>
+        <div class="col"><div class="b" style="height:80px"></div><span>D1</span></div>
+        <div class="col"><div class="b v" style="height:94px"></div><span style="color:var(--text)">D2</span></div>
+      </div>
+    </div>
+    <div class="card" style="padding-top:12px;padding-bottom:6px">
+      <div class="label" style="margin:4px 0 4px">Marcas recientes</div>
+      <div class="li"><div class="ico" style="background:var(--violet-soft);color:var(--violet);font-weight:800">★</div><div class="grow"><div class="h">Sentadilla</div><div class="s">Hoy · Piernas</div></div><div style="text-align:right"><div class="r num">85 kg × 6</div><div class="up">+5 kg</div></div></div>
+      <div class="li"><div class="ico" style="background:var(--violet-soft);color:var(--violet);font-weight:800">★</div><div class="grow"><div class="h">Press banca</div><div class="s">Viernes · Pecho</div></div><div style="text-align:right"><div class="r num">60 kg × 9</div><div class="up">+1 rep</div></div></div>
+      <div class="li"><div class="ico" style="background:var(--s2);color:var(--muted);font-weight:800">↻</div><div class="grow"><div class="h">Remo con barra</div><div class="s">Miércoles · Espalda</div></div><div style="text-align:right"><div class="r num">50 kg × 10</div><div class="s">igual</div></div></div>
+    </div>
+    <span class="link" style="text-align:center">Ver todo el historial →</span>
+  </div>
+  <div class="nav">
+    <div><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</div>
+    <div><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Rutinas</div>
+    <div><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"/></svg>Racha</div>
+    <div><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Pasos</div>
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>Progreso</div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</section>
+
+</div>
+</body>
+</html>
