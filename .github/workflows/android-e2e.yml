@@ -16,6 +16,10 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swiftshader_indirect, guest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,6 +51,7 @@ jobs:
         timeout-minutes: 42
         env:
           E2E_OUT: e2e-out
+          E2E_GPU: ${{ matrix.gpu }}
         run: bash scripts/e2e/emulator.sh
       - name: Publicar evidencia (borrador privado)
         if: always()
@@ -56,8 +61,8 @@ jobs:
           [ -d e2e-out ] || exit 0
           cp android/app/build/outputs/apk/debug/app-debug.apk e2e-out/ 2>/dev/null || true
           (cd e2e-out && zip -qr ../e2e-evidencia.zip .)
-          TAG="e2e-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          TAG="e2e-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${{ matrix.gpu }}"
           gh release create "$TAG" e2e-evidencia.zip --draft \
             --target "${{ github.event.pull_request.head.sha || github.sha }}" \
-            --title "Evidencia emulador ${GITHUB_RUN_NUMBER}" --notes "Pruebas automáticas en emulador. Borrador temporal." 2> release-error.txt \
+            --title "Evidencia emulador ${GITHUB_RUN_NUMBER} (${{ matrix.gpu }})" --notes "Pruebas automáticas en emulador. Borrador temporal." 2> release-error.txt \
             || echo "::warning title=evidencia::$(tr '\n' ' ' < release-error.txt)"

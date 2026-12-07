@@ -19,9 +19,12 @@ export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 AVDMANAGER="$(command -v avdmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | head -1)"
 echo no | "$AVDMANAGER" create avd -n e2e -k "$IMG" -d pixel_6 --force > "$OUT/avdmanager.log" 2>&1
 "$ANDROID_HOME/emulator/emulator" -list-avds 2>&1 | cat - "$OUT/avdmanager.log" | tail -15 | note notice "avd"
-"$ANDROID_HOME/emulator/emulator" -avd e2e -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim \
-  -camera-back none -no-snapshot -memory 4096 > "$OUT/emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd e2e -no-window -gpu "${E2E_GPU:-swiftshader_indirect}" -noaudio -no-boot-anim \
+  -camera-back none -no-snapshot -memory "${E2E_MEMORY:-3072}" > "$OUT/emulator.log" 2>&1 &
 echo "Esperando el emulador…"
+# Liveness trail: if the emulator vanishes mid-run we want to know when and why.
+( while sleep 15; do echo "$(date +%T) qemu=$(pgrep -f qemu-system | head -1) adb=$(timeout 5 adb get-state 2>&1) mem=$(free -m | awk '/Mem/{print $7}')MB"; done ) > "$OUT/liveness.log" 2>&1 &
+WATCH=$!
 timeout 600 adb wait-for-device || { echo "El emulador no apareció"; tail -40 "$OUT/emulator.log" | note warning "emulador"; exit 2; }
 booted=""
 for i in $(seq 1 180); do
@@ -39,5 +42,9 @@ status=$?
 [ -f "$OUT/results.md" ] && note notice "Recorridos en Android" < "$OUT/results.md"
 [ -s "$OUT/logcat-app.txt" ] && note warning "logcat de la app" < "$OUT/logcat-app.txt"
 timeout 10 adb devices 2>&1 | note notice "adb al final"
+kill $WATCH 2>/dev/null
+tail -25 "$OUT/liveness.log" | note notice "vida del emulador (${E2E_GPU:-swiftshader_indirect})"
+grep -iE "fatal|crash|abort|killed|error|segv" "$OUT/emulator.log" | tail -25 | note notice "emulator.log"
+sudo dmesg 2>/dev/null | grep -iE "oom|killed process|qemu" | tail -10 | note notice "dmesg"
 timeout 20 adb emu kill > /dev/null 2>&1 || true
 exit $status

@@ -1,7 +1,7 @@
 // End-to-end checks on an Android emulator with the real debug APK (CI only).
 // The WebView is driven through Chrome DevTools (Playwright connectOverCDP); the launcher and the widget
 // through UiAutomator dumps and taps. Every adb call has a time limit so nothing can hang the run.
-import { chromium } from "playwright";
+import { connectPage } from "./cdp-page.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -53,7 +53,7 @@ async function find(test, timeout = 15000) {
 const tap = (node) => shell(`input tap ${node.x} ${node.y}`);
 
 // ---- WebView through DevTools
-let browser;
+let current;
 async function launch({ start = true } = {}) {
   if (start) await shell(`am start -W -n ${ACTIVITY}`);
   await sleep(2500);
@@ -65,11 +65,13 @@ async function launch({ start = true } = {}) {
   if (!pid) throw new Error("la app no está corriendo");
   try { adb(["forward", "--remove", "tcp:9333"]); } catch {}
   adb(["forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`]);
-  if (browser) await browser.close().catch(() => {});
-  browser = await chromium.connectOverCDP("http://127.0.0.1:9333", { timeout: 30000 });
-  const page = browser.contexts()[0].pages().find((p) => p.url().startsWith("https://localhost")) || browser.contexts()[0].pages()[0];
-  page.setDefaultTimeout(20000);
-  await page.waitForSelector("main nav, main section, main div", { timeout: 30000 }).catch(() => {});
+  if (current) current.close();
+  let page;
+  for (let i = 0; i < 15 && !page; i++) {
+    try { page = await connectPage(9333); } catch (error) { if (i === 14) throw error; await sleep(1000); }
+  }
+  current = page;
+  await page.locator("main > *").waitFor({ timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(1500);
   return page;
 }
@@ -320,6 +322,6 @@ await step("3-pasos", "Health Connect y widget", async () => {
 writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
 const failed = results.filter((r) => !r.ok);
 writeFileSync(`${OUT}/results.md`, results.map((r) => `- ${r.ok ? "✅" : "❌"} [${r.journey}] ${r.name}${r.detail ? ` — ${r.detail}` : ""}`).join("\n") + "\n");
-if (browser) await browser.close().catch(() => {});
+if (current) current.close();
 console.log(`${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
