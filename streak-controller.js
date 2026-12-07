@@ -16,6 +16,7 @@ export function createStreakController({
   setStreak,
   render,
   persist,
+  onAttendance = () => {},
   toast,
   route,
 }) {
@@ -37,9 +38,17 @@ export function createStreakController({
     weekdays: [...(schedule?.weekdays || [])],
     gym: freshGym(),
   };
+  let lastAutoCheck = 0;
   let busy = false,
     dirty = false,
     lastDay = dateKey();
+  // A status check may be running (it can take a few seconds): a tap waits for it instead of being ignored.
+  async function idle() {
+    for (let waited = 0; busy && waited < 15000; waited += 150)
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    if (busy) toast("Esperá a que termine la consulta de ubicación.");
+    return !busy;
+  }
   function redraw() {
     const scroll = window.scrollY;
     render();
@@ -53,8 +62,10 @@ export function createStreakController({
     setStreak(updated);
     if (
       JSON.stringify(updated.attendance) !== JSON.stringify(streak.attendance)
-    )
+    ) {
       void persist();
+      onAttendance();
+    }
     if (["inicio", "racha"].includes(route())) redraw();
   }
   async function refresh({ auto = false } = {}) {
@@ -66,11 +77,15 @@ export function createStreakController({
       if (
         auto &&
         isNative &&
+        Date.now() - lastAutoCheck > 10 * 60000 &&
         next.gym &&
         next.preciseGranted &&
         streakStats(getState().streak).status === "pending"
       )
+      {
+        lastAutoCheck = Date.now();
         accept(await verifyGym());
+      }
     } catch (error) {
       status.feedback =
         error.message || "Revisá la ubicación y los permisos del teléfono.";
@@ -80,6 +95,7 @@ export function createStreakController({
   }
   const actions = [
     "streak-frequency",
+    "streak-use-routines",
     "streak-weekday",
     "locate-gym",
     "verify-gym",
@@ -90,6 +106,12 @@ export function createStreakController({
     if (action === "streak-frequency") {
       draft.count = Number(button.dataset.count);
       draft.weekdays = draft.weekdays.slice(0, draft.count);
+      redraw();
+      return;
+    }
+    if (action === "streak-use-routines") {
+      draft.weekdays = button.dataset.days.split(",").map(Number);
+      draft.count = draft.weekdays.length;
       redraw();
       return;
     }
@@ -111,7 +133,7 @@ export function createStreakController({
       document.querySelector("#background-dialog").showModal();
       return;
     }
-    if (busy) return;
+    if (!(await idle())) return;
     busy = true;
     button.disabled = true;
     try {
@@ -142,6 +164,10 @@ export function createStreakController({
       }
     } catch (error) {
       toast(error.message || "No se pudo completar la acción.");
+      if (action === "verify-gym") {
+        status.feedback = error.message || "";
+        try { accept(await getGymStatus()); } catch {}
+      }
     } finally {
       busy = false;
       if (button.isConnected) button.disabled = false;
@@ -179,7 +205,8 @@ export function createStreakController({
       toast("Calendario de racha guardado.");
       void refresh({ auto: true });
     } else {
-      if (busy || !event.target.reportValidity()) return;
+      if (!event.target.reportValidity()) return;
+      if (!(await idle())) return;
       const fields = event.target.elements;
       const gym = {
         name: fields["gym-name"].value.trim(),

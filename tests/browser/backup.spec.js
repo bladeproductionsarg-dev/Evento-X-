@@ -7,7 +7,7 @@ test("exports the data to a file and imports it into an empty install", async ({
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/#rutina");
-  await page.getByRole("button", { name: "Empezar entrenamiento" }).click();
+  await page.getByRole("button", { name: "Empezar", exact: true }).click();
   await page.getByRole("button", { name: "Guardar serie" }).click();
   await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
   await page.goto("/#perfil");

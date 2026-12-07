@@ -222,3 +222,56 @@ export function distanceMeters(a, b) {
       Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
   return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - Math.min(x, 1)));
 }
+
+export function clock(at) {
+  const date = new Date(at);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+// Why the streak looks the way it does today, in words. `gym` is the native status.
+export function attendanceReason(streak, gym = {}, { native = false, now = new Date() } = {}) {
+  const today = dateKey(now);
+  const stats = streakStats(streak, now);
+  const visitToday = (gym.visits || []).find((visit) => visit.date === today);
+  const recorded = streak.attendance.find((item) => item.date === today);
+  if (!streak.schedules.length)
+    return { kind: "setup", title: "Elegí tus días de gimnasio", detail: "Tu racha sigue tu calendario." };
+  if (stats.status === "rest")
+    return {
+      kind: "rest",
+      title: "Hoy descansás",
+      detail: visitToday
+        ? "Registramos tu visita, pero en descanso no suma. Tu racha se conserva."
+        : "Tu racha se conserva. Los pasos de hoy no la modifican.",
+    };
+  if (recorded)
+    return {
+      kind: "recorded",
+      title: `Asistencia confirmada a las ${clock(recorded.at)}`,
+      detail: recorded.source === "geofence" ? "Android detectó tu llegada al gimnasio." : "Verificada con tu ubicación desde la app.",
+    };
+  if (!gym.gym)
+    return { kind: "no-gym", title: "Falta guardar tu gimnasio", detail: "Guardá su ubicación para que la llegada cuente." };
+  if (native && !gym.preciseGranted)
+    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Permití la ubicación precisa para reconocer tu gimnasio." };
+  if (native && gym.locationEnabled === false)
+    return { kind: "location-off", title: "La ubicación del teléfono está apagada", detail: "Encendela para que Android detecte tu llegada." };
+  if (native && gym.gym.enabled && !gym.backgroundGranted)
+    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Elegí «Permitir siempre» para registrar la llegada con el teléfono bloqueado." };
+  const issue = gym.lastIssue;
+  if (issue && dateKey(new Date(issue.at)) === today)
+    return {
+      kind: "imprecise",
+      title: "Esperando llegada al gimnasio",
+      detail: `A las ${clock(issue.at)} Android avisó una llegada con poca precisión. Verificá tu ubicación desde la app.`,
+    };
+  return {
+    kind: "waiting",
+    title: "Esperando llegada al gimnasio",
+    detail: gym.trackingActive
+      ? "Se registra sola al llegar, aunque el teléfono esté bloqueado."
+      : native
+        ? "Activá la detección automática o verificá tu ubicación al llegar."
+        : "Verificá tu ubicación al llegar.",
+  };
+}

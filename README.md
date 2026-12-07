@@ -10,7 +10,7 @@ Desde la 0.4.0 la app usa un solo identificador (`ar.bladeproductions.eventox`) 
 
 ## Copia de seguridad y cambio de teléfono
 
-En **Perfil → Exportar mis datos** se genera un archivo JSON con la rutina, las sesiones, la racha y el gimnasio. **Perfil → Importar una copia** lo lee en cualquier instalación: suma sesiones y asistencias sin borrar las existentes y toma la rutina y el calendario de la copia. Es el camino para pasar a otro Pixel o para llevar los datos a una futura versión de Google Play.
+En **Perfil → Exportar mis datos** se genera un archivo JSON con la rutina, las sesiones, la racha y el gimnasio. **Perfil → Importar una copia** lo lee en cualquier instalación: suma sesiones, asistencias y rutinas sin borrar las existentes y toma el calendario de la copia. Lee también las copias de la 0.4. Es el camino para pasar a otro Pixel o para llevar los datos a una futura versión de Google Play.
 
 ## Firma del APK
 
@@ -23,25 +23,33 @@ GitHub Actions firma el APK con una clave fija guardada en los secretos del repo
 | `EVENTOX_KEY_ALIAS` | Alias de la clave |
 | `EVENTOX_KEY_PASSWORD` | Contraseña de la clave |
 
-La variable opcional `EVENTOX_CERT_SHA256` hace que el workflow rechace un APK firmado con otra clave. **Guardá una copia del keystore y sus contraseñas fuera de GitHub**: si se pierde, Android no acepta más actualizaciones sobre la app instalada. En los pull requests se compila un APK sin firmar solo para comprobar el código.
+La variable opcional `EVENTOX_CERT_SHA256` hace que el workflow rechace un APK firmado con otra clave. **Guardá una copia del keystore y sus contraseñas fuera de GitHub**: si se pierde, Android no acepta más actualizaciones sobre la app instalada. En los pull requests se compila un APK sin firmar solo para comprobar el código; si los secretos están disponibles, el APK firmado del PR queda en un borrador privado de versión.
+
+## Rutinas
+
+- **Mis rutinas**: varias rutinas, cada una con nombre y días. Un día tiene una sola rutina; asignarlo a otra la mueve y lo avisa.
+- Alta rápida: nombre → **Agregar ejercicios** (búsqueda sin tildes, filtro por grupo muscular, selección múltiple, ejercicios propios) → guardar. Series y repeticiones iniciales editables; el peso puede quedar pendiente hasta la sesión.
+- Reordenar, quitar, duplicar y eliminar. La rutina de la 0.4 se conserva como primera rutina.
+- En la sesión: «Última vez: 60 kg × 8» y **Usar 60 × 8**; **Máquina ocupada: reemplazar solo por hoy** (no cambia la plantilla ni el historial; el registro guarda qué reemplazó); al reabrir la app se vuelve a la serie pendiente exacta, sin intro.
+- Al terminar, Inicio muestra mejoras reales (más peso, o más repeticiones con el mismo peso).
 
 ## Racha por ubicación
 
-- Panel **Racha** con frecuencia semanal y selección de los días concretos.
-- El primer calendario comienza el día de su configuración; no penaliza días anteriores. Las modificaciones posteriores entran en vigor al día siguiente para conservar el historial.
-- Se guarda un gimnasio por coordenadas o por la ubicación actual del teléfono, con un radio configurable entre 100 y 500 metros.
-- Estar en el gimnasio en un día programado suma una asistencia. No se puede sumar dos veces en la misma fecha. Completar una rutina, por sí solo, no suma una asistencia.
-- Los días de descanso conservan la racha. Un día programado sin asistencia la reinicia cuando termina, según la fecha local del teléfono. La mejor racha se conserva.
-- Fuego blanco de 1 a 20 asistencias; violeta neón de 21 a 40; violeta detallado de 41 a 59; violeta con glitches desde 60. El movimiento reducido desactiva las animaciones.
-- Al abrir o volver a la app, se puede comprobar la ubicación con permiso preciso. La comprobación manual permite reintentar si el GPS demora o no tiene buena precisión.
-- La detección con la app cerrada es opcional. Utiliza la zona de entrada de Android/Google Play Services; se habilita desde el panel con ubicación precisa y **Permitir siempre**. Android puede demorar unos minutos en entregar la llegada. Forzar la detención, revocar permisos o desactivar la ubicación impide la detección hasta volver a abrir o habilitar la app. Se vuelve a registrar la zona después de reiniciar o actualizar el teléfono/app.
-- La app guarda únicamente el gimnasio y la fecha/hora de las asistencias detectadas, sin un historial de recorridos ni un servidor propio. Los días detectados fuera del calendario no aumentan la racha.
+- Panel **Racha** con días de entrenamiento, gimnasio (coordenadas o ubicación actual) y radio de 100 a 500 m. El primer calendario empieza el día que se configura; los cambios rigen desde el día siguiente y conservan las obligaciones pasadas.
+- Una asistencia por día programado. Entrar, salir, volver a entrar, verificar desde la app o abrirla varias veces no suma más. Los descansos conservan la racha; un día programado sin asistencia la reinicia cuando termina (fecha local).
+- Pasos, empezar una rutina o terminar una sesión no acreditan asistencia.
+- Fuego: 0 apagado; 1–20 blanco; 21–40 violeta neón; 41–59 violeta con más detalle; 60+ violeta con glitch. La animación expresiva queda para la confirmación de la asistencia y el cambio de nivel, y respeta «Reducir movimiento».
+- Cada estado muestra su motivo: «Hoy descansás», «Esperando llegada al gimnasio», «Asistencia confirmada a las 18:42», «Falta permiso de ubicación», ubicación apagada o llegada con poca precisión.
+- Detección con la pantalla bloqueada: zona de Google Play Services con **entrada** y **permanencia** (2 minutos). Si la lectura que acompaña el aviso no es precisa, la app pide una lectura nueva de hasta 8 s antes de acreditar; si sigue imprecisa, lo muestra y podés **Verificar mi ubicación** desde la app. Se acepta una lectura con precisión de hasta el radio (mínimo 150 m) y dentro del radio (`GymRules.java`).
+- Solo se guarda la fecha y la hora de cada visita y el último problema detectado. No se guardan recorridos.
+- La zona se vuelve a registrar al reiniciar, al actualizar la app y cada ~30 minutos si había desaparecido (por ejemplo, al apagar y prender la ubicación).
 
-## Entrenamientos
+## Pasos y widget
 
-Rutina de ejemplo con seis ejercicios, pesos y repeticiones editables, series completadas, temporizador y sesiones guardadas. El progreso de entrenamiento inicial es ilustrativo y se reemplaza por registros propios después de la primera sesión.
-
-Los registros de Android se guardan con almacenamiento nativo privado y se conservan al actualizar. No hay cuenta, sincronización ni nutrición. Desinstalar o reiniciar la app borra los registros y el gimnasio, salvo que hayas exportado una copia.
+- `StepsRepository.java` es la única fuente: lee el total diario de Health Connect, guarda solo el último total y su hora, y actualiza todas las instancias del widget. La sección **Pasos** de la app y el widget muestran el mismo estado (`StepsState.java`).
+- Estados distintos: total (incluido 0), «sin pasos registrados hoy», **pendiente** (por ejemplo después de medianoche si todavía no hubo lectura: nunca se muestran los pasos de ayer como de hoy), **falta permiso** y Health Connect no disponible.
+- Frecuencia: WorkManager cada 30 minutos (con margen de 10) y una alarma en la ventana de 5 minutos posterior a la medianoche. Con el teléfono en reposo profundo Android puede demorarlas; el widget muestra la hora de la última lectura y tiene un botón para actualizar. Tocarlo abre la sección Pasos; sin permiso, lleva a habilitarlo.
+- La lectura con la app cerrada usa el permiso `READ_HEALTH_DATA_IN_BACKGROUND`. Sin ese permiso, el widget se actualiza cada vez que abrís la app.
 
 ## Desarrollo y pruebas
 
@@ -60,9 +68,9 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-Las pruebas verifican calendario, descansos, faltas, duplicados, niveles del fuego, GPS fuera de zona, permisos denegados y precisión insuficiente, además de las sesiones, la intro, los tamaños móviles y el modo sin conexión. Las pruebas de ubicación de la interfaz usan GPS simulado; el comportamiento del sistema de ubicación en segundo plano requiere verificación en un Android físico.
+Las pruebas verifican calendario, descansos, faltas, duplicados, niveles del fuego, GPS fuera de zona, permisos denegados y precisión insuficiente, además de las sesiones, la intro, los tamaños móviles y el modo sin conexión.
 
-La edición **Evento X 0.3** se instala junto a las pruebas anteriores. Cada instalación conserva su propio historial. En **Rutina** podés personalizar ejercicios, orden y objetivos. En **Inicio → Pasos de hoy** podés permitir la lectura del total diario de Health Connect en Android 14 o posterior. La app consulta el total mientras está abierta y no almacena esos datos.
+Pruebas: `npm test` (rutinas, migración, racha, motivos, copias), `npm run test:ui` (Playwright; incluye el recorrido 1 completo y la racha con reloj simulado) y `cd android && ./gradlew testReleaseUnitTest` (reglas de pasos y de ubicación). El flujo **Evento X - Pruebas en emulador Android** instala el APK de depuración en un emulador API 35 y recorre los tres recorridos: rutina y retomar, llegada con la pantalla bloqueada y widget en el lanzador (`scripts/e2e/`). La evidencia (capturas y resultados) se publica como borrador privado de versión.
 
 ## Generar el APK
 
@@ -80,4 +88,4 @@ cd android
 
 En Windows, usar `gradlew.bat assembleDebug`. El resultado queda en `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-El flujo **Evento X - APK Android** de GitHub compila, verifica la firma y publica el APK como una versión preliminar descargable. Cada ejecución genera una descarga separada para conservar los archivos anteriores. Esta primera entrega utiliza firma de desarrollo; antes de distribuir actualizaciones de uso continuo se debe configurar y respaldar una clave de firma estable.
+El flujo **Evento X - APK Android** de GitHub compila, verifica la firma y publica el APK como una versión preliminar descargable. Cada ejecución genera una descarga separada para conservar los archivos anteriores.

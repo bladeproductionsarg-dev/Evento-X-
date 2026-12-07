@@ -32,6 +32,7 @@ test("GPS attendance, duplicate prevention, rest days and missed-day reset", asy
     .getByRole("button", { name: "Verificar mi ubicación", exact: true })
     .click();
   await expect(page.getByTestId("streak-count")).toHaveText("1");
+  await expect(page.getByTestId("streak-reason")).toContainText("Asistencia confirmada a las 15:00");
   await page
     .getByRole("button", { name: "Verificar mi ubicación", exact: true })
     .click();
@@ -52,7 +53,10 @@ test("GPS attendance, duplicate prevention, rest days and missed-day reset", asy
   await page.clock.setSystemTime(new Date("2026-12-08T15:00:00-03:00"));
   await page.reload();
   await expect(page.getByTestId("streak-count")).toHaveText("1");
-  await expect(page.locator(".streak-hero")).toContainText("día de descanso");
+  await expect(page.getByTestId("streak-reason")).toContainText("Hoy descansás");
+  await page.goto("/#inicio");
+  await expect(page.locator(".home-stack")).toHaveAttribute("data-mode", "rest");
+  await page.goto("/#racha");
   await page.clock.setSystemTime(new Date("2026-12-14T23:59:00-03:00"));
   await page.reload();
   await expect(page.getByTestId("streak-count")).toHaveText("1");

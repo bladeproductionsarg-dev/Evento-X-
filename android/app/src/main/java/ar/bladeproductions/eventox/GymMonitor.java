@@ -15,6 +15,7 @@ import com.google.android.gms.tasks.Tasks;
 import org.json.JSONObject;
 
 final class GymMonitor {
+    static final String FENCE_ID = "evento-x-gym";
     static boolean preciseGranted(Context c) { return ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
     static boolean backgroundGranted(Context c) { return Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED; }
     static PendingIntent intent(Context c) {
@@ -25,10 +26,13 @@ final class GymMonitor {
     @SuppressLint("MissingPermission") static Task<Void> restore(Context c) {
         JSONObject gym = GymStore.gym(c);
         if (gym == null || !gym.optBoolean("enabled") || !preciseGranted(c) || !backgroundGranted(c)) return Tasks.forResult(null);
-        Geofence fence = new Geofence.Builder().setRequestId("evento-x-gym")
+        Geofence fence = new Geofence.Builder().setRequestId(FENCE_ID)
             .setCircularRegion(gym.optDouble("latitude"), gym.optDouble("longitude"), (float) gym.optDouble("radius", 200))
-            .setExpirationDuration(Geofence.NEVER_EXPIRE).setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER).setNotificationResponsiveness(60000).build();
-        GeofencingRequest request = new GeofencingRequest.Builder().setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER).addGeofence(fence).build();
+            .setExpirationDuration(Geofence.NEVER_EXPIRE).setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER | Geofence.GEOFENCE_TRANSITION_DWELL)
+            .setLoiteringDelay(120000).setNotificationResponsiveness(60000).build();
+        // Enter catches the arrival; dwell (two minutes inside) is a second chance when the first fix was poor.
+        GeofencingRequest request = new GeofencingRequest.Builder()
+            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER | GeofencingRequest.INITIAL_TRIGGER_DWELL).addGeofence(fence).build();
         return LocationServices.getGeofencingClient(c).addGeofences(request, intent(c))
             .addOnSuccessListener(ignored -> GymStore.prefs(c).edit().putBoolean("registered", true).apply())
             .addOnFailureListener(error -> GymStore.prefs(c).edit().putBoolean("registered", false).apply());

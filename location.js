@@ -78,7 +78,8 @@ export async function verifyGym() {
   const status = webStatus();
   if (!status.gym) throw new Error("Primero guardá tu gimnasio.");
   const point = await locate();
-  if (point.accuracy > status.gym.radius)
+  // Same rule as GymRules.java: trust a fix up to the radius, never stricter than 150 m.
+  if (point.accuracy > Math.max(status.gym.radius, 150))
     throw new Error(
       "La ubicación todavía es imprecisa. Esperá una mejor señal GPS.",
     );

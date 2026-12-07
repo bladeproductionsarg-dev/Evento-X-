@@ -6,10 +6,7 @@ test("records a session, preserves it after reload, and removes example statisti
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Superá tus límites." }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Empezar entrenamiento" }).click();
+  await page.getByRole("button", { name: "Empezar Tren superior" }).click();
   await expect(
     page.getByRole("heading", { name: "Press de banca" }),
   ).toBeVisible();
@@ -41,6 +38,7 @@ test("records a session, preserves it after reload, and removes example statisti
     page.getByRole("button", { name: "Desmarcar serie 1" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
+  await page.getByRole("link", { name: "Ver en mi historial →" }).click();
   await expect(
     page.getByRole("heading", { name: "Tu progreso" }),
   ).toBeVisible();
@@ -62,7 +60,7 @@ test("cannot save an empty session or invalid numbers and reset requires confirm
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Empezar entrenamiento" }).click();
+  await page.getByRole("button", { name: "Empezar Tren superior" }).click();
   await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
   await expect(
     page.getByRole("heading", { name: "Registrá tus series" }),
@@ -76,7 +74,7 @@ test("cannot save an empty session or invalid numbers and reset requires confirm
       exact: true,
     })
     .fill("0");
-  await page.getByRole("button", { name: "Guardar serie" }).click();
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
   await expect(
     page.getByRole("button", { name: "Completar serie 1", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
@@ -118,7 +116,7 @@ test("all screens fit small and large Android viewports without horizontal scrol
 }) => {
   for (const width of [320, 412, 448]) {
     await page.setViewportSize({ width, height: 915 });
-    for (const route of ["inicio", "rutina", "racha", "progreso", "perfil"]) {
+    for (const route of ["inicio", "rutina", "racha", "progreso", "perfil", "pasos"]) {
       await page.goto(`/#${route}`);
       expect(
         await page.evaluate(
@@ -145,7 +143,7 @@ test("can reopen cached screens offline after the first load", async ({
   await context.setOffline(true);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Superá tus límites." }),
+    page.getByRole("heading", { name: "Tren superior" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Progreso", exact: true }).click();
   await expect(
@@ -157,7 +155,7 @@ test("Pixel-sized workout keeps the save action above the fixed navigation", asy
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Empezar entrenamiento" }).click();
+  await page.getByRole("button", { name: "Empezar Tren superior" }).click();
   const button = await page
     .getByRole("button", { name: "Guardar serie" })
     .boundingBox();

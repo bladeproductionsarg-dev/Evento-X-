@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only helpers used by the emulator checks in CI. Never part of the release APK. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+    <application>
+        <receiver android:name=".DebugStepsReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="ar.bladeproductions.eventox.DEBUG_STEPS" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".DebugLocationReceiver" android:exported="true" />
+        <activity android:name=".DebugWidgetHostActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
+</manifest>

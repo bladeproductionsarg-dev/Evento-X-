@@ -36,6 +36,7 @@ public class GymLocationPlugin extends Plugin {
     }
     @Override protected void handleOnDestroy() { if (receiver != null) getContext().unregisterReceiver(receiver); }
     @PluginMethod public void getStatus(PluginCall call) {
+        if (GymStore.prefs(getContext()).getBoolean("registered", false)) { call.resolve(GymStore.status(getContext())); return; }
         GymMonitor.restore(getContext()).addOnCompleteListener(task -> call.resolve(GymStore.status(getContext())));
     }
     @PluginMethod public void configure(PluginCall call) {
@@ -72,10 +73,10 @@ public class GymLocationPlugin extends Plugin {
                 JSONObject gym = GymStore.gym(getContext());
                 if (gym == null) { call.reject("Primero guardá la ubicación de tu gimnasio."); return; }
                 double radius = gym.optDouble("radius", 200);
-                if (!location.hasAccuracy() || location.getAccuracy() > radius) { call.reject("La ubicación todavía es imprecisa. Esperá una mejor señal GPS y volvé a intentar."); return; }
+                if (!location.hasAccuracy() || !GymRules.preciseEnough(location.getAccuracy(), radius)) { call.reject("La ubicación todavía es imprecisa (±" + Math.round(location.getAccuracy()) + " m). Esperá una mejor señal GPS y volvé a intentar."); return; }
                 float[] distance = new float[1];
                 Location.distanceBetween(location.getLatitude(), location.getLongitude(), gym.optDouble("latitude"), gym.optDouble("longitude"), distance);
-                boolean inside = distance[0] <= radius;
+                boolean inside = GymRules.inside(distance[0], location.getAccuracy(), radius);
                 if (inside) GymStore.record(getContext(), "gps");
                 result = GymStore.status(getContext()); result.put("inside", inside); result.put("distance", distance[0]); result.put("accuracy", location.getAccuracy());
             }

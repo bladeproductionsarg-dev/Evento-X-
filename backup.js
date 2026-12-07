@@ -1,7 +1,7 @@
 import { readState } from "./model.js";
 import { sanitizeStreak } from "./streak.js";
 
-export const BACKUP_FORMAT = 1;
+export const BACKUP_FORMAT = 2;
 
 const validGym = (gym) =>
   gym &&
@@ -55,7 +55,7 @@ export function parseBackup(text) {
     throw new Error(
       "Esta copia es de una versión más nueva. Actualizá Evento X y volvé a intentar.",
     );
-  if (file.data?.version !== 1 || !Array.isArray(file.data.sessions))
+  if (![1, 2].includes(file.data?.version) || !Array.isArray(file.data.sessions))
     throw new Error("La copia está incompleta o dañada.");
   return {
     state: readState(JSON.stringify(file.data)),
@@ -81,9 +81,22 @@ export function mergeBackup(current, incoming) {
       : current.streak.schedules,
     attendance: [...incoming.streak.attendance, ...current.streak.attendance],
   });
+  // Routines from the copy replace the ones with the same id; the phone's other routines stay.
+  const byId = new Map(current.routines.map((routine) => [routine.id, routine]));
+  for (const routine of incoming.routines) byId.set(routine.id, structuredClone(routine));
+  const incomingDays = new Set(incoming.routines.flatMap((routine) => routine.days));
+  const routines = [...byId.values()].map((routine) =>
+    incoming.routines.some((item) => item.id === routine.id)
+      ? routine
+      : { ...routine, days: routine.days.filter((day) => !incomingDays.has(day)) },
+  );
+  const custom = new Map(
+    [...current.customExercises, ...incoming.customExercises].map((item) => [item.id, item]),
+  );
   return {
     ...current,
-    routine: structuredClone(incoming.routine),
+    routines,
+    customExercises: [...custom.values()],
     weekGoal: incoming.weekGoal,
     active: current.active ?? incoming.active,
     sessions,

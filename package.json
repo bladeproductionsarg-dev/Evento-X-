@@ -1,9 +1,9 @@
 {
   "name": "evento-x",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
-  "description": "Primera versión personal de Evento X para Android.",
+  "description": "Evento X, app personal de gimnasio para Android.",
   "scripts": {
     "start": "npm run build && node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
