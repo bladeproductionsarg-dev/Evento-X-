@@ -269,7 +269,10 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await screenshot("inicio-llegada-confirmada");
   // Native store keeps the date and time of the visit, never a route.
   const xml = await prefs("evento_x_gym");
-  check("2-racha", "solo se guarda fecha/hora de la visita", !/"latitude":-34\.6[0-9]+,"longitude":-58\.3[0-9]+,"accuracy"/.test(xml) && (xml.match(/"date"/g) || []).length === 1, `visitas: ${(xml.match(/"date"/g) || []).length}`);
+  const visitsJson = (xml.match(/name="visits">([^<]*)</) || [])[1]?.replaceAll("&quot;", '"') || "[]";
+  const visitList = JSON.parse(visitsJson);
+  const onlyDateTime = visitList.every((v) => Object.keys(v).every((k) => ["date", "at", "source"].includes(k)));
+  check("2-racha", "solo se guarda fecha/hora de la visita", visitList.length === 1 && onlyDateTime, visitsJson);
 });
 
 await step("2-racha", "permiso revocado se explica", async () => {
@@ -318,7 +321,7 @@ await step("3-pasos", "Health Connect y widget", async () => {
     await pin.click();
     await sleep(2500);
     await screenshot("pin-dialog");
-    const add = await find((n) => /^(Add|ADD|Agregar|AGREGAR|Add automatically|Añadir)$/.test(n.text));
+    const add = await find((n) => /^(Add|ADD|Agregar|AGREGAR|Add automatically|Add to home screen|Agregar a la pantalla principal|Añadir)$/.test(n.text));
     if (add) { await tap(add); pinned = true; }
     else writeFileSync(`${OUT}/pin-dialog.xml`, await dump());
   }
