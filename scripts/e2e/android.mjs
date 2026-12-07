@@ -52,6 +52,30 @@ async function find(test, timeout = 15000) {
 }
 const tap = (node) => shell(`input tap ${node.x} ${node.y}`);
 
+// Health Connect › Data and access › Activity › Steps › Data sources and priority › Add an app.
+async function addStepsPriority() {
+  await shell("am start -a android.health.connect.action.HEALTH_HOME_SETTINGS");
+  await sleep(3000);
+  const path = [/^(Data and access|App permissions)$/, /^Activity$/, /^Steps$/, /^Data sources and priority$/, /^Add an app$|^Add app$/, /^Evento X/, /^(Save|Add|Done)$/];
+  for (const [i, re] of path.entries()) {
+    let node = await find((n) => re.test(n.text), 8000);
+    for (let s = 0; !node && s < 3; s++) {
+      await shell("input swipe 540 1800 540 700 300");
+      node = await find((n) => re.test(n.text), 4000);
+    }
+    if (!node) {
+      writeFileSync(`${OUT}/priority-${i}.xml`, await dump());
+      await screenshot(`prioridad-${i}`);
+      return `no encontré ${re}`;
+    }
+    await tap(node);
+    await sleep(2000);
+  }
+  await screenshot("prioridad-pasos");
+  await shell("input keyevent KEYCODE_HOME");
+  return "agregada";
+}
+
 // ---- WebView through DevTools
 let current;
 async function launch({ start = true } = {}) {
@@ -121,10 +145,13 @@ await step("1-rutina", "flujo completo", async () => {
   await page.getByLabel("Peso de la serie 2 en kilogramos").fill("60");
   await page.getByRole("button", { name: "Guardar serie 2" }).click();
   await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+  await page.getByRole("heading", { name: "Sentadilla búlgara" }).waitFor();
   await page.getByLabel("Peso de la serie 1 en kilogramos").fill("20");
   await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await page.getByRole("button", { name: "Guardar serie 2" }).waitFor();
+  await sleep(1500);
   await screenshot("serie-guardada");
-  // Close the app completely between sets.
+  // Kill the app outright between sets (harsher than swiping it away: no chance to save on the way out).
   await shell(`am force-stop ${PKG}`);
   await sleep(1500);
   page = await launch();
@@ -220,19 +247,20 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await page.evaluate(() => (location.hash = "racha"));
   await page.waitForTimeout(1500);
   const count2 = await page.getByTestId("streak-count").textContent();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1") || "null"));
-  const attendance = (saved?.streak?.attendance || []).length;
   check("2-racha", "la llegada suma exactamente una asistencia", count1 === "1" && count2 === "1", `antes ${count1}, después ${count2}`);
   check("2-racha", "«Asistencia confirmada a las HH:MM»", /Asistencia confirmada a las \d\d:\d\d/.test(reason), reason);
   await page.evaluate(() => (location.hash = "inicio"));
   await page.waitForTimeout(800);
   const home = await page.locator(".workout-hero").first().textContent();
-  check("2-racha", "Inicio: «Llegada confirmada · Hoy toca …»", /LLEGADA CONFIRMADA/i.test(home) && /Hoy toca Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
+  // Journey 1 already finished today's session, and a finished session leads Inicio for six hours.
+  if (await page.locator(".mode-finished").isVisible())
+    check("2-racha", "Inicio: sesión de hoy terminada (la llegada se ve en Racha)", /Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
+  else
+    check("2-racha", "Inicio: «Llegada confirmada · Hoy toca …»", /LLEGADA CONFIRMADA/i.test(home) && /Hoy toca Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
   await screenshot("inicio-llegada-confirmada");
   // Native store keeps the date and time of the visit, never a route.
   const xml = await prefs("evento_x_gym");
   check("2-racha", "solo se guarda fecha/hora de la visita", !/"latitude":-34\.6[0-9]+,"longitude":-58\.3[0-9]+,"accuracy"/.test(xml) && (xml.match(/"date"/g) || []).length === 1, `visitas: ${(xml.match(/"date"/g) || []).length}`);
-  void attendance;
 });
 
 await step("2-racha", "permiso revocado se explica", async () => {
@@ -240,10 +268,9 @@ await step("2-racha", "permiso revocado se explica", async () => {
   const page = await launch();
   await page.evaluate(() => (location.hash = "racha"));
   await page.waitForTimeout(1500);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")));
   // Today already counts, so the reason stays "confirmada"; the gym panel shows the missing permission.
   const text = await page.locator("main").textContent();
-  check("2-racha", "sin «Permitir siempre» la app lo indica", /Permitir siempre|ubicación siempre/.test(text), saved.streak.attendance.length);
+  check("2-racha", "sin «Permitir siempre» la app lo indica", /Permitir siempre|ubicación siempre/.test(text));
   await screenshot("racha-sin-permiso-siempre");
   await shell(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
 });
@@ -257,6 +284,18 @@ await step("3-pasos", "Health Connect y widget", async () => {
   writeFileSync(`${OUT}/health-permissions.txt`, granted);
   await shell(`am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugStepsReceiver --el count 4321`);
   await sleep(4000);
+  let seen = adb(["logcat", "-d", "-s", "EventoXDebug"], 20000);
+  console.log(seen);
+  // Health Connect only aggregates sources on its priority list. A test app granted via adb may not be on it;
+  // add it through Health Connect's own screens, as a person would.
+  if (/aggregate today=(null|0)\b/.test(seen) && /raw today records=[1-9]/.test(seen)) {
+    console.log("priority:", await addStepsPriority());
+    await shell(`am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugStepsReceiver --el count 0`);
+    await sleep(4000);
+    seen = adb(["logcat", "-d", "-s", "EventoXDebug"], 20000);
+    console.log(seen.split("\n").slice(-3).join("\n"));
+  }
+  writeFileSync(`${OUT}/health-debug.txt`, seen);
   let page = await launch();
   await page.evaluate(() => (location.hash = "pasos"));
   await page.getByRole("button", { name: "Actualizar ahora" }).click().catch(() => {});

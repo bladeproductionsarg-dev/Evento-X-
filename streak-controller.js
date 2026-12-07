@@ -42,6 +42,13 @@ export function createStreakController({
   let busy = false,
     dirty = false,
     lastDay = dateKey();
+  // A status check may be running (it can take a few seconds): a tap waits for it instead of being ignored.
+  async function idle() {
+    for (let waited = 0; busy && waited < 15000; waited += 150)
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    if (busy) toast("Esperá a que termine la consulta de ubicación.");
+    return !busy;
+  }
   function redraw() {
     const scroll = window.scrollY;
     render();
@@ -126,7 +133,7 @@ export function createStreakController({
       document.querySelector("#background-dialog").showModal();
       return;
     }
-    if (busy) return;
+    if (!(await idle())) return;
     busy = true;
     button.disabled = true;
     try {
@@ -198,7 +205,8 @@ export function createStreakController({
       toast("Calendario de racha guardado.");
       void refresh({ auto: true });
     } else {
-      if (busy || !event.target.reportValidity()) return;
+      if (!event.target.reportValidity()) return;
+      if (!(await idle())) return;
       const fields = event.target.elements;
       const gym = {
         name: fields["gym-name"].value.trim(),

@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GymLocationPlugin.class);
         registerPlugin(HealthStepsPlugin.class);
         registerPlugin(BackupFilePlugin.class);
+        registerPlugin(SavedStatePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         StepsScheduler.ensure(this);

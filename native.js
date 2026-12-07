@@ -8,8 +8,10 @@ export async function readSavedState(key) {
     ? (await Preferences.get({ key })).value
     : localStorage.getItem(key);
 }
+// On Android the write is committed to disk before it resolves (see SavedStatePlugin.java).
+const SavedState = registerPlugin("SavedState");
 export async function writeSavedState(key, value) {
-  if (isNative) await Preferences.set({ key, value });
+  if (isNative) await SavedState.write({ key, value });
   else localStorage.setItem(key, value);
 }
 export async function initializeAndroid({ onBack, onPause, onResume }) {
