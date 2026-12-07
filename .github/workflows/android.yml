@@ -79,6 +79,11 @@ jobs:
             if [ -n "$EXPECTED_CERT_SHA256" ] && [ "$FINGERPRINT" != "$(echo "$EXPECTED_CERT_SHA256" | tr 'A-F' 'a-f' | tr -d ':')" ]; then
               echo "::error title=Firma::La clave cargada no es la de Evento X (la huella no coincide con EVENTOX_CERT_SHA256)."; exit 1
             fi
+            # In a PKCS12 store the key password is always the store password; using it avoids a mistyped EVENTOX_KEY_PASSWORD.
+            if grep -qi 'Keystore type: PKCS12' "$RUNNER_TEMP/aliases.txt"; then
+              echo "EVENTOX_PKCS12=1" >> "$GITHUB_ENV"
+              printf '%s' "$KEY_PASSWORD" | LC_ALL=C grep -q '[^ -~]' && echo "::notice title=Firma::EVENTOX_KEY_PASSWORD tiene caracteres no ASCII; como la clave es PKCS12 se usa la contraseña del almacén."
+            fi
             echo "EVENTOX_KEYSTORE_FILE=$RUNNER_TEMP/evento-x.jks" >> "$GITHUB_ENV"
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             echo "::warning::Sin la clave de firma: se compila un APK sin firmar solo para comprobar el código."
@@ -94,6 +99,7 @@ jobs:
           EVENTOX_KEY_PASSWORD: ${{ secrets.EVENTOX_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
+          [ "${EVENTOX_PKCS12:-}" = 1 ] && export EVENTOX_KEY_PASSWORD="$EVENTOX_KEYSTORE_PASSWORD"
           set -o pipefail
           ./gradlew testReleaseUnitTest assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log" || {
             msg="$(grep -A6 -E 'What went wrong|error:' "$RUNNER_TEMP/gradle.log" | head -40 | tail -c 3000)"
