@@ -16,3 +16,7 @@ Evento X 0.5 se instala como **Evento X** (`ar.bladeproductions.eventox`) y est�
 4. **Widget**: en **Pasos** tocá **Agregar widget «Pasos de hoy»**, o mantené presionada la pantalla principal → **Widgets** → **Evento X** → arrastrá **Pasos de hoy**.
 
 No hay cuenta ni servidor: tus datos quedan en el teléfono y en las copias que exportes desde **Perfil**.
+
+## Pruebas en emulador (0.5)
+
+El flujo «Evento X - Pruebas en emulador Android» instala el APK de depuración en un Android 15 (API 35, gráficos `guest`) y recorre: crear una rutina, entrenar, matar la app y retomar la serie; llegada al gimnasio con pantalla bloqueada (geofence) y una sola asistencia; widget «Pasos de hoy» con y sin permiso. La evidencia queda en un borrador privado `e2e-*` que se reemplaza en cada corrida.
