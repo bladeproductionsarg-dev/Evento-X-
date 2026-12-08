@@ -1,4 +1,24 @@
 {
   "note": "Videos incorporados al APK. Lo escribe scripts/prepare-animations.mjs; ver docs/animaciones.md.",
-  "videos": {}
+  "videos": {
+    "intro.mp4": {
+      "moment": "intro",
+      "original": "Dreamina (recortado a 720×720 sin las marcas de agua)",
+      "durationOriginal": 5.02,
+      "width": 720,
+      "height": 720,
+      "fps": 60,
+      "codec": "h264",
+      "audio": false,
+      "trimmed": [
+        0.23,
+        3.43
+      ],
+      "durationFinal": 3.2,
+      "bytes": 231503,
+      "background": "black",
+      "poster": "intro.webp",
+      "duration": 3.2
+    }
+  }
 }

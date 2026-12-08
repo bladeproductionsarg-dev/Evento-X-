@@ -21,3 +21,10 @@ node scripts/prepare-animations.mjs llegada-fuego-blanco ~/Descargas/gemini-lleg
 El script informa duración, tamaño, cuadros por segundo, audio y fondo; recorta los segundos vacíos (negro o imagen quieta) del principio y del final; quita el audio; lo pasa a H.264 de hasta 720 px de ancho; guarda el cuadro fijo para «Reducir movimiento» y una hoja de contacto en `docs/animaciones-revision/` para revisar a ojo que el emblema esté entero (cuatro puntas continuas, cuerpo violeta, aro central) y que no aparezcan números romanos ni mitades blanca y negra. Todo queda anotado en `assets/animaciones/manifest.json`, que es lo que la app lee.
 
 Un video con fondo negro puro se mezcla con el fondo oscuro (`mix-blend-mode: screen`), así nunca aparece como un rectángulo negro sobre el violeta.
+
+## Estado de los videos
+
+| Archivo | Estado |
+| --- | --- |
+| `intro.mp4` | Incluido (8 dic). Dreamina, 720×1280 → recortado a 720×720 centrado para sacar la marca «AI» y el logo de Dreamina; sin audio; 3,2 s (se quitaron 0,23 s vacíos al inicio y 1,6 s casi quietos al final). Emblema entero, de cuatro puntas, sin números romanos. Revisión: `docs/animaciones-revision/intro.jpg`. |
+| `llegada-fuego-blanco.mp4`, `llegada-fuego-neon.mp4`, `llegada-fuego-intenso.mp4`, `llegada-fuego-glitch.mp4`, `entrenamiento-guardado.mp4`, `hito-60.mp4` | Pendientes: se usa el emblema animado. |
