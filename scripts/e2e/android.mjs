@@ -31,7 +31,7 @@ const geo = ({ lat, lon }) => {
 let shot = 0;
 const screenshot = async (name) => {
   const file = `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png`;
-  try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 20000 })); } catch {}
+  try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 20000 })); } catch (error) { console.log(`captura ${name}:`, error.message.split("\n")[0]); }
 };
 const prefs = async (file) => shell(`run-as ${PKG} cat shared_prefs/${file}.xml 2>/dev/null || true`);
 const unxml = (text) => text.replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#10;", "\n").replaceAll("&apos;", "'").replaceAll("&amp;", "&");
@@ -605,7 +605,9 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
 // ---------------------------------------------------------------- Journey 5: animations on the Pixel-shaped screen
 await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   // With animations on, the moment animates the emblem; with «Quitar animaciones» it is a still card.
+  // The WebView reads «Quitar animaciones» (prefers-reduced-motion) when its process starts: restart the app.
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 1`);
+  await shell(`am force-stop ${PKG}`);
   let page = await launch();
   await page.evaluate(() => (location.hash = "perfil"));
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
@@ -619,6 +621,7 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   check("5-animaciones", "intro con movimiento (video o emblema animado), centrada en pantalla 20:9", /has-video|is-fallback/.test(cls) && box && Math.abs(box.x + box.width / 2 - viewport[0] / 2) < 8, `${cls} · ${JSON.stringify(box)} · ${viewport}`);
   await moving.waitFor({ state: "detached", timeout: 8000 });
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
+  await shell(`am force-stop ${PKG}`);
   page = await launch();
   await page.evaluate(() => (location.hash = "perfil"));
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
@@ -645,7 +648,10 @@ await step("3-pasos", "medianoche: el widget no muestra los pasos de ayer", asyn
   await shell(`date ${tomorrow.slice(0, 4)}2359${tomorrow.slice(4)}.30`);
   await sleep(3000);
   const beforeMidnight = await find((n) => n.pkg === PKG && /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · /.test(n.text), 5000);
-  await sleep(75000); // 00:00:45 — the midnight alarm fires at 00:00:20
+  console.log("alarma:", (await shell(`dumpsys alarm | grep -B1 -A3 STEPS_MIDNIGHT || true`)).trim().split("\n").slice(0, 6).join(" | "));
+  // The alarm asks for 00:00:20; without the exact-alarm permission Android may run it up to 3/4 of the
+  // remaining time later (here, at most ~40 s), so wait until ~00:01:30.
+  await sleep(120000);
   await screenshot("widget-despues-de-medianoche");
   const after = nodes(await dump()).filter((n) => n.pkg === PKG).map((n) => n.text).filter(Boolean);
   const newDay = new Date(Date.parse((await shell("date +%Y-%m-%dT%H:%M:%S")).trim()));
@@ -669,7 +675,17 @@ await step("3-pasos", "reinicio del teléfono", async () => {
   await shell("wm dismiss-keyguard");
   await shell("input keyevent KEYCODE_HOME");
   await sleep(4000);
-  const widget = await find((n) => n.pkg === PKG && (/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · /.test(n.text) || n.text.startsWith("Pendiente")), 15000);
+  let widget = null;
+  for (let i = 0; i < 4 && !widget; i++) {
+    widget = await find((n) => n.pkg === PKG && (/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · /.test(n.text) || n.text.startsWith("Pendiente")), 15000).catch(() => null);
+    if (!widget) {
+      console.log("tras reinicio, en pantalla:", JSON.stringify(nodes(await dump()).map((n) => n.text).filter(Boolean).slice(0, 20)));
+      await shell("input keyevent KEYCODE_WAKEUP");
+      await shell("wm dismiss-keyguard");
+      await shell("input keyevent KEYCODE_HOME");
+      await sleep(5000);
+    }
+  }
   await screenshot("widget-tras-reinicio");
   check("3-pasos", "después de reiniciar, el widget vuelve a mostrar día y hora (o pendiente)", Boolean(widget), widget?.text);
   const alarm = await shell(`dumpsys alarm | grep -A2 "${PKG}" | grep -i MIDNIGHT || true`);

@@ -582,9 +582,13 @@ function shouldPlayIntro() {
 
 // One moment per new attendance (also one recorded with the screen locked: it shows when Evento X opens).
 // It is marked as shown before it plays, so reopening the app, or a second check, never repeats it.
+// An attendance noticed while the app is in the background waits: it is neither shown nor marked until the
+// screen shows Evento X again (the moment would otherwise play, unseen, behind the lock screen).
 let celebrating = Promise.resolve();
+let appActive = true;
 function celebrateAttendance() {
   celebrating = celebrating.then(async () => {
+    if (!appActive || document.hidden) return;
     const event = pendingCelebration(state.streak, state.ui);
     if (!event) return;
     state.ui = markCelebrated(state.ui, event);
@@ -916,11 +920,14 @@ initializeAndroid({
     return false;
   },
   onPause: () => {
+    appActive = false;
     markSeen();
     void setStepsVisible(false);
     void persist();
   },
   onResume: () => {
+    appActive = true;
+    setTimeout(celebrateAttendance, 400);
     markSeen();
     updateTimer();
     void refreshSteps().then(syncStepsVisibility);
@@ -953,6 +960,7 @@ function syncStepsVisibility() {
 }
 window.addEventListener("hashchange", syncStepsVisibility);
 document.addEventListener("visibilitychange", syncStepsVisibility);
+document.addEventListener("visibilitychange", () => !document.hidden && setTimeout(celebrateAttendance, 400));
 launchRoute(goTo)
   .then((route) => route && goTo(route))
   .catch(() => {});

@@ -84,4 +84,16 @@ final class StepsState {
         String[] names = { "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom" };
         return names[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth();
     }
+
+    static final long LAST_STEP = 6 * 60_000L;
+
+    // The next inexact alarm on the way to `target` (the widget's 00:00:20): the target itself once it is at most
+    // 6 minutes away; otherwise a step that leaves at least 5 minutes (and at least half the remaining time)
+    // before it. Android may deliver an inexact alarm up to 3/4 of its lead time late, so a step still lands
+    // before the target and the next one is set closer; the last one fires by about 00:05.
+    static long midnightStep(long now, long target) {
+        long remaining = target - now;
+        if (remaining <= LAST_STEP) return target;
+        return target - Math.max(5 * 60_000L, remaining / 2);
+    }
 }

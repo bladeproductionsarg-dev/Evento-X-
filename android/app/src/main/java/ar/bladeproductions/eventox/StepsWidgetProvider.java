@@ -101,11 +101,15 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         if (alarms == null) return;
         // Right after midnight the widget has to stop showing yesterday's number. setWindow does not run in Doze
         // (deferred until the phone wakes) and its window is clipped to at least 10 minutes on Android 12+;
-        // setAndAllowWhileIdle may run during Doze and needs no exact-alarm permission. If Android still delays
-        // it, the caption names the day ("Dom 7 · 23:58"), so the number never passes as today's.
+        // setAndAllowWhileIdle may run during Doze and needs no exact-alarm permission, but Android may deliver it
+        // later than asked, by up to 3/4 of the time remaining when it was set. So without the exact-alarm
+        // permission the alarm is set in steps that get closer to midnight (see StepsState.midnightStep), and the last one is
+        // set at most 6 minutes before 00:00:20: it fires by ~00:05. If Android still delays it, the caption names
+        // the day ("Dom 7 · 23:58"), so the number never passes as today's.
         PendingIntent midnight = broadcast(c, ACTION_MIDNIGHT, 2);
+        long target = nextMidnight() + 20_000;
         if (Build.VERSION.SDK_INT >= 31 && alarms.canScheduleExactAlarms())
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight() + 20_000, midnight);
-        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight() + 20_000, midnight);
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, midnight);
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, StepsState.midnightStep(System.currentTimeMillis(), target), midnight);
     }
 }

@@ -65,4 +65,26 @@ public class StepsStateTest {
         assertEquals(true, GymRules.inside(280, 250f, 300));
         assertEquals(false, GymRules.inside(10, 0f, 100));
     }
+
+    @Test public void midnightStepsReachTheTargetByFiveMinutesEvenWhenEveryAlarmIsLate() {
+        long target = 24 * 3_600_000L + 20_000;
+        for (long start = 0; start < target; start += 7 * 60_000L + 13_000) {
+            long now = start;
+            int steps = 0;
+            for (;;) {
+                long at = StepsState.midnightStep(now, target);
+                long late = at + (long) (0.75 * Math.max(0, at - now)); // worst delivery Android allows
+                steps++;
+                if (at == target) { now = late; break; }
+                assertTrue("a step lands before the target", late < target);
+                now = late;
+            }
+            assertTrue("fires by 00:05 (start " + start + ")", now <= 5 * 60_000L + 24 * 3_600_000L);
+            assertTrue("few alarms per night", steps <= 12);
+        }
+    }
+
+    @Test public void midnightStepIsTheTargetWhenClose() {
+        assertEquals(1_000_000L, StepsState.midnightStep(1_000_000L - 50_000, 1_000_000L));
+    }
 }

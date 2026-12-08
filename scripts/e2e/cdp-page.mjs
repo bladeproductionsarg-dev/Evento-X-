@@ -58,6 +58,7 @@ class Locator {
       Object.getOwnPropertyDescriptor(proto, "value").set.call(el, ${JSON.stringify(String(value))});
       el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return { value: true };`);
   }
+  focus() { return this.run(`el.focus(); return { value: true };`); }
   textContent() { return this.run(`return { value: norm(el.textContent) };`); }
   async isVisible() { return Boolean(await this.run(`return { value: visible(el) };`, { wait: false })); }
   async isHidden() { return !(await this.isVisible()); }
