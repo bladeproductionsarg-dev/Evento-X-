@@ -8,9 +8,9 @@ Cada momento busca primero su video en `assets/animaciones/`. Si el archivo no e
 | Llegada, fuego blanco (1–20) | `llegada-fuego-blanco.mp4` | Una vez por cada asistencia nueva y válida. Si llegó con la pantalla bloqueada, al abrir Evento X (hasta 3 días después). |
 | Llegada, violeta neón (21–40) | `llegada-fuego-neon.mp4` | Igual, en ese nivel. Sin video: emblema + fuego de ese nivel. |
 | Llegada, violeta detallado (41–59) | `llegada-fuego-intenso.mp4` | Igual. |
-| Llegada, violeta glitch (60+) | `llegada-fuego-glitch.mp4` | Igual, desde la 61. |
+| Llegada, violeta glitch (60+) | `llegada-fuego-glitch.mp4` | Generado (8 dic) a partir de video_7: emblema de 8 puntas; glitch hecho por código solo sobre el brillo del fuego (una copia desenfocada con separación RGB en ráfagas, sumada en modo pantalla), así el emblema queda nítido y entero. Receta: separación RGB de ±22 px, 6 ráfagas de 0,18 s, opacidad 0,6. |
 | Entrenamiento guardado | `entrenamiento-guardado.mp4` | Solo después de confirmar que la sesión quedó escrita. Acompaña el resumen real (rutina, series, kg y la mejora concreta). Si falla el guardado, no hay animación: aparece «Reintentar guardado» y la sesión sigue abierta. |
-| Hito de 60 | `hito-60.mp4` | Al pasar de 59 a 60 dentro de una misma racha. Reemplaza la llegada de ese día. Se guarda qué racha ya lo vio: reabrir en 60 o pasar a 61 no lo repite. |
+| Hito de 60 | `hito-60.mp4` | Generado (8 dic) a partir de video_7: 5 s de fuego con fundido al emblema asentado (5,9 s), con un glitch más fuerte (±30 px, 13 ráfagas, también sobre el emblema ya quieto). El emblema no se corta. |
 
 ## Cómo se incorpora un video
 
@@ -27,11 +27,13 @@ Un video con fondo negro puro se mezcla con el fondo oscuro (`mix-blend-mode: sc
 | Archivo | Estado |
 | --- | --- |
 | `intro.mp4` | Incluido (8 dic). Dreamina, 720×1280 → recortado a 720×720 centrado para sacar la marca «AI» y el logo de Dreamina; sin audio; 3,2 s (se quitaron 0,23 s vacíos al inicio y 1,6 s casi quietos al final). Emblema entero, de cuatro puntas, sin números romanos. Revisión: `docs/animaciones-revision/intro.jpg`. |
-| `llegada-fuego-blanco.mp4` | Incluido (video_5). Fuego blanco. **Emblema de 6 puntas**, no el de 4 del logo. Al encenderse, el fuego dibuja ~1 s una forma parecida a «Ш» dentro del anillo. |
-| `llegada-fuego-neon.mp4` | Incluido (video_6). Fuego violeta. **Emblema de 6 puntas.** |
-| `llegada-fuego-intenso.mp4` | Incluido (video_7). Fuego violeta intenso con chispas. **Emblema de 8 puntas.** |
-| `llegada-fuego-glitch.mp4` | Incluido (video_8). Emblema de 4 puntas como el logo; el glitch corta el emblema en franjas durante ~0,3 s. |
-| `entrenamiento-guardado.mp4` | Incluido (video_9). Anillo que se completa, destello y halo. **Emblema de 8 puntas.** |
-| `hito-60.mp4` | Pendiente: se usa el emblema animado con glitch. |
+| `llegada-fuego-blanco.mp4` | Incluido (video_5). Fuego blanco, emblema de 6 puntas. Al encenderse, el fuego dibuja ~1 s una forma parecida a «Ш» dentro del anillo. |
+| `llegada-fuego-neon.mp4` | Incluido (video_6). Fuego violeta, emblema de 6 puntas. |
+| `llegada-fuego-intenso.mp4` | Incluido (video_7). Fuego violeta intenso con chispas, emblema de 8 puntas. |
+| `llegada-fuego-glitch.mp4` | Generado (8 dic) a partir de video_7: emblema de 8 puntas; glitch hecho por código solo sobre el brillo del fuego (una copia desenfocada con separación RGB en ráfagas, sumada en modo pantalla), así el emblema queda nítido y entero. Receta: separación RGB de ±22 px, 6 ráfagas de 0,18 s, opacidad 0,6. |
+| `entrenamiento-guardado.mp4` | Incluido (video_9). Anillo que se completa, destello y halo. emblema de 8 puntas. |
+| `hito-60.mp4` | Generado (8 dic) a partir de video_7: 5 s de fuego con fundido al emblema asentado (5,9 s), con un glitch más fuerte (±30 px, 13 ráfagas, también sobre el emblema ya quieto). El emblema no se corta. |
 
 Los videos de llegada duran 10 s en el original; se dejó el encendido y el pico del fuego (3,6 s) y se pasa con un fundido de 0,5 s al final, con el emblema ya asentado: 4,5 s en total. Ninguno tenía marca de agua ni audio útil.
+
+Decisión de Felipe (8 dic): las puntas del emblema crecen con el nivel. Logo e intro: 4; fuego blanco y neón: 6; intenso, glitch, hito 60 y entrenamiento guardado: 8. El video_8 original (4 puntas, glitch que cortaba el emblema) quedó afuera.

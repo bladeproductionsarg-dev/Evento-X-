@@ -79,7 +79,7 @@
     },
     "llegada-fuego-glitch.mp4": {
       "moment": "llegada-fuego-glitch",
-      "original": "video_8 (10 s) editado: encendido y pico del fuego (3,6 s) con fundido al emblema asentado (1,4 s)",
+      "original": "video_7 (8 puntas) editado como el intenso + glitch generado por código solo en el brillo del fuego (separación RGB en ráfagas)",
       "durationOriginal": 4.5,
       "width": 720,
       "height": 1280,
@@ -91,7 +91,7 @@
         4.5
       ],
       "durationFinal": 4.5,
-      "bytes": 1541759,
+      "bytes": 1552919,
       "background": "black",
       "poster": "llegada-fuego-glitch.webp",
       "duration": 4.5
@@ -113,6 +113,25 @@
       "bytes": 1420593,
       "background": "black",
       "poster": "entrenamiento-guardado.webp",
+      "duration": 5.88
+    },
+    "hito-60.mp4": {
+      "moment": "hito-60",
+      "original": "video_7 (8 puntas), 5 s de fuego + fundido al emblema, glitch fuerte generado por código solo en el brillo",
+      "durationOriginal": 5.88,
+      "width": 720,
+      "height": 1280,
+      "fps": 24,
+      "codec": "h264",
+      "audio": false,
+      "trimmed": [
+        0,
+        6
+      ],
+      "durationFinal": 5.88,
+      "bytes": 2283974,
+      "background": "black",
+      "poster": "hito-60.webp",
       "duration": 5.88
     }
   }
