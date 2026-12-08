@@ -14,9 +14,9 @@ export const stepsState = () => result;
 // callback(result, kind): kind "paint" (same structure, new numbers) or "render" (something to show changed).
 export const onStepsChange = (callback) => listeners.add(callback);
 
-// What decides the structure of the steps screens; numbers alone only repaint.
+// What decides the structure of the steps screens; numbers, the unsynced part and the «En vivo» chip only repaint.
 const shape = (data) =>
-  [data.status, Boolean(data.live), Boolean(data.sensor), Boolean(data.motionGranted), Boolean(data.backgroundGranted), data.widgets ?? 0, (data.pending ?? 0) > 0, data.motionDenied ?? false].join("|");
+  [data.status, Boolean(data.sensor), Boolean(data.motionGranted), Boolean(data.backgroundGranted), data.widgets ?? 0, data.motionDenied ?? false].join("|");
 function changed(previous) {
   const kind = shape(previous) === shape(result) ? "paint" : "render";
   for (const callback of listeners) callback(result, kind);
@@ -225,6 +225,11 @@ export function paintSteps(root, data = result) {
   const count = todayCount(data);
   const goal = stepGoal();
   const view = stepsView(data);
+  for (const element of root.querySelectorAll('[data-steps="chip"]')) {
+    const chip = liveChip(data);
+    if (chip && element.outerHTML !== chip) element.outerHTML = chip;
+  }
+  for (const element of root.querySelectorAll(".activity-ring")) element.classList.toggle("is-live", Boolean(data.live));
   for (const element of root.querySelectorAll('[data-steps="count"]')) {
     if (count == null) {
       element.dataset.value = "";

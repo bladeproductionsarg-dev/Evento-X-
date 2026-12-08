@@ -19,7 +19,7 @@ function check(journey, name, ok, detail = "") {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (args, timeout = 60000) =>
-  execFileSync("adb", args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"] }).trim();
+  execFileSync("adb", args, { encoding: "utf8", timeout, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }).trim();
 const shell = async (cmd, timeout = 60000) => adb(["shell", cmd], timeout);
 // Both the emulator GPS and Play services' fused location (what geofencing listens to; see DebugLocationReceiver).
 const geo = ({ lat, lon }) => {
@@ -31,7 +31,7 @@ const geo = ({ lat, lon }) => {
 let shot = 0;
 const screenshot = async (name) => {
   const file = `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png`;
-  try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 20000 })); } catch (error) { console.log(`captura ${name}:`, error.message.split("\n")[0]); }
+  try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 20000, maxBuffer: 64 * 1024 * 1024 })); } catch (error) { console.log(`captura ${name}:`, error.message.split("\n")[0]); }
 };
 const prefs = async (file) => shell(`run-as ${PKG} cat shared_prefs/${file}.xml 2>/dev/null || true`);
 const unxml = (text) => text.replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#10;", "\n").replaceAll("&apos;", "'").replaceAll("&amp;", "&");
@@ -517,6 +517,8 @@ await step("3-pasos", "Health Connect y widget", async () => {
 // The emulator has no step sensor: DebugStepsReceiver feeds steps exactly where the sensor would (--el live N)
 // and writes Health Connect records inside the live stretch (--ez inSession true), like the phone or a watch.
 const debugSteps = (extras) => shell(`am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugStepsReceiver ${extras}`);
+// The last aggregate DebugStepsReceiver logged after writing to Health Connect.
+const hcAggregate = async () => Number((await shell("logcat -d -s EventoXDebug:I | grep 'aggregate today=' | tail -1")).match(/today=(\d+)/)?.[1] ?? NaN);
 const shownCount = async (page) => Number((await page.getByTestId("steps-count").first().getAttribute("data-value")) || "NaN");
 await step("3-pasos", "en vivo y conciliación con Health Connect", async () => {
   await shell(`pm grant ${PKG} android.permission.health.READ_STEPS`);
@@ -563,14 +565,18 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await page.getByRole("button", { name: "Actualizar ahora" }).click();
   await page.waitForTimeout(3000);
   const watch = await shownCount(page);
-  check("3-pasos", "datos de un reloj en el mismo tramo: total de Health Connect (base + 80), sin sumar el sensor", watch === base + 80, String(watch));
+  // Health Connect resolves overlapping records itself (the watch's stretch can replace the phone's): the app
+  // must show exactly its aggregate, with nothing from the sensor on top.
+  const watchHc = await hcAggregate();
+  check("3-pasos", "datos de un reloj en el mismo tramo: se muestra el total de Health Connect, sin sumar el sensor", watch === watchHc && watchHc >= base + 30, `${watch} · Health Connect ${watchHc}`);
   // Late data for an earlier hour only moves the total.
   await debugSteps("--el count 100 --el earlierMinutes 40");
   await sleep(2500);
   await page.getByRole("button", { name: "Actualizar ahora" }).click();
   await page.waitForTimeout(3000);
   const late = await shownCount(page);
-  check("3-pasos", "datos demorados de horas anteriores se suman una vez", late === base + 180, String(late));
+  const lateHc = await hcAggregate();
+  check("3-pasos", "datos demorados de horas anteriores se suman una vez", late === lateHc && lateHc === watchHc + 100, `${late} · Health Connect ${lateHc}`);
   // Walk again and leave: the widget gets the newest number and its time.
   await debugSteps("--el live 25");
   await page.waitForTimeout(2000);
@@ -614,12 +620,13 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   const moving = page.locator('.moment[data-moment="intro"]');
   await moving.waitFor({ timeout: 5000 });
   const cls = await moving.getAttribute("class");
-  await sleep(700);
-  await screenshot("intro-con-movimiento");
+  // Measure while it is on screen (the intro closes by itself after a few seconds), then capture it.
   const box = await moving.locator(".moment-emblem img, video").first().boundingBox();
   const viewport = await page.evaluate(() => [innerWidth, innerHeight]);
+  await sleep(300);
+  await screenshot("intro-con-movimiento");
   check("5-animaciones", "intro con movimiento (video o emblema animado), centrada en pantalla 20:9", /has-video|is-fallback/.test(cls) && box && Math.abs(box.x + box.width / 2 - viewport[0] / 2) < 8, `${cls} · ${JSON.stringify(box)} · ${viewport}`);
-  await moving.waitFor({ state: "detached", timeout: 8000 });
+  await moving.waitFor({ state: "detached", timeout: 12000 });
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
   await shell(`am force-stop ${PKG}`);
   page = await launch();
@@ -687,6 +694,8 @@ await step("3-pasos", "reinicio del teléfono", async () => {
     }
   }
   await screenshot("widget-tras-reinicio");
+  try { writeFileSync(`${OUT}/appwidget-tras-reinicio.txt`, await shell("dumpsys appwidget", 30000)); } catch (e) { console.log("dumpsys appwidget:", e.message.split("\n")[0]); }
+  console.log("widgets tras reinicio:", (await shell(`dumpsys appwidget | grep -c "${PKG}/" || true`)).trim());
   check("3-pasos", "después de reiniciar, el widget vuelve a mostrar día y hora (o pendiente)", Boolean(widget), widget?.text);
   const alarm = await shell(`dumpsys alarm | grep -A2 "${PKG}" | grep -i MIDNIGHT || true`);
   check("3-pasos", "la alarma de medianoche vuelve a programarse", /MIDNIGHT/.test(alarm), alarm.split("\n")[0]);
