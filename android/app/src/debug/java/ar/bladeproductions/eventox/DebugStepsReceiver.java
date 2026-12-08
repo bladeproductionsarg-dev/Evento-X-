@@ -23,13 +23,36 @@ import java.util.concurrent.Executors;
 /** adb shell am broadcast -a ar.bladeproductions.eventox.DEBUG_STEPS --el count 1234 (writes steps for the last minutes). */
 public class DebugStepsReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent intent) {
+        // --el live N: as if the phone's step sensor had counted N more steps (the emulator has no step sensor).
+        long live = intent.getLongExtra("live", 0);
+        if (live > 0) {
+            HealthStepsPlugin.injectLive(c, live);
+            Log.i("EventoXDebug", "live +" + live + " total=" + StepsRepository.display(c).count + " pending=" + StepsRepository.display(c).pending);
+            return;
+        }
         long count = intent.getLongExtra("count", 1000);
         PendingResult pending = goAsync();
         if (count <= 0) { diagnose(c, pending); return; } // count 0: only report what reads see
         Instant end = Instant.now().minus(1, ChronoUnit.MINUTES);
+        Instant start = end.minus(5, ChronoUnit.MINUTES);
+        // --ez inSession true: a record inside the current sensor stretch (as Health Connect or a watch would write it).
+        // The newest stretch in which the "sensor" counted steps: Health Connect writes them with those times.
+        StepsLedger.Session walked = null;
+        for (StepsLedger.Session s : StepsRepository.ledger(c).sessions) if (s.steps > 0 && (walked == null || s.start > walked.start)) walked = s;
+        if (intent.getBooleanExtra("inSession", false) && walked != null) {
+            long now = System.currentTimeMillis();
+            start = Instant.ofEpochMilli(walked.start + 300);
+            end = Instant.ofEpochMilli(Math.min(now - 200, walked.windowEnd(now) - 300));
+        }
+        // --el earlierMinutes M: steps that arrive late for an earlier hour of today (e.g. a watch syncing).
+        long earlier = intent.getLongExtra("earlierMinutes", 0);
+        if (earlier > 0) {
+            end = Instant.now().minus(earlier, ChronoUnit.MINUTES);
+            start = end.minus(10, ChronoUnit.MINUTES);
+        }
         StepsRecord record = new StepsRecord.Builder(
             new Metadata.Builder().setRecordingMethod(Metadata.RECORDING_METHOD_MANUAL_ENTRY).build(),
-            end.minus(5, ChronoUnit.MINUTES), end, count).build();
+            start, end, count).build();
         c.getSystemService(HealthConnectManager.class).insertRecords(Collections.singletonList(record), Executors.newSingleThreadExecutor(),
             new OutcomeReceiver<InsertRecordsResponse, HealthConnectException>() {
                 @Override public void onResult(InsertRecordsResponse response) { Log.i("EventoXDebug", "steps inserted " + count); diagnose(c, pending); }

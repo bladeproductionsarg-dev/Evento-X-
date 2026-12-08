@@ -1,0 +1,95 @@
+/* Evento X 0.7: live steps, the streak's history, honest progress and the animated moments. */
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Live steps */
+.live-arc { transition: stroke-dashoffset 0.6s cubic-bezier(0.2, 0.75, 0.25, 1); }
+.live-chip { display: inline-flex; align-items: center; gap: 6px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint, #5ee6c4); box-shadow: 0 0 0 0 #5ee6c488; animation: live-pulse 1.6s ease-out infinite; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 #5ee6c488; } 70%, 100% { box-shadow: 0 0 0 8px #5ee6c400; } }
+.steps-source { color: var(--muted); text-align: center; margin: 0; min-height: 1em; }
+.steps-source:empty { display: none; }
+.live-card { padding: 18px; margin: 12px 0; display: grid; gap: 12px; border-color: #5ee6c455; }
+.live-card .section-heading { margin: 0 0 6px; }
+.activity-ring.is-live .ring-figure::after { content: ""; position: absolute; top: 6%; right: 10%; width: 10px; height: 10px; border-radius: 50%; background: var(--mint, #5ee6c4); animation: live-pulse 1.6s ease-out infinite; }
+
+/* ---------- Library and session */
+.exercise-cue { color: var(--muted); margin: 4px 0 10px; line-height: 1.45; }
+.exercise-cue strong { color: var(--text); font-weight: 700; }
+.pick-group { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 14px 4px 6px; }
+.pick-row.suggested { border-color: #b07cff66; }
+.pick-row .cue { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.picker-note { margin: 0 0 8px; }
+
+/* ---------- Progress */
+.progress-empty { text-align: center; padding: 28px 20px; display: grid; justify-items: center; gap: 10px; }
+.progress-empty h2 { font-size: 19px; margin: 4px 0 0; }
+.progress-empty p { color: var(--muted); line-height: 1.5; margin: 0 0 6px; }
+.progress-gains { list-style: none; padding: 14px 16px; margin: 0 0 14px; display: grid; gap: 10px; }
+.progress-gains li { display: flex; gap: 10px; align-items: flex-start; }
+.progress-gains small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.progress-reference { padding: 14px 16px; margin: 0 0 14px; color: var(--muted); line-height: 1.5; }
+
+/* ---------- ¿Por qué cambió mi racha? */
+.streak-why { list-style: none; margin: 0; padding: 6px 16px; }
+.streak-why li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #ffffff10; font-size: 14px; line-height: 1.4; }
+.streak-why li:last-child { border-bottom: 0; }
+.streak-why small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.why-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: #4a4458; }
+.why-attended .why-dot { background: var(--violet, #a855f7); box-shadow: 0 0 10px #a855f7aa; }
+.why-missed .why-dot { background: #ff6b8a; }
+.why-waiting .why-dot { background: transparent; border: 2px solid var(--violet, #a855f7); }
+
+/* ---------- Splash: the static emblem that the intro continues */
+.splash { animation: splash-exit 0.4s 6s both; }
+.splash-emblem { width: min(46vw, 210px); height: auto; filter: drop-shadow(0 0 24px #a64dff66); }
+
+/* ---------- Moments (intro, arrival, saved, 60) */
+.moment {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 42%, #36134866, transparent 58%), #09080f;
+  animation: moment-in 0.22s ease-out both;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+}
+.moment.leaving { animation: moment-out 0.22s ease-in both; }
+@keyframes moment-in { from { opacity: 0; } }
+@keyframes moment-out { to { opacity: 0; } }
+.moment-stage { display: grid; justify-items: center; gap: 18px; width: min(100%, 420px); }
+/* A video with a pure black background blends into the dark backdrop instead of showing a black rectangle. */
+.moment-video { width: min(100%, 420px); max-height: 62vh; object-fit: contain; background: transparent; }
+.moment-video.blend { mix-blend-mode: screen; }
+.moment-intro .moment-video { width: min(78vw, 360px); }
+.moment-emblem { position: relative; width: min(52vw, 220px); aspect-ratio: 1; display: grid; place-items: center; }
+.moment-emblem img { width: 100%; height: auto; filter: drop-shadow(0 0 28px #a64dffaa); animation: emblem-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both, emblem-glow 1.8s 0.6s ease-in-out both; }
+.moment-flame { position: absolute; inset: -18% 22% 40%; display: grid; place-items: end center; z-index: 1; }
+.moment-flame .streak-flame { width: 100%; height: auto; }
+.moment-emblem.glitch img { animation: emblem-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both, flame-flicker 1.2s 0.5s steps(2) 2; }
+/* The glitch of the 60th attendance touches the fire's glow; the emblem always stays whole. */
+.moment-emblem.glitch .moment-flame { animation: flame-flicker 0.9s 0.3s steps(3) 3; }
+@keyframes emblem-in { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: scale(1); } }
+@keyframes emblem-glow { 0%, 100% { filter: drop-shadow(0 0 22px #a64dff88); } 50% { filter: drop-shadow(0 0 46px #c47dffee); } }
+@keyframes flame-flicker { 0%, 100% { filter: brightness(1); } 33% { filter: brightness(1.8) saturate(1.4); } 66% { filter: brightness(0.75); } }
+.moment-card { display: grid; justify-items: center; gap: 6px; text-align: center; animation: emblem-in 0.5s 0.25s both; }
+.moment-title { font-size: 26px; letter-spacing: -0.6px; line-height: 1.15; }
+.moment-detail { color: #e2d2f0; font-size: 15px; }
+.moment-lines { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; color: var(--mint, #5ee6c4); font-size: 14px; }
+.moment-skip { position: absolute; right: 18px; bottom: max(22px, env(safe-area-inset-bottom)); min-height: 44px; min-width: 88px; border-radius: 22px; border: 1px solid #ffffff33; background: #ffffff10; color: var(--text, #fff); font: inherit; font-weight: 700; }
+.moment-skip:focus-visible { outline: 2px solid var(--violet, #a855f7); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-arc { transition: none; }
+  .live-dot, .activity-ring.is-live .ring-figure::after { animation: none; }
+  .moment, .moment.leaving, .moment-card, .moment-emblem img, .moment-emblem.glitch img, .moment-flame { animation: none !important; }
+}
+.moment-still { width: min(100%, 360px); max-height: 56vh; object-fit: contain; mix-blend-mode: screen; }

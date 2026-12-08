@@ -1,7 +1,9 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { html } from "./model.js";
 
-// The native side (StepsRepository) decides the state; app and widget show the same thing.
+// The native side (StepsRepository + LiveSteps) decides the state; app and widget show the same thing.
+// Health Connect gives the consolidated total; the phone's step sensor adds the steps it does not hold yet,
+// only while Inicio or Pasos are on screen (see StepsLedger.java for the reconciliation).
 const health = registerPlugin("HealthSteps");
 const android = Capacitor.getPlatform() === "android";
 let result = { status: android ? "loading" : "web" };
@@ -9,7 +11,16 @@ let busy = false;
 const listeners = new Set();
 
 export const stepsState = () => result;
+// callback(result, kind): kind "paint" (same structure, new numbers) or "render" (something to show changed).
 export const onStepsChange = (callback) => listeners.add(callback);
+
+// What decides the structure of the steps screens; numbers alone only repaint.
+const shape = (data) =>
+  [data.status, Boolean(data.live), Boolean(data.sensor), Boolean(data.motionGranted), Boolean(data.backgroundGranted), data.widgets ?? 0, (data.pending ?? 0) > 0, data.motionDenied ?? false].join("|");
+function changed(previous) {
+  const kind = shape(previous) === shape(result) ? "paint" : "render";
+  for (const callback of listeners) callback(result, kind);
+}
 
 const time = (at) =>
   at
@@ -71,7 +82,12 @@ export function stepsView(data = result) {
   const count = Number(data.count ?? 0).toLocaleString("es-AR");
   switch (data.status) {
     case "ready":
-      return { number: count, caption: `Actualizado ${time(data.readAt)}`, short: "pasos hoy", tone: "ok" };
+      return {
+        number: count,
+        caption: data.live ? "En vivo con el sensor del teléfono" : `Actualizado ${time(data.readAt)}`,
+        short: "pasos hoy",
+        tone: "ok",
+      };
     case "empty":
       return { number: "0", caption: `Health Connect todavía no tiene pasos de hoy · ${time(data.readAt)}`, short: "pasos hoy", tone: "ok" };
     case "pending":
@@ -96,7 +112,7 @@ export function stepsView(data = result) {
   }
 }
 
-let range = "Semana";
+let range = "Día";
 export const setStepsRange = (value) => {
   if (["Día", "Semana", "Mes"].includes(value)) range = value;
 };
@@ -118,36 +134,64 @@ function rangeLabel(days) {
   return `${days[0].date.toLocaleDateString("es-AR", opts)} – ${days.at(-1).date.toLocaleDateString("es-AR", opts)}`.replaceAll(".", "");
 }
 
+const RING = 2 * Math.PI * 92;
+const todayCount = (data = result) => (["ready", "empty"].includes(data.status) ? Number(data.count ?? 0) : null);
+
+// One short line about where the number comes from, only when it helps.
+function sourceLine(data = result) {
+  if (!["ready", "empty"].includes(data.status)) return "";
+  const synced = Number(data.synced ?? data.count ?? 0);
+  const pending = Number(data.pending ?? 0);
+  if (pending > 0)
+    return `Health Connect: ${fmt(synced)} a las ${time(data.syncedAt)} · +${fmt(pending)} del sensor, todavía sin sincronizar`;
+  return data.live && data.syncedAt ? `Sincronizado con Health Connect a las ${time(data.syncedAt)}` : "";
+}
+
+function liveChip(data = result) {
+  if (!["ready", "empty"].includes(data.status)) return "";
+  return data.live
+    ? '<span class="chip mint live-chip" data-steps="chip"><i class="live-dot" aria-hidden="true"></i>En vivo</span>'
+    : `<span class="chip" data-steps="chip">${html(stepsView(data).caption)}</span>`;
+}
+
+// Invitation to the live count, in context: only where the phone has the sensor and it is not allowed yet.
+function liveCard(data = result) {
+  if (!android || !data.sensor || data.motionGranted || !["ready", "empty", "pending"].includes(data.status)) return "";
+  return data.motionDenied
+    ? '<p class="steps-row warn" data-testid="live-denied">Sin permiso de actividad física: el número se actualiza con Health Connect, aproximadamente cada minuto mientras mirás esta pantalla. Podés habilitarlo en Ajustes › Apps › Evento X › Permisos.</p>'
+    : '<section class="panel live-card"><div><h2 class="section-heading">Ver tus pasos en vivo</h2><p class="tiny">Mientras Inicio o Pasos están en pantalla, Evento X puede usar el sensor de pasos del teléfono para que el número avance al caminar. Android lo llama «Actividad física». Health Connect sigue siendo el total del día.</p></div><button class="button primary wide" data-action="steps-live">Activar conteo en vivo</button></section>';
+}
+
 export function renderStepsScreen() {
   const view = stepsView();
   const status = result.status;
   const needsAccess = status === "permission";
   const goal = stepGoal();
-  const count = ["ready", "empty"].includes(status) ? Number(result.count ?? 0) : null;
+  const count = todayCount();
   const days = dailySteps(range === "Mes" ? 30 : 7);
   const known = days.filter((day) => day.count != null);
   const average = known.length ? Math.round(known.reduce((sum, day) => sum + day.count, 0) / known.length) : null;
   const hits = known.filter((day) => day.count >= goal).length;
   const best = known.reduce((top, day) => (!top || day.count > top.count ? day : top), null);
   const share = count == null ? 0 : Math.min(1, count / goal);
-  const ring = 2 * Math.PI * 92;
-  const dayView = `<section class="panel steps-day" aria-live="polite"><div class="steps-ring"><svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="steps-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient></defs><circle cx="110" cy="110" r="92" fill="none" stroke="var(--ring-track)" stroke-width="18"/>${share > 0 ? `<circle cx="110" cy="110" r="92" fill="none" stroke="url(#steps-mint)" stroke-width="18" stroke-linecap="round" stroke-dasharray="${ring.toFixed(1)}" stroke-dashoffset="${(ring * (1 - share)).toFixed(1)}" transform="rotate(-90 110 110)"/>` : ""}</svg><div class="ring-center"><strong class="steps-big" data-testid="steps-count">${html(view.number)}</strong><span>${count == null ? "pasos de hoy" : `de ${fmt(goal)}`}</span></div></div><p class="steps-caption">${html(view.caption)}</p></section>`;
-  const chartView = `<section class="panel steps-week" aria-live="polite"><span class="label">Promedio diario</span><div class="metric-line"><strong class="metric-big">${average == null ? "—" : fmt(average)}</strong></div><span class="label soft">${rangeLabel(days)}</span>${known.length ? bars(days, goal) : `<p class="steps-empty">${android ? "Todavía no hay días leídos. El gráfico se completa con lo que guarda Health Connect." : "El historial aparece en la app Android con Health Connect."}</p>`}</section>
-    <div class="tile-row"><section class="tile"><span class="label">Hoy</span><strong class="tile-number" data-testid="steps-count">${html(view.number)}</strong><span class="label soft">${count == null ? html(view.short) : count >= goal ? "Meta cumplida" : `Faltan ${fmt(goal - count)}`}</span></section><section class="tile"><span class="label">Días con meta</span><strong class="tile-number">${hits}<small> / ${days.length}</small></strong><span class="label soft">${best ? `Mejor: ${best.date.toLocaleDateString("es-AR", { weekday: "long" })}` : "Sin datos todavía"}</span></section></div>`;
+  const dayView = `<section class="panel steps-day" aria-label="Pasos de hoy"><div class="steps-ring"><svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="steps-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient></defs><circle cx="110" cy="110" r="92" fill="none" stroke="var(--ring-track)" stroke-width="18"/><circle class="live-arc" data-steps="arc" data-length="${RING.toFixed(1)}" cx="110" cy="110" r="92" fill="none" stroke="url(#steps-mint)" stroke-width="18" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - share)).toFixed(1)}" transform="rotate(-90 110 110)" ${share > 0 ? "" : 'visibility="hidden"'}/></svg><div class="ring-center"><strong class="steps-big" data-testid="steps-count" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span data-steps="goal">${count == null ? "pasos de hoy" : `de ${fmt(goal)}`}</span></div></div><p class="steps-caption" data-steps="caption">${html(view.caption)}</p><p class="steps-source tiny" data-steps="source">${html(sourceLine())}</p><p class="visually-hidden" aria-live="polite" data-steps="announce"></p></section>`;
+  const chartView = `<section class="panel steps-week"><span class="label">Promedio diario</span><div class="metric-line"><strong class="metric-big">${average == null ? "—" : fmt(average)}</strong></div><span class="label soft">${rangeLabel(days)}</span>${known.length ? bars(days, goal) : `<p class="steps-empty">${android ? "Todavía no hay días leídos. El gráfico se completa con lo que guarda Health Connect." : "El historial aparece en la app Android con Health Connect."}</p>`}</section>
+    <div class="tile-row"><section class="tile"><span class="label">Hoy</span><strong class="tile-number" data-testid="steps-count" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span class="label soft" data-steps="left">${count == null ? html(view.short) : count >= goal ? "Meta cumplida" : `Faltan ${fmt(goal - count)}`}</span></section><section class="tile"><span class="label">Días con meta</span><strong class="tile-number">${hits}<small> / ${days.length}</small></strong><span class="label soft">${best ? `Mejor: ${best.date.toLocaleDateString("es-AR", { weekday: "long" })}` : "Sin datos todavía"}</span></section></div>`;
   const actions = android && status !== "unavailable"
     ? `<div class="steps-actions">${needsAccess || (result.backgroundSupported && !result.backgroundGranted) ? `<button class="button primary wide" data-action="steps-connect">${needsAccess ? "Permitir leer mis pasos" : "Permitir lectura con la app cerrada"}</button>` : ""}${needsAccess ? "" : '<button class="button secondary wide" data-action="steps-refresh">Actualizar ahora</button>'}</div>`
     : "";
   const background = result.backgroundGranted
-    ? '<p class="steps-row ok">✓ Lectura con la app cerrada permitida. El widget se actualiza cada 30 minutos aproximadamente.</p>'
+    ? '<p class="steps-row ok">✓ Lectura con la app cerrada permitida. El widget se actualiza cada 30 minutos aproximadamente y al salir de la app.</p>'
     : result.backgroundSupported
-      ? '<p class="steps-row warn">Sin lectura en segundo plano: el widget muestra el último total y se actualiza cuando abrís Evento X.</p>'
+      ? '<p class="steps-row warn">Sin lectura en segundo plano: el widget muestra el último total con su día y hora, y se actualiza cuando abrís o cerrás Evento X.</p>'
       : "";
   const widget = !android
     ? ""
-    : `<section class="panel widget-card"><div class="widget-preview" aria-hidden="true"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--ring-track)" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="#5ee6c4" stroke-width="5" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="${(119.4 * (1 - share)).toFixed(1)}" transform="rotate(-90 23 23)"/></svg><span>${html(view.number)}</span></div><div><h2>Widget de pasos</h2>${result.widgets ? `<p>Tenés ${result.widgets === 1 ? "un widget" : `${result.widgets} widgets`} «Pasos de hoy» en la pantalla principal.</p>` : `<p>Mantené presionada la pantalla principal, tocá <strong>Widgets</strong> y buscá <strong>Evento X</strong>.</p>${result.pinSupported ? '<button class="button text" data-action="steps-pin">Agregar widget «Pasos de hoy»</button>' : ""}`}</div></section>`;
-  return `<div class="screen-title-row"><h1 class="page-heading">Pasos</h1>${count != null ? `<span class="chip mint">${html(view.caption)}</span>` : ""}</div>
+    : `<section class="panel widget-card"><div class="widget-preview" aria-hidden="true"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--ring-track)" stroke-width="5"/><circle data-steps="mini-arc" data-length="119.4" cx="23" cy="23" r="19" fill="none" stroke="#5ee6c4" stroke-width="5" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="${(119.4 * (1 - share)).toFixed(1)}" transform="rotate(-90 23 23)"/></svg><span data-steps="count" data-value="${count ?? ""}">${html(view.number)}</span></div><div><h2>Widget de pasos</h2>${result.widgets ? `<p>Tenés ${result.widgets === 1 ? "un widget" : `${result.widgets} widgets`} «Pasos de hoy» en la pantalla principal. Muestran el número con su día y hora; tocar el número abre esta pantalla.</p>` : `<p>Mantené presionada la pantalla principal, tocá <strong>Widgets</strong> y buscá <strong>Evento X</strong>.</p>${result.pinSupported ? '<button class="button text" data-action="steps-pin">Agregar widget «Pasos de hoy»</button>' : ""}`}</div></section>`;
+  return `<div class="screen-title-row"><h1 class="page-heading">Pasos</h1>${liveChip()}</div>
     <div class="segmented" role="group" aria-label="Período de los pasos">${["Día", "Semana", "Mes"].map((item) => `<button class="segment" data-action="steps-range" data-range="${item}" aria-pressed="${range === item}">${item}</button>`).join("")}</div>
     ${range === "Día" ? dayView : chartView}
+    ${liveCard()}
     ${actions}
     ${needsAccess ? `<section class="panel steps-help" id="steps-permission"><h2 class="section-heading">¿Para qué es el permiso?</h2><p class="tiny">Evento X lee el <strong>total de pasos por día</strong> que guarda Health Connect (lo cargan tu Pixel, Fitbit u otras apps). Con «lectura en segundo plano» el widget se mantiene al día con la app cerrada. No guardamos tus recorridos ni enviamos datos a ningún servidor.</p><button class="button text wide" data-action="steps-settings">Abrir permisos de Health Connect</button></section>` : ""}
     ${background}${widget}
@@ -156,33 +200,127 @@ export function renderStepsScreen() {
     ${android && !needsAccess ? '<button class="button text wide" data-action="steps-settings">Permisos de Health Connect</button>' : ""}`;
 }
 
-async function loadHistory() {
-  try {
-    const answer = await health.history({ days: 30 });
-    history = Object.fromEntries((answer.days ?? []).map((item) => [item.day, Number(item.count ?? 0)]));
-  } catch {
-    // Older builds or a refused read: the chart uses the totals this app has seen.
+// ---- Painting new numbers in place: no re-render, so scroll, focus and the chosen tab stay put.
+const reduceMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const tweens = new WeakMap();
+function tweenNumber(element, target) {
+  const from = Number(element.dataset.value);
+  element.dataset.value = String(target);
+  const write = (value) => (element.textContent = fmt(Math.round(value)));
+  cancelAnimationFrame(tweens.get(element));
+  if (!Number.isFinite(from) || element.dataset.value === "" || target <= from || reduceMotion()) return write(target);
+  // Android may hand over several steps at once: the number travels to the value it received, never past it.
+  const duration = Math.min(900, 160 + (target - from) * 40);
+  const started = performance.now();
+  const frame = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    write(from + (target - from) * (1 - (1 - t) ** 3));
+    if (t < 1) tweens.set(element, requestAnimationFrame(frame));
+  };
+  tweens.set(element, requestAnimationFrame(frame));
+}
+
+let announced = 0;
+export function paintSteps(root, data = result) {
+  const count = todayCount(data);
+  const goal = stepGoal();
+  const view = stepsView(data);
+  for (const element of root.querySelectorAll('[data-steps="count"]')) {
+    if (count == null) {
+      element.dataset.value = "";
+      element.textContent = view.number;
+    } else tweenNumber(element, count);
+  }
+  const share = count == null ? 0 : Math.min(1, count / goal);
+  for (const arc of root.querySelectorAll('[data-steps="arc"], [data-steps="mini-arc"], [data-steps="ring-steps"]')) {
+    const length = Number(arc.dataset.length);
+    arc.setAttribute("stroke-dashoffset", (length * (1 - share)).toFixed(1));
+    if (share > 0) arc.removeAttribute("visibility");
+    else arc.setAttribute("visibility", "hidden");
+  }
+  for (const element of root.querySelectorAll('[data-steps="caption"]')) element.textContent = view.caption;
+  for (const element of root.querySelectorAll('[data-steps="source"]')) element.textContent = sourceLine(data);
+  for (const element of root.querySelectorAll('[data-steps="share"]')) element.textContent = count == null ? "—" : `${Math.round(share * 100)}%`;
+  for (const element of root.querySelectorAll('[data-steps="left"]'))
+    element.textContent = count == null ? view.short : count >= goal ? "Meta cumplida" : `Faltan ${fmt(goal - count)}`;
+  for (const element of root.querySelectorAll('[data-steps="ring-label"]'))
+    element.setAttribute("aria-label", `Pasos de hoy: ${view.number}${count == null ? "" : ` de ${fmt(goal)}`}. ${element.dataset.rest ?? ""}`.trim());
+  // Screen readers hear the number every 100 steps, not every step.
+  const announce = root.querySelector('[data-steps="announce"]');
+  if (announce && count != null && Math.floor(count / 100) !== Math.floor(announced / 100)) {
+    announce.textContent = `${fmt(count)} pasos`;
+    announced = count;
   }
 }
 
-function changed() {
-  for (const callback of listeners) callback(result);
+// The 30-day history is separate from today's number: walking never asks for it again. It is read when Pasos
+// opens (at most every 10 minutes), when the day changes, or on request.
+let historyAt = 0;
+let historyDay = "";
+export async function loadHistory({ force = false } = {}) {
+  if (!android || !["ready", "empty"].includes(result.status)) return false;
+  const today = dayKey(new Date());
+  if (!force && historyDay === today && Date.now() - historyAt < 10 * 60000) return false;
+  try {
+    const answer = await health.history({ days: 30 });
+    history = Object.fromEntries((answer.days ?? []).map((item) => [item.day, Number(item.count ?? 0)]));
+    historyAt = Date.now();
+    historyDay = today;
+    return true;
+  } catch {
+    // Older builds or a refused read: the chart uses the totals this app has seen.
+    return false;
+  }
 }
 
+function accept(next) {
+  const previous = result;
+  result = { ...result, ...next };
+  if (!("count" in next) && !["ready", "empty"].includes(result.status)) delete result.count;
+  remember(result);
+  changed(previous);
+}
+
+/** Today's total from Health Connect, reconciled with the sensor stretches. Never reads the history. */
 export async function refreshSteps({ connect = false, cachedOnly = false } = {}) {
   if (!android || busy) return result;
   busy = true;
   try {
-    if (cachedOnly) result = await health.cached();
-    else result = connect ? await health.requestAccess() : await health.today();
-    remember(result);
-    if (!cachedOnly && ["ready", "empty"].includes(result.status)) await loadHistory();
+    if (cachedOnly) accept(await health.cached());
+    else accept(connect ? await health.requestAccess() : await health.today());
   } catch {
-    result = { ...result, status: "error" };
+    accept({ status: "error" });
   } finally {
     busy = false;
-    changed();
   }
+  return result;
+}
+
+// ---- Live count while Inicio or Pasos are on screen.
+let liveWanted = false;
+let liveListener = null;
+export async function setStepsVisible(visible) {
+  if (!android || visible === liveWanted) return;
+  liveWanted = visible;
+  try {
+    if (!liveListener)
+      liveListener = await health.addListener("live", (data) => {
+        if (liveWanted) accept(data);
+      });
+    accept(await (visible ? health.startLive() : health.stopLive()));
+  } catch {
+    // Older native side: Health Connect alone keeps working.
+  }
+}
+
+/** Asks for "Actividad física" from the steps card, then starts the live count if allowed. */
+export async function enableLiveSteps() {
+  if (!android) return result;
+  try {
+    const answer = await health.requestMotion();
+    liveWanted = true;
+    accept({ ...answer, motionDenied: Boolean(answer.denied) });
+  } catch {}
   return result;
 }
 

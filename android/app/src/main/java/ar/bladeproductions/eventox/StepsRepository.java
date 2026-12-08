@@ -66,29 +66,95 @@ final class StepsRepository {
         return backgroundSupported(c) && c.checkSelfPermission(READ_IN_BACKGROUND) == PackageManager.PERMISSION_GRANTED;
     }
 
-    static StepsState stored(Context c) {
-        SharedPreferences p = prefs(c);
-        String day = p.getString("day", null);
-        if (day == null) return null;
-        return new StepsState(p.getString("status", StepsState.PENDING), p.getLong("count", 0), day, p.getLong("readAt", 0), p.getString("error", null));
+    private static final Object LOCK = new Object();
+    private static StepsLedger cached;
+
+    /** Today's ledger (Health Connect total plus sensor stretches), loaded once and kept in memory. */
+    static StepsLedger ledger(Context c) {
+        synchronized (LOCK) {
+            if (cached == null) {
+                SharedPreferences p = prefs(c);
+                cached = StepsLedger.decode(p.getString("ledger", null), today());
+                if (cached == null) cached = migrate(p);
+                // The process died while listening: that stretch ended with its last step.
+                StepsLedger.Session open = cached.openSession();
+                if (open != null) cached.stop(Math.max(open.start, open.lastStepAt));
+            }
+            return cached;
+        }
     }
 
-    static void store(Context c, StepsState s) {
-        prefs(c).edit().putString("status", s.status).putLong("count", s.count).putString("day", s.day)
-            .putLong("readAt", s.readAt).putString("error", s.error).commit();
+    /** 0.6 stored only the last total and its time: keep it as today's Health Connect total if it is from today. */
+    private static StepsLedger migrate(SharedPreferences p) {
+        String day = p.getString("day", null);
+        StepsLedger ledger = new StepsLedger(day == null ? today() : day);
+        String status = p.getString("status", StepsState.PENDING);
+        if (day != null && (StepsState.READY.equals(status) || StepsState.EMPTY.equals(status)))
+            ledger.healthConnectTotal(StepsState.EMPTY.equals(status) ? null : p.getLong("count", 0), p.getLong("readAt", 0));
+        return ledger;
+    }
+
+    interface Change { void apply(StepsLedger ledger); }
+
+    /** Applies a change under the lock, rolling over to a new day first, and saves it. */
+    static StepsLedger update(Context c, Change change) {
+        synchronized (LOCK) {
+            StepsLedger ledger = ledger(c);
+            ledger.rollover(today(), System.currentTimeMillis());
+            change.apply(ledger);
+            prefs(c).edit().putString("ledger", ledger.encode()).apply();
+            return ledger;
+        }
+    }
+
+    /** Same as {@link #update} but only in memory: the sensor saves every few seconds and when it stops. */
+    static void touch(Context c, Change change) {
+        synchronized (LOCK) {
+            StepsLedger ledger = ledger(c);
+            ledger.rollover(today(), System.currentTimeMillis());
+            change.apply(ledger);
+        }
     }
 
     static StepsState display(Context c) {
-        return StepsState.forDisplay(stored(c), today(), available(c), permitted(c));
+        StepsLedger copy;
+        synchronized (LOCK) { copy = StepsLedger.decode(ledger(c).encode(), today()); }
+        return StepsState.forDisplay(copy, today(), available(c), permitted(c), prefs(c).getString("error", null));
     }
 
     static String time(long at) {
         return at == 0 ? "" : new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at));
     }
 
+    interface Answer { void done(Long value, boolean ok); }
+
+    private static void aggregate(Context c, Instant from, Instant to, Answer answer) {
+        if (!to.isAfter(from)) { answer.done(0L, true); return; }
+        TimeInstantRangeFilter range = new TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(to).build();
+        AggregateRecordsRequest<Long> request = new AggregateRecordsRequest.Builder<Long>(range)
+            .addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build();
+        try {
+            c.getSystemService(HealthConnectManager.class).aggregate(request, EXECUTOR,
+                new OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException>() {
+                    @Override public void onResult(AggregateRecordsResponse<Long> result) { answer.done(result.get(StepsRecord.STEPS_COUNT_TOTAL), true); }
+                    @Override public void onError(HealthConnectException error) {
+                        markError(c, "Health Connect no respondió (" + error.getErrorCode() + ").");
+                        answer.done(null, false);
+                    }
+                });
+        } catch (RuntimeException error) {
+            markError(c, "No se pudo consultar Health Connect.");
+            answer.done(null, false);
+        }
+    }
+
+    private static final java.util.concurrent.ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+
     /**
-     * Reads today's total. From the background this only works with the background permission; otherwise the
-     * stored value is kept and shown as pending once the day changes.
+     * Reads today's total and, for every sensor stretch that still adds steps, what Health Connect holds inside
+     * that stretch. The total is read first: if Health Connect writes between the two reads we briefly show a
+     * few steps less, never the same steps twice. From the background this only works with the background
+     * permission; otherwise the stored value is kept and shown as pending once the day changes.
      */
     static void refresh(Context context, boolean foreground, Callback callback) {
         Context c = context.getApplicationContext();
@@ -97,27 +163,39 @@ final class StepsRepository {
             return;
         }
         String day = today();
+        Instant now = Instant.now();
         Instant start = LocalDate.now(ZoneId.systemDefault()).atStartOfDay(ZoneId.systemDefault()).toInstant();
-        TimeInstantRangeFilter range = new TimeInstantRangeFilter.Builder().setStartTime(start).setEndTime(Instant.now()).build();
-        AggregateRecordsRequest<Long> request = new AggregateRecordsRequest.Builder<Long>(range)
-            .addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build();
-        try {
-            c.getSystemService(HealthConnectManager.class).aggregate(request, Executors.newSingleThreadExecutor(),
-                new OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException>() {
-                    @Override public void onResult(AggregateRecordsResponse<Long> result) {
-                        // The day may have changed while Health Connect answered: never label it as the new day.
-                        if (day.equals(today())) store(c, StepsState.read(day, result.get(StepsRecord.STEPS_COUNT_TOTAL), System.currentTimeMillis()));
-                        finish(c, callback);
-                    }
-                    @Override public void onError(HealthConnectException error) {
-                        markError(c, "Health Connect no respondió (" + error.getErrorCode() + ").");
-                        finish(c, callback);
-                    }
-                });
-        } catch (RuntimeException error) {
-            markError(c, "No se pudo consultar Health Connect.");
-            finish(c, callback);
-        }
+        aggregate(c, start, now, (total, ok) -> {
+            if (!ok || !day.equals(today())) { finish(c, callback); return; }
+            prefs(c).edit().remove("error").apply();
+            update(c, ledger -> {
+                ledger.healthConnectTotal(total, now.toEpochMilli());
+                ledger.cut(now.toEpochMilli());
+            });
+            // Recent stretches every time; older ones still waiting for Health Connect, at most every 10 minutes.
+            List<long[]> windows = new java.util.ArrayList<>();
+            long t = now.toEpochMilli();
+            synchronized (LOCK) {
+                for (StepsLedger.Session s : ledger(c).sessions) {
+                    if (s.open() || s.pending() == 0) continue;
+                    boolean recent = t - s.end < 15 * 60_000;
+                    if (!recent && t - s.checkedAt < 10 * 60_000) continue;
+                    windows.add(new long[] { s.start, s.end });
+                    if (windows.size() >= 12) break;
+                }
+            }
+            windows(c, day, windows, 0, callback);
+        });
+    }
+
+    private static void windows(Context c, String day, List<long[]> windows, int index, Callback callback) {
+        if (index >= windows.size()) { finish(c, callback); return; }
+        long[] w = windows.get(index);
+        aggregate(c, Instant.ofEpochMilli(w[0]), Instant.ofEpochMilli(w[1]), (inside, ok) -> {
+            // A failed read keeps what we knew: we never assume Health Connect already has those steps.
+            if (ok && day.equals(today())) update(c, ledger -> ledger.healthConnectWindow(w[0], inside == null ? 0 : inside, System.currentTimeMillis()));
+            windows(c, day, windows, index + 1, callback);
+        });
     }
 
     /**
@@ -163,7 +241,7 @@ final class StepsRepository {
         prefs(c).edit().putString("error", message).putLong("errorAt", System.currentTimeMillis()).commit();
     }
 
-    private static void finish(Context c, Callback callback) {
+    static void finish(Context c, Callback callback) {
         StepsWidgetProvider.updateAll(c);
         if (callback != null) callback.done(display(c));
     }
@@ -171,7 +249,15 @@ final class StepsRepository {
     static JSObject toJS(Context c, StepsState s) {
         JSObject data = new JSObject();
         data.put("status", s.status);
-        if (s.hasNumber()) data.put("count", s.count);
+        if (s.hasNumber()) {
+            data.put("count", s.count);
+            data.put("synced", s.synced);
+            data.put("syncedAt", s.syncedAt);
+            data.put("pending", s.pending);
+        }
+        data.put("live", s.live);
+        data.put("sensor", LiveSteps.sensorAvailable(c));
+        data.put("motionGranted", LiveSteps.permitted(c));
         data.put("day", s.day);
         if (s.readAt > 0) data.put("readAt", s.readAt);
         if (s.error != null) data.put("error", s.error);

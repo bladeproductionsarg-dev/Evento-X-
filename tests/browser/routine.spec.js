@@ -16,7 +16,7 @@ test("journey 1: new routine, train, close, resume the right set, history", asyn
   await editor.getByRole("button", { name: "+ Agregar ejercicios" }).click();
   const picker = page.getByRole("dialog", { name: "Agregar ejercicios" });
   await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
-  await picker.getByRole("checkbox", { name: /^Sentadilla Piernas$/ }).check();
+  await picker.getByRole("checkbox", { name: /^Sentadilla Piernas ·/ }).check();
   await picker.getByLabel("Buscar ejercicio").fill("prensa");
   await picker.getByRole("checkbox", { name: /Prensa de piernas/ }).check();
   // An exercise that is not in the library.
@@ -90,7 +90,7 @@ test("last time, reuse, today-only swap and a real improvement", async ({ page }
   await page.getByRole("button", { name: "Guardar serie 1" }).click();
   // Machine taken: swap the next exercise only for today.
   await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
-  await page.getByRole("button", { name: "Máquina ocupada: reemplazar solo por hoy" }).click();
+  await page.getByRole("button", { name: "Reemplazar por hoy" }).click();
   const picker = page.getByRole("dialog");
   await picker.getByLabel("Buscar ejercicio").fill("remo con barra");
   await picker.getByRole("button", { name: /Remo con barra/ }).click();

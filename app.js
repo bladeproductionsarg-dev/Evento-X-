@@ -17,6 +17,7 @@ import {
   reuseLast,
   swapExercise,
   improvements,
+  comparableCount,
   formatKg,
 } from "./model.js";
 import {
@@ -35,8 +36,13 @@ import {
 } from "./backup.js";
 import { getGymStatus, saveGym } from "./location.js";
 import { openRoutineEditor, openExercisePicker } from "./routine-editor.js";
+import { libraryEntry, replacementsFor, EQUIPMENT } from "./library.js";
 import {
   refreshSteps,
+  loadHistory,
+  setStepsVisible,
+  enableLiveSteps,
+  paintSteps,
   renderStepsScreen,
   onStepsChange,
   openStepsSettings,
@@ -47,8 +53,9 @@ import {
 } from "./steps.js";
 import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
+import { playMoment, momentOpen, closeMoment, momentInventory } from "./moments.js";
 import { createStreakController } from "./streak-controller.js";
-import { WEEKDAYS, streakStats, attendanceReason, dateKey, clock } from "./streak.js";
+import { WEEKDAYS, streakStats, attendanceReason, dateKey, clock, pendingCelebration, markCelebrated } from "./streak.js";
 
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
@@ -81,7 +88,7 @@ const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 const number = (value) =>
   new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
-const APP_VERSION = "0.6.0";
+const APP_VERSION = "0.7.0";
 const main = document.querySelector("main");
 const SEEN_KEY = "evento-x:last-seen";
 let storageAvailable = true;
@@ -116,7 +123,8 @@ const streakController = createStreakController({
   persist,
   toast,
   route: currentRoute,
-  onAttendance: () => setTimeout(maybeCelebrate, 0),
+  onAttendance: () => setTimeout(celebrateAttendance, 0),
+  onStatus: (status) => noteEvidence(status),
 });
 // Only the newest state matters: while a write is on its way, later changes collapse into one next write,
 // so a slow bridge never builds a backlog of stale snapshots.
@@ -125,6 +133,7 @@ function persist() {
   if (state.active) state.active.updatedAt = Date.now();
   latestSnapshot = JSON.stringify(state);
   if (pendingSave) return pendingSave;
+  // Resolves true once everything is on disk, false if the write failed.
   pendingSave = (async () => {
     try {
       while (latestSnapshot !== null) {
@@ -132,9 +141,11 @@ function persist() {
         latestSnapshot = null;
         await writeSavedState(STORAGE_KEY, snapshot);
       }
+      return true;
     } catch {
       storageAvailable = false;
       toast("No se pudo guardar en este dispositivo. Volvé a intentarlo.");
+      return false;
     } finally {
       pendingSave = null;
     }
@@ -148,8 +159,6 @@ function currentRoute() {
   return ROUTES.includes(route) ? route : "inicio";
 }
 
-const sampleNote = () =>
-  '<div class="sample-note">Vista previa · Datos de ejemplo</div>';
 const actualNote = () =>
   '<div class="sample-note">Tu actividad en este dispositivo</div>';
 const dayLabels = (days) =>
@@ -224,15 +233,16 @@ function renderWorkout() {
   const sets = workout.sets[workout.exercise];
   const allDone = sets.every((set) => set.done);
   const current = sets.findIndex((set) => !set.done);
-  const last = lastPerformance(state.sessions, exercise.name);
+  const last = lastPerformance(state.sessions, exercise);
   const lastLine = last
     ? `<div class="last-time panel"><div><span class="eyebrow">Última vez</span><strong data-testid="last-time">Última vez: ${formatKg(last.kg)} kg × ${last.reps}</strong><small>${new Date(last.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${last.sets.length} ${last.sets.length === 1 ? "serie" : "series"}</small></div>${allDone ? "" : `<button class="button secondary" data-action="reuse-last">Usar ${formatKg(last.kg)} × ${last.reps}</button>`}</div>`
     : `<p class="last-time empty muted tiny">Primera vez con este ejercicio: cargá el peso que uses hoy.</p>`;
   return `<div class="workout-bar"><a href="#inicio" class="icon-button" aria-label="Volver al inicio">${icon("back")}</a><h1>Entrenamiento</h1><span class="workout-counter">${workout.exercise + 1} / ${exercises.length}</span></div><span class="eyebrow">${html(routine.name)}</span><h2 class="exercise-heading">${html(exercise.name)}</h2><p class="exercise-subtitle">${html(exercise.muscle)} · Ejercicio ${workout.exercise + 1} de ${exercises.length}${exercise.replaces ? ` · <span class="swap-note">Hoy en lugar de ${html(exercise.replaces)}</span>` : ""}</p><div class="exercise-steps" aria-label="Ejercicio ${workout.exercise + 1} de ${exercises.length}">${exercises.map((_, i) => `<span class="exercise-step ${i === workout.exercise ? "current" : workout.sets[i].every((set) => set.done) ? "completed" : ""}"></span>`).join("")}</div>
+    ${libraryEntry(exercise)?.cue ? `<p class="exercise-cue tiny"><strong>${html(EQUIPMENT[libraryEntry(exercise).equipment])}</strong> · ${html(libraryEntry(exercise).cue)}</p>` : ""}
     ${lastLine}
     <section class="set-section" aria-labelledby="sets-title"><h2 class="section-heading" id="sets-title">Registrá tus series</h2><div class="set-table"><div class="set-row set-head" aria-hidden="true"><span>Serie</span><span>Kg</span><span>Reps</span><span>✓</span></div>${sets.map((set, i) => `<div class="set-row ${i === current ? "current-set" : ""}" ${i === current ? 'aria-current="step"' : ""}><span class="set-index">${i + 1}</span><input class="set-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${set.kg ?? ""}" placeholder="kg" aria-label="Peso de la serie ${i + 1} en kilogramos" data-set="${i}" data-field="kg"/><input class="set-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${set.reps}" aria-label="Repeticiones de la serie ${i + 1}" data-set="${i}" data-field="reps"/><button class="set-check" data-action="toggle-set" data-index="${i}" aria-pressed="${set.done}" aria-label="${set.done ? "Desmarcar" : "Completar"} serie ${i + 1}">${set.done ? icon("check") : ""}</button></div>`).join("")}</div><p class="set-hint">${exercise.kg == null && sets.some((set) => set.kg == null) ? "El peso quedó pendiente en tu rutina: cargalo ahora." : "Podés ajustar el peso y las repeticiones de cada serie."}</p></section>
     <section class="panel timer" aria-label="Temporizador de descanso"><div class="timer-ring"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--ring-track)" stroke-width="8"/><circle id="timer-arc" cx="48" cy="48" r="42" fill="none" stroke="var(--violet)" stroke-width="8" stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="0" transform="rotate(-90 48 48)"/></svg><time class="timer-time" id="timer-time">01:30</time></div><div class="timer-body"><span class="timer-title">Descanso</span><div class="timer-adjust"><button class="chip" data-action="timer-adjust" data-delta="-15" aria-label="Restar 15 segundos">−15 s</button><button class="chip" data-action="timer-adjust" data-delta="15" aria-label="Sumar 15 segundos">+15 s</button></div></div><button class="timer-control" data-action="timer" aria-label="Iniciar descanso" id="timer-control">${icon("play")}</button></section><div class="workout-actions"><button class="button primary wide" data-action="save-set" ${allDone ? "disabled" : ""}>${allDone ? "Series completas" : `Guardar serie ${current + 1}`}${icon("check")}</button><button class="button text wide" data-action="next">${workout.exercise === exercises.length - 1 ? "Finalizar entrenamiento" : "Siguiente ejercicio"}${icon("arrow")}</button></div>
-    <section class="workout-summary">${sets.some((set) => set.done) ? "" : `<button class="button secondary wide" data-action="swap-exercise">Máquina ocupada: reemplazar solo por hoy</button>`}<details><summary>Ver ejercicios de la sesión</summary><div class="exercise-list">${exercises.map((item, i) => `<button data-action="select-exercise" data-index="${i}" class="${i === workout.exercise ? "active" : ""}"><span>${html(item.name)}</span><small>${workout.sets[i].filter((set) => set.done).length} / ${item.sets}</small></button>`).join("")}</div></details>${equipment()}<button class="button text wide" data-action="edit-routine" data-id="${html(workout.routineId ?? "")}">Editar la rutina para la próxima vez</button><button class="button text wide" data-action="finish">Terminar y guardar sesión</button></section>`;
+    <section class="workout-summary">${sets.some((set) => set.done) ? "" : `<button class="button secondary wide" data-action="swap-exercise">Reemplazar por hoy</button>`}<details><summary>Ver ejercicios de la sesión</summary><div class="exercise-list">${exercises.map((item, i) => `<button data-action="select-exercise" data-index="${i}" class="${i === workout.exercise ? "active" : ""}"><span>${html(item.name)}</span><small>${workout.sets[i].filter((set) => set.done).length} / ${item.sets}</small></button>`).join("")}</div></details>${equipment()}<button class="button text wide" data-action="edit-routine" data-id="${html(workout.routineId ?? "")}">Editar la rutina para la próxima vez</button><button class="button text wide" data-action="finish">Terminar y guardar sesión</button></section>`;
 }
 
 function chart(values, labels, demo) {
@@ -270,40 +280,39 @@ function chartData(sessions) {
   return { values, labels };
 }
 
+// Only real data: an empty account says so, the first session is the reference, later ones show concrete gains.
 function renderProgress() {
-  const demo = state.sessions.length === 0;
+  if (!state.sessions.length)
+    return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1></div><section class="panel empty-state progress-empty" data-testid="progress-empty">${icon("chart")}<h2>Todavía no hay sesiones guardadas.</h2><p>Tu primera sesión queda como referencia. Desde la segunda, acá vas a ver mejoras concretas, por ejemplo «2 repeticiones más con 60 kg».</p><a href="#rutina" class="button secondary">Ir a mis rutinas</a></section>${actualNote()}`;
   const sessions = periodSessions(state.sessions, period);
   const records = sessions.flatMap((session) => session.records);
   const bestByExercise = new Map();
-  for (const record of records)
-    if (
-      !bestByExercise.has(record.exercise) ||
-      bestByExercise.get(record.exercise).kg < record.kg
-    )
-      bestByExercise.set(record.exercise, record);
+  for (const record of records) {
+    const key = record.ref ?? record.exercise;
+    if (!bestByExercise.has(key) || bestByExercise.get(key).kg < record.kg) bestByExercise.set(key, record);
+  }
   const best = [...bestByExercise.values()].sort((a, b) => b.kg - a.kg)[0];
   const volume = sessions.reduce((total, session) => total + session.volume, 0);
-  const data = demo
-    ? { values: [3, 6, 9, 12], labels: ["Sem 1", "Sem 2", "Sem 3", "Sem 4"] }
-    : chartData(sessions);
-  return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1></div><div class="segmented" role="group" aria-label="Período del progreso">${["Semana", "Mes", "Año"].map((item) => `<button class="segment" data-action="period" data-period="${item}" aria-pressed="${period === item}">${item}</button>`).join("")}</div><section class="panel volume-panel" aria-label="Volumen de entrenamiento"><span class="label">${demo ? "Volumen de entrenamiento" : "Volumen del período"}</span><div class="big-metric"><strong>${demo ? "+12 %" : number(volume)}</strong>${demo ? "" : '<span class="unit">kg</span>'}</div><p class="metric-caption">${demo ? "Ejemplo: así se ve tu evolución" : "peso × repeticiones"}</p>${chart(data.values, data.labels, demo)}</section><div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("dumbbell")} Entrenamientos</div><strong class="stat-number">${demo ? 14 : sessions.length}</strong><span class="stat-caption">${demo ? "este mes" : "en este período"}</span></section><section class="panel stat"><div class="stat-label">${icon("trophy")} ${demo ? "Récords personales" : "Ejercicios"}</div><strong class="stat-number">${demo ? 3 : bestByExercise.size}</strong><span class="stat-caption">${demo ? "nuevas marcas" : "con series registradas"}</span></section></div><section><h2 class="section-heading">${demo ? "Último récord" : "Mayor carga registrada"}</h2>${demo || best ? `<div class="panel record"><div class="exercise-glyph">${icon("dumbbell")}</div><div><h3>${demo ? "Press de banca" : html(best.exercise)}</h3><strong>${demo ? 65 : number(best.kg)} kg</strong><p>${demo ? 10 : best.reps} repeticiones${demo ? "" : " · en este período"}</p></div></div>` : `<div class="panel empty-state">${icon("chart")}<h3>Tu próximo registro empieza acá.</h3><p>Completá una sesión para ver el progreso de este período.</p><a href="#rutina" class="button secondary">Ir a mi rutina</a></div>`}</section>${
-    state.sessions.length
-      ? `<section class="history-list"><h2 class="section-heading">Sesiones recientes</h2>${
-          sessions.length
-            ? [...sessions]
-                .sort((a, b) => b.finishedAt - a.finishedAt)
-                .slice(0, 5)
-                .map(
-                  (session) =>
-                    `<div class="history-row"><div>${html(session.routineName ?? "Tren superior")}<p>${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${session.duration} min</p></div><strong>${number(session.volume)} kg</strong></div>`,
-                )
-                .join("")
-            : '<p class="profile-note">Todavía no hay sesiones en este período.</p>'
-        }</section>`
-      : ""
-  }${demo ? sampleNote() : actualNote()}`;
+  const data = chartData(sessions);
+  const sorted = [...state.sessions].sort((a, b) => b.finishedAt - a.finishedAt);
+  const gains = sorted
+    .slice(0, 12)
+    .flatMap((session) => improvements(session, state.sessions).map((item) => ({ ...item, at: session.finishedAt })))
+    .slice(0, 5);
+  const firstOnly = state.sessions.length === 1 || sorted.every((session) => comparableCount(session, state.sessions) === 0);
+  const gainsBlock = gains.length
+    ? `<section><h2 class="section-heading">Mejoras recientes</h2><ul class="panel improvements progress-gains" data-testid="progress-gains">${gains.map((item) => `<li>${icon("up")}<span>${html(item.text)}<small>${new Date(item.at).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}</small></span></li>`).join("")}</ul></section>`
+    : `<p class="panel progress-reference tiny" data-testid="progress-reference">${firstOnly ? "Tu primera sesión quedó como referencia. Cuando repitas esos ejercicios, acá aparecen las mejoras concretas." : "Sin marcas nuevas en tus últimas sesiones: repetir lo de la última vez también es constancia."}</p>`;
+  return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1></div>${gainsBlock}<div class="segmented" role="group" aria-label="Período del progreso">${["Semana", "Mes", "Año"].map((item) => `<button class="segment" data-action="period" data-period="${item}" aria-pressed="${period === item}">${item}</button>`).join("")}</div><section class="panel volume-panel" aria-label="Volumen de entrenamiento"><span class="label">Volumen del período</span><div class="big-metric"><strong>${number(volume)}</strong><span class="unit">kg</span></div><p class="metric-caption">peso × repeticiones</p>${chart(data.values, data.labels, false)}</section><div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("dumbbell")} Entrenamientos</div><strong class="stat-number">${sessions.length}</strong><span class="stat-caption">en este período</span></section><section class="panel stat"><div class="stat-label">${icon("trophy")} Ejercicios</div><strong class="stat-number">${bestByExercise.size}</strong><span class="stat-caption">con series registradas</span></section></div><section><h2 class="section-heading">Mayor carga registrada</h2>${best ? `<div class="panel record"><div class="exercise-glyph">${icon("dumbbell")}</div><div><h3>${html(best.exercise)}</h3><strong>${number(best.kg)} kg</strong><p>${best.reps} repeticiones · en este período</p></div></div>` : `<div class="panel empty-state">${icon("chart")}<h3>Sin sesiones en este período.</h3><p>Elegí otro período o completá una sesión.</p></div>`}</section><section class="history-list"><h2 class="section-heading">Sesiones recientes</h2>${
+    sessions.length
+      ? [...sessions]
+          .sort((a, b) => b.finishedAt - a.finishedAt)
+          .slice(0, 5)
+          .map((session) => `<div class="history-row"><div>${html(session.routineName ?? "Entrenamiento")}<p>${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${session.duration} min · ${session.records.length} series</p></div><strong>${number(session.volume)} kg</strong></div>`)
+          .join("")
+      : '<p class="profile-note">Todavía no hay sesiones en este período.</p>'
+  }</section>${actualNote()}`;
 }
-
 
 function renderProfile() {
   const platformRow = isNative
@@ -345,6 +354,7 @@ function render({ focus = false } = {}) {
       renderStreak(state.streak, gym, streakController.draft, attendanceReason(state.streak, gym, { native: isNative }), {
         native: isNative,
         routineDays: routineDays(),
+        evidence: state.evidence,
       }),
   };
   main.innerHTML = screens[route]();
@@ -450,40 +460,112 @@ function startWorkout(routineId) {
   else render({ focus: true });
 }
 
-function completeSession() {
+// The session is saved first; only a confirmed save gets its animation and its real summary. If the write fails,
+// nothing is lost: the session stays open and a copy waits in this WebView until a retry works.
+const RECOVERY_KEY = "evento-x:sesion-sin-guardar";
+async function completeSession() {
   storeInputs();
   const session = finishWorkout(state.active);
   if (!session) {
     toast("Completá al menos una serie para guardar la sesión.");
     return;
   }
+  const active = state.active;
   state.sessions.push(session);
   state.ui.lastSession = session.id;
   state.active = null;
+  const saved = await persist();
+  if (!saved) {
+    state.sessions = state.sessions.filter((item) => item.id !== session.id);
+    state.active = active;
+    try {
+      localStorage.setItem(RECOVERY_KEY, JSON.stringify(session));
+    } catch {}
+    render();
+    saveFailed(session);
+    return;
+  }
+  try {
+    localStorage.removeItem(RECOVERY_KEY);
+  } catch {}
   timerEnd = null;
   timerRemaining = 90;
-  persist();
-  const better = improvements(session, state.sessions);
   location.hash = "inicio";
-  toast(better.length ? `Sesión guardada. ${better[0].text}` : "Sesión guardada. Un paso más en tu evolución.");
+  await playMoment("saved", savedCard(session));
+}
+
+function savedCard(session) {
+  const better = improvements(session, state.sessions);
+  const compared = comparableCount(session, state.sessions);
+  return {
+    eyebrow: "Sesión guardada",
+    title: session.routineName ?? "Entrenamiento",
+    detail: `${session.duration} min · ${session.records.length} ${session.records.length === 1 ? "serie" : "series"} · ${formatKg(session.volume)} kg`,
+    lines: better.length ? better.slice(0, 2).map((item) => item.text) : [compared ? "Sin marcas nuevas: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: queda como tu referencia."],
+  };
+}
+
+function saveFailed(session) {
+  document.querySelector("#save-failed-dialog")?.remove();
+  const dialog = document.createElement("dialog");
+  dialog.id = "save-failed-dialog";
+  dialog.setAttribute("aria-label", "No se pudo guardar la sesión");
+  dialog.innerHTML = `<h2>No se pudo guardar la sesión</h2><p>Tus ${session.records.length} series siguen acá, en la sesión abierta. Podés reintentar ahora o seguir entrenando y guardar después.</p><div class="dialog-actions"><button class="button secondary" data-retry="later">Seguir con la sesión</button><button class="button primary" data-retry="now">Reintentar guardado</button></div>`;
+  dialog.addEventListener("click", (event) => {
+    const choice = event.target.closest("[data-retry]")?.dataset.retry;
+    if (!choice) return;
+    dialog.close();
+    dialog.remove();
+    if (choice === "now") void completeSession();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// A session saved only in the recovery copy (the app closed before a retry worked) is offered back once.
+function recoverSession() {
+  let session;
+  try {
+    session = JSON.parse(localStorage.getItem(RECOVERY_KEY) || "null");
+  } catch {}
+  if (!session?.id || !Array.isArray(session.records)) return;
+  if (state.sessions.some((item) => item.id === session.id)) {
+    localStorage.removeItem(RECOVERY_KEY);
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", "Hay una sesión sin guardar");
+  dialog.innerHTML = `<h2>Hay una sesión sin guardar</h2><p>${html(session.routineName ?? "Entrenamiento")} · ${session.records.length} series del ${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}.</p><div class="dialog-actions"><button class="button secondary" data-recover="no">Descartar</button><button class="button primary" data-recover="yes">Recuperar</button></div>`;
+  dialog.addEventListener("click", async (event) => {
+    const choice = event.target.closest("[data-recover]")?.dataset.recover;
+    if (!choice) return;
+    dialog.close();
+    dialog.remove();
+    if (choice === "yes") {
+      state.sessions.push(session);
+      if (state.active?.startedAt === session.startedAt) state.active = null;
+      if (!(await persist())) return toast("Todavía no se puede guardar. La copia sigue disponible.");
+      render();
+      toast("Sesión recuperada.");
+    }
+    try {
+      localStorage.removeItem(RECOVERY_KEY);
+    } catch {}
+  });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 // ---------- Intro y celebración ----------
 
-let splashTimeout;
-function playIntro() {
+// Android's own launch screen is only the dark background (no icon): the intro is the single presentation.
+async function playIntro() {
   const splash = document.querySelector("#splash");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    splash.hidden = true;
-    return;
-  }
-  clearTimeout(splashTimeout);
-  splash.hidden = true;
-  void splash.offsetWidth;
-  splash.hidden = false;
-  splashTimeout = setTimeout(() => {
-    splash.hidden = true;
-  }, 1950);
+  window.__eventoX = { ...window.__eventoX, intro: Date.now() }; // read by the emulator checks
+  const shown = playMoment("intro");
+  // The static emblem of index.html covers the first frames until the moment is on screen.
+  requestAnimationFrame(() => (splash.hidden = true));
+  await shown;
 }
 function markSeen() {
   try {
@@ -498,22 +580,44 @@ function shouldPlayIntro() {
   return true;
 }
 
-function maybeCelebrate() {
-  const stats = streakStats(state.streak);
-  if (stats.status !== "recorded") return;
+// One moment per new attendance (also one recorded with the screen locked: it shows when Evento X opens).
+// It is marked as shown before it plays, so reopening the app, or a second check, never repeats it.
+let celebrating = Promise.resolve();
+function celebrateAttendance() {
+  celebrating = celebrating.then(async () => {
+    const event = pendingCelebration(state.streak, state.ui);
+    if (!event) return;
+    state.ui = markCelebrated(state.ui, event);
+    await persist();
+    if (!event.show) return;
+    while (momentOpen()) await new Promise((resolve) => setTimeout(resolve, 200));
+    const today = event.date === dateKey();
+    const when = today ? `Hoy a las ${clock(event.at)}` : `${new Date(`${event.date}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric" })} a las ${clock(event.at)}`;
+    const card =
+      event.kind === "milestone"
+        ? { eyebrow: "Hito de racha", title: "60 asistencias seguidas", detail: `${when} · Fuego glitch desbloqueado` }
+        : { eyebrow: "Llegada confirmada", title: `${event.count} ${event.count === 1 ? "asistencia" : "asistencias"} en tu racha`, detail: `${when} · ${event.level.name}` };
+    await playMoment(event.kind === "milestone" ? "milestone" : `arrival-${event.level.id}`, card, { flame: flame(event.count, "flame-celebrate") });
+  });
+  return celebrating;
+}
+
+// Evidence for «¿por qué cambió mi racha?»: what was wrong on a day, noted on that same day.
+function noteEvidence(status = streakController.status) {
+  const notes = [];
   const today = dateKey();
-  const previous = state.ui.celebrated;
-  if (previous?.date === today) return;
-  const levelUp = previous && stats.level.id > previous.level;
-  state.ui.celebrated = { date: today, level: stats.level.id, count: stats.current };
-  persist();
-  const attendance = state.streak.attendance.find((item) => item.date === today);
-  const overlay = document.querySelector("#celebration");
-  overlay.innerHTML = `<div class="celebration-card ${levelUp ? "level-up" : ""}" role="status">${flame(stats.current, "flame-celebrate")}<strong>${levelUp ? stats.level.name : "Asistencia confirmada"}</strong><span>${levelUp ? `Tu fuego cambió: ${stats.level.label}` : `${clock(attendance.at)} · ${stats.current} ${stats.current === 1 ? "asistencia" : "asistencias"} en tu racha`}</span></div>`;
-  overlay.hidden = false;
-  overlay.classList.toggle("still", !motionAllowed.matches);
-  clearTimeout(overlay.timer);
-  overlay.timer = setTimeout(() => (overlay.hidden = true), motionAllowed.matches ? 2800 : 2000);
+  const stats = streakStats(state.streak);
+  if (stats.status === "pending" && status.gym) {
+    if (isNative && status.preciseGranted === false) notes.push({ date: today, reason: "permission", at: Date.now() });
+    else if (isNative && status.gym.enabled && status.backgroundGranted === false) notes.push({ date: today, reason: "background", at: Date.now() });
+    if (isNative && status.locationEnabled === false) notes.push({ date: today, reason: "location-off", at: Date.now() });
+  }
+  for (const issue of [...(status.issues ?? []), ...(status.lastIssue ? [status.lastIssue] : [])])
+    if (Number.isFinite(issue?.at) && ["accuracy", "unavailable"].includes(issue.reason)) notes.push({ date: dateKey(new Date(issue.at)), reason: issue.reason, at: issue.at });
+  const fresh = notes.filter((note) => !state.evidence.some((item) => item.date === note.date && item.reason === note.reason));
+  if (!fresh.length) return;
+  state.evidence = [...state.evidence, ...fresh].slice(-120);
+  void persist();
 }
 
 // ---------- Acciones ----------
@@ -557,12 +661,19 @@ main.addEventListener("click", async (event) => {
   }
   if (action === "steps-refresh") {
     await refreshSteps();
+    if (await loadHistory({ force: true })) redrawKeepingPlace();
     toast("Pasos actualizados.");
+    return;
+  }
+  if (action === "steps-live") {
+    const result = await enableLiveSteps();
+    toast(result.live ? "Conteo en vivo activado: caminá y mirá cómo avanza." : "Sin el permiso, seguimos con Health Connect.");
     return;
   }
   if (action === "steps-settings") return openStepsSettings();
   if (action === "steps-range") {
     setStepsRange(button.dataset.range);
+    if (button.dataset.range !== "Día") void loadHistory().then((loaded) => loaded && redrawKeepingPlace());
     render();
     main.querySelector(`[data-range="${button.dataset.range}"]`)?.focus({ preventScroll: true });
     return;
@@ -591,7 +702,7 @@ main.addEventListener("click", async (event) => {
   if (!state.active && ["save-set", "toggle-set", "next", "select-exercise", "finish", "timer", "reuse-last", "swap-exercise"].includes(action)) return;
   if (action === "reuse-last") {
     const exercise = state.active.routine.exercises[state.active.exercise];
-    state.active = reuseLast(state.active, state.active.exercise, lastPerformance(state.sessions, exercise.name));
+    state.active = reuseLast(state.active, state.active.exercise, lastPerformance(state.sessions, exercise));
     persist();
     render();
     toast("Cargamos los valores de la última vez.");
@@ -607,7 +718,9 @@ main.addEventListener("click", async (event) => {
         return result.exercise;
       },
       single: true,
-      title: `Reemplazar ${exercise.name} solo por hoy`,
+      title: `Reemplazar por hoy: ${exercise.name}`,
+      note: `Primero, movimientos para ${exercise.muscle.toLowerCase()} con otro equipo${libraryEntry(exercise)?.equipment ? ` (no ${EQUIPMENT[libraryEntry(exercise).equipment].toLowerCase()})` : ""}. Tu rutina guardada no cambia.`,
+      suggest: replacementsFor(exercise.replaces ? { name: exercise.replaces, muscle: exercise.muscle } : exercise, state.customExercises),
       exclude: state.active.routine.exercises.map((item) => item.name),
       onPick: ([replacement]) => {
         try {
@@ -666,7 +779,7 @@ main.addEventListener("click", async (event) => {
     period = button.dataset.period;
     render();
     main.querySelector(`[data-period="${period}"]`)?.focus({ preventScroll: true });
-  } else if (action === "replay") playIntro();
+  } else if (action === "replay") void playIntro();
   else if (action === "reset") document.querySelector("#reset-dialog").showModal();
   else if (action === "export") await exportData();
   else if (action === "import") await chooseBackup();
@@ -709,6 +822,8 @@ document.querySelector("#confirm-import").addEventListener("click", async () => 
   const backup = pendingImport;
   pendingImport = null;
   state = mergeBackup(state, backup.state);
+  // Imported attendances are history, not new arrivals: no celebration for them.
+  state.ui = markCelebrated(state.ui, { date: state.streak.attendance.at(-1)?.date ?? "", kind: "arrival" });
   timerEnd = state.active?.restEndsAt || null;
   timerRemaining = state.active?.restRemaining ?? 90;
   await persist();
@@ -771,8 +886,9 @@ if (resumeSession) {
   if (!location.hash || location.hash === "#inicio") location.replace("#rutina");
 }
 render();
-if (shouldPlayIntro()) playIntro();
+if (shouldPlayIntro()) void playIntro();
 else document.querySelector("#splash").hidden = true;
+recoverSession();
 markSeen();
 setInterval(markSeen, 60000);
 setInterval(updateTimer, 250);
@@ -783,6 +899,10 @@ if (!isNative && "serviceWorker" in navigator)
 document.body.classList.toggle("native", isNative);
 initializeAndroid({
   onBack: async () => {
+    if (momentOpen()) {
+      closeMoment();
+      return true;
+    }
     const dialog = document.querySelector("dialog[open]");
     if (dialog) {
       dialog.close();
@@ -797,28 +917,56 @@ initializeAndroid({
   },
   onPause: () => {
     markSeen();
+    void setStepsVisible(false);
     void persist();
   },
   onResume: () => {
     markSeen();
     updateTimer();
-    void refreshSteps();
+    void refreshSteps().then(syncStepsVisibility);
     void streakController.refresh({ auto: true });
   },
 }).catch(() => toast("No se pudieron inicializar los controles de Android."));
-onStepsChange(() => {
+// Steps: new numbers repaint in place (no re-render: scroll, focus and the chosen tab stay put); only a change of
+// what has to be shown (permission, live on/off, …) redraws the screen.
+function redrawKeepingPlace() {
   if (!["inicio", "pasos"].includes(currentRoute())) return;
-  if (main.contains(document.activeElement) && document.activeElement.matches("input")) return;
+  const focused = document.activeElement;
+  if (main.contains(focused) && focused.matches("input, select, textarea")) return;
+  const key = focused?.dataset?.action ? `[data-action="${focused.dataset.action}"]${focused.dataset.range ? `[data-range="${focused.dataset.range}"]` : ""}` : null;
   const scroll = window.scrollY;
   render();
   window.scrollTo(0, scroll);
+  if (key) main.querySelector(key)?.focus({ preventScroll: true });
+}
+onStepsChange((_, kind) => {
+  if (!["inicio", "pasos"].includes(currentRoute())) return;
+  if (kind === "paint") paintSteps(main);
+  else redrawKeepingPlace();
 });
+// The live count runs only while Inicio or Pasos are on screen and the app is in front.
+let stepsDay = dateKey();
+function syncStepsVisibility() {
+  const visible = !document.hidden && ["inicio", "pasos"].includes(currentRoute());
+  void setStepsVisible(visible);
+  if (visible && currentRoute() === "pasos") void loadHistory().then((loaded) => loaded && redrawKeepingPlace());
+}
+window.addEventListener("hashchange", syncStepsVisibility);
+document.addEventListener("visibilitychange", syncStepsVisibility);
 launchRoute(goTo)
   .then((route) => route && goTo(route))
   .catch(() => {});
 streakController.init();
-void refreshSteps();
-setTimeout(maybeCelebrate, 600);
+void refreshSteps().then(syncStepsVisibility);
+setTimeout(celebrateAttendance, 600);
+// While visible: reconcile today's number with Health Connect every minute (today only, never the history),
+// and notice a new day (the number of the previous day is never shown as today's).
 setInterval(() => {
-  if (!document.hidden && ["inicio", "pasos"].includes(currentRoute())) void refreshSteps();
-}, 120000);
+  if (document.hidden || !["inicio", "pasos"].includes(currentRoute())) return;
+  const today = dateKey();
+  void refreshSteps();
+  if (today !== stepsDay) {
+    stepsDay = today;
+    void loadHistory({ force: true }).then((loaded) => loaded && redrawKeepingPlace());
+  }
+}, 60000);

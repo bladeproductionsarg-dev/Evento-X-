@@ -30,7 +30,7 @@ La variable opcional `EVENTOX_CERT_SHA256` hace que el workflow rechace un APK f
 - **Mis rutinas**: varias rutinas, cada una con nombre y días. Un día tiene una sola rutina; asignarlo a otra la mueve y lo avisa.
 - Alta rápida: nombre → **Agregar ejercicios** (búsqueda sin tildes, filtro por grupo muscular, selección múltiple, ejercicios propios) → guardar. Series y repeticiones iniciales editables; el peso puede quedar pendiente hasta la sesión.
 - Reordenar, quitar, duplicar y eliminar. La rutina de la 0.4 se conserva como primera rutina.
-- En la sesión: «Última vez: 60 kg × 8» y **Usar 60 × 8**; **Máquina ocupada: reemplazar solo por hoy** (no cambia la plantilla ni el historial; el registro guarda qué reemplazó); al reabrir la app se vuelve a la serie pendiente exacta, sin intro.
+- En la sesión: «Última vez: 60 kg × 8» y **Usar 60 × 8**; **Reemplazar por hoy** (sugiere primero el mismo grupo muscular sin el equipo ocupado; no cambia la plantilla; el registro guarda qué reemplazó); al reabrir la app se vuelve a la serie pendiente exacta, sin intro.
 - Al terminar, Inicio muestra mejoras reales (más peso, o más repeticiones con el mismo peso).
 
 ## Racha por ubicación
@@ -50,6 +50,15 @@ La variable opcional `EVENTOX_CERT_SHA256` hace que el workflow rechace un APK f
 - Estados distintos: total (incluido 0), «sin pasos registrados hoy», **pendiente** (por ejemplo después de medianoche si todavía no hubo lectura: nunca se muestran los pasos de ayer como de hoy), **falta permiso** y Health Connect no disponible.
 - Frecuencia: WorkManager cada 30 minutos (con margen de 10) y una alarma en la ventana de 5 minutos posterior a la medianoche. Con el teléfono en reposo profundo Android puede demorarlas; el widget muestra la hora de la última lectura y tiene un botón para actualizar. Tocarlo abre la sección Pasos; sin permiso, lleva a habilitarlo.
 - La lectura con la app cerrada usa el permiso `READ_HEALTH_DATA_IN_BACKGROUND`. Sin ese permiso, el widget se actualiza cada vez que abrís la app.
+
+## Novedades 0.7
+
+- **Pasos en vivo** con el sensor del teléfono mientras Inicio o Pasos están en pantalla, conciliados con Health Connect sin doble conteo: ver [docs/pasos-en-vivo.md](docs/pasos-en-vivo.md) (`StepsLedger.java`, `LiveSteps.java`).
+- **Widget** con día y hora en cada número («Lun 8 · 18:42»), actualizado al salir de la app; alarma de medianoche que corre en reposo.
+- **Racha**: «¿Por qué cambió mi racha?» (`streakTimeline` en `streak.js`); una falta se atribuye a un permiso o a la precisión solo con una nota de ese mismo día. Una celebración por asistencia y el hito de 60 una vez por racha (`pendingCelebration`).
+- **Biblioteca** con equipo, indicación técnica y alternativas (`library.js`); la última referencia compara el mismo ejercicio del catálogo, no nombres parecidos.
+- **Progreso** sin cifras de ejemplo.
+- **Animaciones**: intro, llegada, entrenamiento guardado e hito 60, con video local o el emblema como alternativa: ver [docs/animaciones.md](docs/animaciones.md).
 
 ## Diseño 0.6
 

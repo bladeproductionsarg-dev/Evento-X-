@@ -2,40 +2,59 @@ package ar.bladeproductions.eventox;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
+import java.time.LocalDate;
 import org.junit.Test;
 
 public class StepsStateTest {
     private static final String TODAY = "2026-12-07";
 
+    private static StepsLedger read(String day, Long total, long at) {
+        StepsLedger ledger = new StepsLedger(day);
+        ledger.healthConnectTotal(total, at);
+        return ledger;
+    }
+
     @Test public void yesterdaysTotalIsPendingAfterMidnight() {
-        StepsState yesterday = StepsState.read("2026-12-06", 9876L, 1000);
-        StepsState shown = StepsState.forDisplay(yesterday, TODAY, true, true);
+        StepsState shown = StepsState.forDisplay(read("2026-12-06", 9876L, 1000), TODAY, true, true, null);
         assertEquals(StepsState.PENDING, shown.status);
         assertFalse(shown.hasNumber());
         assertEquals("—", shown.headline(StepsState.locale()));
-        assertEquals("Pendiente · Abrí Evento X para actualizar", shown.caption("23:58", false));
-        assertEquals("Pendiente · Última lectura ayer 23:58", shown.caption("23:58", true));
+        assertEquals("Pendiente · Abrí Evento X para actualizar", shown.caption("Lun 7", "23:58", false));
+        assertEquals("Pendiente · todavía sin lectura de hoy", shown.caption("Lun 7", "23:58", true));
     }
 
     @Test public void zeroStepsNoDataAndMissingPermissionAreDifferent() {
-        StepsState zero = StepsState.forDisplay(StepsState.read(TODAY, 0L, 5), TODAY, true, true);
+        StepsState zero = StepsState.forDisplay(read(TODAY, 0L, 5), TODAY, true, true, null);
         assertEquals(StepsState.READY, zero.status);
         assertEquals("0", zero.headline(StepsState.locale()));
-        StepsState empty = StepsState.forDisplay(StepsState.read(TODAY, null, 5), TODAY, true, true);
+        StepsState empty = StepsState.forDisplay(read(TODAY, null, 5), TODAY, true, true, null);
         assertEquals(StepsState.EMPTY, empty.status);
-        assertEquals("Sin pasos registrados hoy · 08:00", empty.caption("08:00", true));
-        StepsState revoked = StepsState.forDisplay(StepsState.read(TODAY, 4200L, 5), TODAY, true, false);
+        assertEquals("Lun 7 · sin pasos registrados · 08:00", empty.caption("Lun 7", "08:00", true));
+        StepsState revoked = StepsState.forDisplay(read(TODAY, 4200L, 5), TODAY, true, false, null);
         assertEquals(StepsState.PERMISSION, revoked.status);
         assertEquals("—", revoked.headline(StepsState.locale()));
-        assertEquals(StepsState.UNAVAILABLE, StepsState.forDisplay(null, TODAY, false, false).status);
-        assertEquals("Pendiente · Tocá para leer", StepsState.forDisplay(null, TODAY, true, true).caption("", true));
+        assertEquals(StepsState.UNAVAILABLE, StepsState.forDisplay(null, TODAY, false, false, null).status);
+        assertEquals("Pendiente · Tocá para leer", StepsState.forDisplay(null, TODAY, true, true, null).caption("Lun 7", "", true));
     }
 
-    @Test public void todaysReadingIsShownWithItsTime() {
-        StepsState shown = StepsState.forDisplay(StepsState.read(TODAY, 12345L, 5), TODAY, true, true);
+    @Test public void todaysReadingNamesItsDayAndTime() {
+        StepsState shown = StepsState.forDisplay(read(TODAY, 12345L, 5), TODAY, true, true, null);
         assertEquals("12.345", shown.headline(StepsState.locale()));
-        assertEquals("Actualizado 18:42", shown.caption("18:42", true));
+        assertEquals("Lun 7 · 18:42", shown.caption(StepsState.dayLabel(LocalDate.parse(TODAY)), "18:42", true));
+    }
+
+    @Test public void sensorStepsOnTopOfHealthConnectAreShownAsTodays() {
+        StepsLedger ledger = read(TODAY, null, 5);
+        ledger.start(10);
+        ledger.sensed(12, 20);
+        StepsState shown = StepsState.forDisplay(ledger, TODAY, true, true, null);
+        assertEquals(StepsState.READY, shown.status);
+        assertEquals(12, shown.count);
+        assertEquals(12, shown.pending);
+        assertTrue(shown.live);
+        assertEquals(20, shown.readAt);
     }
 
     @Test public void gymRulesNeedPreciseFixInsideRadius() {

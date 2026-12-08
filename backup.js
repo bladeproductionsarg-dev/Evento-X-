@@ -101,5 +101,10 @@ export function mergeBackup(current, incoming) {
     active: current.active ?? incoming.active,
     sessions,
     streak,
+    evidence: [
+      ...new Map([...(current.evidence ?? []), ...(incoming.evidence ?? [])].map((item) => [`${item.date}:${item.reason}`, item])).values(),
+    ]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-120),
   };
 }

@@ -6,6 +6,7 @@ import {
   resumePoint,
   lastSessionToday,
   improvements,
+  comparableCount,
   formatKg,
 } from "./model.js";
 import { streakStats, attendanceReason, WEEKDAYS } from "./streak.js";
@@ -44,7 +45,7 @@ function finishedHero(state, icon, now) {
   return `<section class="panel workout-hero mode-finished" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión terminada</span><span class="tag">${icon("check")} Guardada</span></div>
     <h2 id="today-title">${html(session.routineName ?? "Entrenamiento")}</h2>
     <p class="workout-meta">${session.duration} min · ${session.records.length} series · ${formatKg(session.volume)} kg de volumen</p>
-    ${better.length ? `<ul class="improvements" aria-label="Mejoras">${better.map((item) => `<li>${icon("up")} ${html(item.text)}</li>`).join("")}</ul>` : '<p class="muted tiny">Sin marcas nuevas hoy: repetir lo de la última vez también es constancia.</p>'}
+    ${better.length ? `<ul class="improvements" aria-label="Mejoras">${better.map((item) => `<li>${icon("up")} ${html(item.text)}</li>`).join("")}</ul>` : `<p class="muted tiny">${comparableCount(session, state.sessions) ? "Sin marcas nuevas hoy: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: esta sesión queda como tu referencia."}</p>`}
     <a class="section-link" href="#progreso">Ver en mi historial →</a></section>`;
 }
 
@@ -82,12 +83,13 @@ export function activityRing(state, now = new Date()) {
   const stats = streakStats(state.streak, now);
   const configured = state.streak.schedules.length > 0;
   const gymShare = configured && stats.weekGoal ? Math.min(1, stats.weekCount / stats.weekGoal) : 0;
-  const arc = (r, length, share, color, width) =>
-    `<circle cx="125" cy="125" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${width}"/>${share > 0 ? `<circle cx="125" cy="125" r="${r}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${length.toFixed(1)}" stroke-dashoffset="${(length * (1 - share)).toFixed(1)}" transform="rotate(-90 125 125)"/>` : ""}`;
-  return `<a class="activity-ring" href="#pasos" aria-label="Pasos de hoy: ${html(view.number)}${count == null ? "" : ` de ${goal.toLocaleString("es-AR")}`}. Gimnasio: ${configured ? `${stats.weekCount} de ${stats.weekGoal} esta semana` : "sin días elegidos"}." id="steps-card">
-    <div class="ring-figure"><svg viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="ring-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient><linearGradient id="ring-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>${arc(110, STEP_RING, stepShare, "url(#ring-mint)", 18)}${arc(84, GYM_RING, gymShare, "url(#ring-violet)", 14)}</svg>
-      <div class="ring-center"><strong class="ring-number">${html(view.number)}</strong><span>${count == null ? html(view.short) : `de ${goal.toLocaleString("es-AR")} pasos`}</span></div></div>
-    <div class="ring-legend"><span><i class="dot mint"></i>Pasos <b>${count == null ? "—" : `${Math.round(stepShare * 100)}%`}</b></span><span><i class="dot violet"></i>Gimnasio <b>${configured ? `${stats.weekCount} de ${stats.weekGoal}` : "—"}</b></span></div>
+  // The steps arc is always present (hidden at 0) so new numbers can repaint it in place.
+  const arc = (r, length, share, color, width, hook = "") =>
+    `<circle cx="125" cy="125" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${width}"/>${share > 0 || hook ? `<circle class="live-arc" ${hook ? `data-steps="${hook}" data-length="${length.toFixed(1)}"` : ""} cx="125" cy="125" r="${r}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${length.toFixed(1)}" stroke-dashoffset="${(length * (1 - share)).toFixed(1)}" transform="rotate(-90 125 125)" ${share > 0 ? "" : 'visibility="hidden"'}/>` : ""}`;
+  return `<a class="activity-ring ${steps.live ? "is-live" : ""}" href="#pasos" data-steps="ring-label" data-rest="Gimnasio: ${configured ? `${stats.weekCount} de ${stats.weekGoal} esta semana` : "sin días elegidos"}." aria-label="Pasos de hoy: ${html(view.number)}${count == null ? "" : ` de ${goal.toLocaleString("es-AR")}`}. Gimnasio: ${configured ? `${stats.weekCount} de ${stats.weekGoal} esta semana` : "sin días elegidos"}." id="steps-card">
+    <div class="ring-figure"><svg viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="ring-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient><linearGradient id="ring-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>${arc(110, STEP_RING, stepShare, "url(#ring-mint)", 18, "ring-steps")}${arc(84, GYM_RING, gymShare, "url(#ring-violet)", 14)}</svg>
+      <div class="ring-center"><strong class="ring-number" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span>${count == null ? html(view.short) : `de ${goal.toLocaleString("es-AR")} pasos`}</span></div></div>
+    <div class="ring-legend"><span><i class="dot mint"></i>Pasos <b data-steps="share">${count == null ? "—" : `${Math.round(stepShare * 100)}%`}</b></span><span><i class="dot violet"></i>Gimnasio <b>${configured ? `${stats.weekCount} de ${stats.weekGoal}` : "—"}</b></span></div>
   </a>`;
 }
 
@@ -114,5 +116,8 @@ export function renderHomeScreen(state, icon, { gym = {}, native = false, now = 
   const setup = state.streak.schedules.length
     ? ""
     : `<section class="panel setup-hint"><p class="muted tiny">Elegí tus días de gimnasio y guardá su ubicación: la racha suma sola cuando llegás.</p><a href="#racha" class="button secondary wide">Configurar mi racha</a></section>`;
-  return `<div class="home-stack" data-mode="${mode}">${activityRing(state, now)}${hero}${streakTile(state.streak, reason)}${setup}</div>`;
+  // Rest day: steps first, then the next routine. Gym day or a session in course: what to do comes first.
+  const ring = activityRing(state, now);
+  const ordered = ["active", "training"].includes(mode) ? `${hero}${ring}` : `${ring}${hero}`;
+  return `<div class="home-stack" data-mode="${mode}">${ordered}${streakTile(state.streak, reason)}${setup}</div>`;
 }

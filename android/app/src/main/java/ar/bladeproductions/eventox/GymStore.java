@@ -25,8 +25,16 @@ final class GymStore {
     }
     static void markUnregistered(Context c) { prefs(c).edit().putBoolean("registered", false).commit(); }
     /** Keeps only the latest problem (time and kind), never the location itself. */
-    static void issue(Context c, String reason) {
-        try { prefs(c).edit().putString("lastIssue", new JSONObject().put("at", System.currentTimeMillis()).put("reason", reason).toString()).commit(); }
+    static synchronized void issue(Context c, String reason) {
+        try {
+            JSONObject entry = new JSONObject().put("at", System.currentTimeMillis()).put("reason", reason);
+            // A short dated list (no locations) so the app can explain a missed day with evidence from that day.
+            JSONArray issues;
+            try { issues = new JSONArray(prefs(c).getString("issues", "[]")); } catch (Exception e) { issues = new JSONArray(); }
+            issues.put(entry);
+            while (issues.length() > 30) issues.remove(0);
+            prefs(c).edit().putString("lastIssue", entry.toString()).putString("issues", issues.toString()).commit();
+        }
         catch (Exception ignored) { }
     }
     static synchronized void record(Context c, String source) {
@@ -47,6 +55,7 @@ final class GymStore {
         result.put("gym", gym == null ? JSONObject.NULL : gym);
         try { result.put("visits", new JSArray(visits(c).toString())); } catch (Exception e) { result.put("visits", new JSArray()); }
         try { String issue = prefs(c).getString("lastIssue", null); result.put("lastIssue", issue == null ? JSONObject.NULL : new JSONObject(issue)); } catch (Exception e) { result.put("lastIssue", JSONObject.NULL); }
+        try { result.put("issues", new JSArray(prefs(c).getString("issues", "[]"))); } catch (Exception e) { result.put("issues", new JSArray()); }
         result.put("preciseGranted", GymMonitor.preciseGranted(c));
         result.put("backgroundGranted", GymMonitor.backgroundGranted(c));
         result.put("trackingActive", gym != null && gym.optBoolean("enabled") && GymMonitor.preciseGranted(c) && GymMonitor.backgroundGranted(c) && prefs(c).getBoolean("registered", false));

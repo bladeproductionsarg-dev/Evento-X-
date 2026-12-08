@@ -97,20 +97,31 @@ test("cannot save an empty session or invalid numbers and reset requires confirm
   ).toBeNull();
 });
 
-test("intro fades away, can be replayed, and respects reduced motion", async ({
+test("intro plays once on a cold start, can be replayed from Perfil, and respects reduced motion", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  await expect(page.locator("#splash")).toBeVisible();
-  await expect(page.locator("#splash")).toBeHidden({ timeout: 3000 });
+  // No video yet: the light emblem animation stands in, then leaves by itself.
+  const intro = page.locator('.moment[data-moment="intro"]');
+  await expect(intro).toBeVisible();
+  await expect(intro.locator(".moment-emblem img")).toBeVisible();
+  await expect(intro).toBeHidden({ timeout: 4000 });
+  await expect(page.locator("#splash")).toBeHidden();
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
-  await expect(page.locator("#splash")).toBeVisible();
-  await expect(page.locator("#splash")).toBeHidden({ timeout: 3000 });
+  await expect(intro).toBeVisible();
+  // «Saltar» is reachable and closes it at once.
+  await page.getByRole("button", { name: "Saltar" }).click();
+  await expect(intro).toBeHidden();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
-  await expect(page.locator("#splash")).toBeHidden();
+  await expect(intro).toHaveClass(/is-still/);
+  await expect(intro).toBeHidden({ timeout: 4000 });
+  // A reload a moment later (coming back from another app) does not repeat it.
+  await page.reload();
+  await page.waitForTimeout(500);
+  await expect(intro).toHaveCount(0);
 });
 
 test("all screens fit small and large Android viewports without horizontal scrolling", async ({

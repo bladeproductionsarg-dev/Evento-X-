@@ -121,10 +121,24 @@ jobs:
           if [ -n "$EXPECTED_CERT_SHA256" ]; then
             grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" signature.txt || { echo "::error::El APK no está firmado con la clave de Evento X."; exit 1; }
           fi
+          # The same key and a higher version than the 0.6.0 installed on the phone: Android accepts it as an update.
+          if gh release download android-v0.6.0-24 --pattern 'evento-x-v0.6.0.apk' --dir "$RUNNER_TEMP/v06" 2>/dev/null; then
+            OLD="$RUNNER_TEMP/v06/evento-x-v0.6.0.apk"
+            OLD_CERT="$("$BT/apksigner" verify --print-certs "$OLD" | grep -m1 'SHA-256 digest' | sed 's/.*: //')"
+            NEW_CERT="$(grep -m1 'SHA-256 digest' signature.txt | sed 's/.*: //')"
+            OLD_CODE="$("$BT/aapt" dump badging "$OLD" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+            NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" badging.txt)"
+            echo "::notice title=Actualización desde 0.6.0::firma 0.6.0 ${OLD_CERT:0:16}… / nueva ${NEW_CERT:0:16}… · versionCode ${OLD_CODE} → ${NEW_CODE}"
+            [ "$OLD_CERT" = "$NEW_CERT" ] || { echo "::error::La firma no coincide con la de la 0.6.0 instalada."; exit 1; }
+            [ "$NEW_CODE" -gt "$OLD_CODE" ] || { echo "::error::El versionCode no es mayor que el de la 0.6.0."; exit 1; }
+          else
+            echo "::warning::No se pudo descargar la 0.6.0 para comparar la firma."
+          fi
           cd download
           sha256sum "$APK" > SHA256SUMS.txt
         env:
           EXPECTED_CERT_SHA256: ${{ vars.EVENTOX_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:

@@ -1,5 +1,5 @@
 import { html, exercisesFromPicks, validRoutine } from "./model.js";
-import { MUSCLES, searchExercises, sameName } from "./library.js";
+import { MUSCLES, EQUIPMENT, searchExercises, sameName } from "./library.js";
 import { WEEKDAYS } from "./streak.js";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -13,7 +13,11 @@ function sheet(className, label) {
 }
 
 // Multi-select catalogue with search and "create your own". `single` picks one and closes.
-export function openExercisePicker({ custom, title = "Agregar ejercicios", single = false, exclude = [], createCustom, onPick }) {
+const detail = (item) => [item.muscle, EQUIPMENT[item.equipment], item.custom ? "propio" : ""].filter(Boolean).join(" · ");
+
+// Multi-select catalogue with search and "create your own". `single` picks one and closes. `suggest` (for
+// «Reemplazar por hoy») lists the fitting movements first while nothing is searched.
+export function openExercisePicker({ custom, title = "Agregar ejercicios", single = false, exclude = [], createCustom, onPick, suggest = null, note = "" }) {
   const dialog = sheet("picker-sheet", title);
   const chosen = new Map();
   let query = "";
@@ -21,6 +25,7 @@ export function openExercisePicker({ custom, title = "Agregar ejercicios", singl
   let creating = false;
   dialog.innerHTML = `<form method="dialog" class="sheet-body">
     <header class="sheet-head"><h2>${html(title)}</h2><button type="button" class="icon-button" data-pick="close" aria-label="Cerrar">✕</button></header>
+    ${note ? `<p class="tiny muted picker-note">${html(note)}</p>` : ""}
     <input class="text-input" type="search" name="query" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" autocomplete="off" />
     <div class="chip-row" role="group" aria-label="Grupo muscular"></div>
     <div class="pick-list"></div>
@@ -33,11 +38,15 @@ export function openExercisePicker({ custom, title = "Agregar ejercicios", singl
   const done = dialog.querySelector('[data-pick="done"]');
   function draw() {
     chips.innerHTML = ["", ...MUSCLES].map((item) => `<button type="button" class="chip" data-muscle="${html(item)}" aria-pressed="${muscle === item}">${item || "Todos"}</button>`).join("");
-    const items = searchExercises(query, custom(), muscle).filter((item) => !exclude.some((name) => sameName(name, item.name)));
+    const suggesting = suggest && !query.trim() && !muscle;
+    const items = (suggesting ? suggest : searchExercises(query, custom(), muscle)).filter((item) => !exclude.some((name) => sameName(name, item.name)));
+    const row = (item) => single
+      ? `<button type="button" class="pick-row ${item.suggested ? "suggested" : ""}" data-id="${html(item.id)}"><span><strong>${html(item.name)}</strong><small>${html(detail(item))}</small>${item.cue ? `<small class="cue">${html(item.cue)}</small>` : ""}</span><span aria-hidden="true">→</span></button>`
+      : `<label class="pick-row"><input type="checkbox" data-id="${html(item.id)}" ${chosen.has(item.id) ? "checked" : ""}/><span><strong>${html(item.name)}</strong><small>${html(detail(item))}</small></span></label>`;
+    const first = suggesting ? items.filter((item) => item.suggested) : [];
+    const rest = suggesting ? items.filter((item) => !item.suggested) : items;
     list.innerHTML = items.length
-      ? items.map((item) => single
-          ? `<button type="button" class="pick-row" data-id="${html(item.id)}"><span><strong>${html(item.name)}</strong><small>${html(item.muscle)}${item.custom ? " · propio" : ""}</small></span><span aria-hidden="true">→</span></button>`
-          : `<label class="pick-row"><input type="checkbox" data-id="${html(item.id)}" ${chosen.has(item.id) ? "checked" : ""}/><span><strong>${html(item.name)}</strong><small>${html(item.muscle)}${item.custom ? " · propio" : ""}</small></span></label>`).join("")
+      ? `${first.length ? `<h3 class="pick-group">Sugeridos para hoy</h3>${first.map(row).join("")}` : ""}${first.length && rest.length ? '<h3 class="pick-group">Mismo grupo, mismo equipo</h3>' : ""}${rest.map(row).join("")}`
       : `<p class="muted tiny">No encontramos «${html(query)}» en la biblioteca.</p>`;
     const exact = items.some((item) => sameName(item.name, query));
     createRow.innerHTML = query.trim() && !exact
@@ -50,7 +59,7 @@ export function openExercisePicker({ custom, title = "Agregar ejercicios", singl
       done.textContent = chosen.size ? `Agregar ${chosen.size} ${chosen.size === 1 ? "ejercicio" : "ejercicios"}` : "Elegí uno o varios";
     }
   }
-  const all = () => searchExercises("", custom());
+  const all = () => [...(suggest ?? []), ...searchExercises("", custom())];
   function finish(items) {
     dialog.close();
     onPick(items);

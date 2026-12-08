@@ -1,0 +1,4 @@
+{
+  "note": "Videos incorporados al APK. Lo escribe scripts/prepare-animations.mjs; ver docs/animaciones.md.",
+  "videos": {}
+}

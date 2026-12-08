@@ -1,0 +1,23 @@
+# Animaciones de Evento X
+
+Cada momento busca primero su video en `assets/animaciones/`. Si el archivo no está, la app compila y funciona igual: muestra el emblema (`assets/emblema.webp`, sacado del PNG de referencia `docs/emblema-referencia.png`) con una animación liviana. Con **Reducir movimiento / Quitar animaciones** se ve una tarjeta quieta con el mismo texto (el cuadro fijo del video si existe, o el emblema). Todos los textos y números salen de la app; los videos van sin sonido.
+
+| Momento | Archivo | Cuándo se reproduce |
+|---|---|---|
+| Intro | `intro.mp4` | Arranque en frío (más de 30 min sin abrir y sin una sesión en curso) y «Volver a ver la intro» en Perfil. La pantalla de arranque de Android queda solo con el fondo oscuro, así hay una sola presentación. Al volver de otra app entre series no aparece. |
+| Llegada, fuego blanco (1–20) | `llegada-fuego-blanco.mp4` | Una vez por cada asistencia nueva y válida. Si llegó con la pantalla bloqueada, al abrir Evento X (hasta 3 días después). |
+| Llegada, violeta neón (21–40) | `llegada-fuego-neon.mp4` | Igual, en ese nivel. Sin video: emblema + fuego de ese nivel. |
+| Llegada, violeta detallado (41–59) | `llegada-fuego-intenso.mp4` | Igual. |
+| Llegada, violeta glitch (60+) | `llegada-fuego-glitch.mp4` | Igual, desde la 61. |
+| Entrenamiento guardado | `entrenamiento-guardado.mp4` | Solo después de confirmar que la sesión quedó escrita. Acompaña el resumen real (rutina, series, kg y la mejora concreta). Si falla el guardado, no hay animación: aparece «Reintentar guardado» y la sesión sigue abierta. |
+| Hito de 60 | `hito-60.mp4` | Al pasar de 59 a 60 dentro de una misma racha. Reemplaza la llegada de ese día. Se guarda qué racha ya lo vio: reabrir en 60 o pasar a 61 no lo repite. |
+
+## Cómo se incorpora un video
+
+```sh
+node scripts/prepare-animations.mjs llegada-fuego-blanco ~/Descargas/gemini-llegada.mp4
+```
+
+El script informa duración, tamaño, cuadros por segundo, audio y fondo; recorta los segundos vacíos (negro o imagen quieta) del principio y del final; quita el audio; lo pasa a H.264 de hasta 720 px de ancho; guarda el cuadro fijo para «Reducir movimiento» y una hoja de contacto en `docs/animaciones-revision/` para revisar a ojo que el emblema esté entero (cuatro puntas continuas, cuerpo violeta, aro central) y que no aparezcan números romanos ni mitades blanca y negra. Todo queda anotado en `assets/animaciones/manifest.json`, que es lo que la app lee.
+
+Un video con fondo negro puro se mezcla con el fondo oscuro (`mix-blend-mode: screen`), así nunca aparece como un rectángulo negro sobre el violeta.

@@ -132,7 +132,7 @@ test("swapping an exercise only changes today's session, never the routine or hi
   workout.sets[0][0] = { kg: 80, reps: 10, done: true };
   assert.throws(() => swapExercise(workout, 0, LIBRARY[0]), /Ya registraste/);
   const session = finishWorkout(workout, 61000);
-  assert.deepEqual(session.records, [{ exercise: "Sentadilla hack", kg: 80, reps: 10, replaces: "Prensa de piernas" }]);
+  assert.deepEqual(session.records, [{ exercise: "Sentadilla hack", kg: 80, reps: 10, ref: "hack", replaces: "Prensa de piernas" }]);
   assert.equal(session.routineId, routine.id);
   const back = swapExercise(newWorkout(1000, routine), 0, { name: "Sentadilla hack", muscle: "Piernas" });
   assert.equal(swapExercise(back, 0, { name: "Prensa de piernas", muscle: "Piernas" }).routine.exercises[0].replaces, undefined);

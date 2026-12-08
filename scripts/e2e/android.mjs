@@ -34,6 +34,13 @@ const screenshot = async (name) => {
   try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 20000 })); } catch {}
 };
 const prefs = async (file) => shell(`run-as ${PKG} cat shared_prefs/${file}.xml 2>/dev/null || true`);
+const unxml = (text) => text.replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#10;", "\n").replaceAll("&apos;", "'").replaceAll("&amp;", "&");
+// The app's saved state as written to disk (Capacitor Preferences file).
+async function savedState() {
+  const xml = await prefs("CapacitorStorage");
+  const raw = xml.match(/<string name="evento-x:v1">([\s\S]*?)<\/string>/)?.[1];
+  try { return raw ? JSON.parse(unxml(raw)) : null; } catch { return null; }
+}
 
 // ---- UiAutomator (launcher, dialogs, widget)
 async function dump() {
@@ -127,9 +134,103 @@ async function step(journey, name, fn, minutes = 4) {
 const weekdayName = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][Number(await shell("date +%w"))];
 console.log("Emulator weekday:", weekdayName, await shell("date"));
 
+// ---------------------------------------------------------------- Journey 0: update from 0.6.0
+// The 0.6.0 debug build (same code as the installed 0.6.0, same debug key as this run) is installed first;
+// we create a routine, a saved session, a session in course and an attendance, install 0.7 on top and check.
+const OLD_APK = process.env.E2E_OLD_APK;
+const NEW_APK = process.env.E2E_NEW_APK || "android/app/build/outputs/apk/debug/app-debug.apk";
+if (OLD_APK) {
+  await step("0-actualizacion", "datos de la 0.6.0 sobreviven a la 0.7", async () => {
+    await shell("cmd location set-location-enabled true");
+    await shell(`appops set ${PKG} android:mock_location allow`);
+    for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]) await shell(`pm grant ${PKG} android.permission.${p}`);
+    geo(GYM);
+    let page = await launch();
+    console.log("versión instalada:", await shell(`dumpsys package ${PKG} | grep versionName || true`));
+    await page.evaluate(() => (location.hash = "rutina"));
+    await page.getByRole("button", { name: "+ Nueva" }).click();
+    const editor = page.getByRole("dialog", { name: "Nueva rutina" });
+    await editor.getByLabel("Nombre de la rutina").fill("Actualización");
+    await editor.getByRole("button", { name: weekdayName, exact: true }).click();
+    await editor.getByLabel("Series iniciales").fill("2");
+    await editor.getByRole("button", { name: "+ Agregar ejercicios" }).click();
+    const picker = page.getByRole("dialog", { name: "Agregar ejercicios" });
+    await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
+    await picker.getByRole("checkbox", { name: /^Sentadilla Piernas/ }).check();
+    await picker.getByRole("button", { name: "Agregar 1 ejercicio" }).click();
+    await editor.getByRole("button", { name: "Guardar rutina" }).click();
+    // A finished session…
+    await page.evaluate(() => (location.hash = "inicio"));
+    await page.getByRole("button", { name: "Empezar Actualización" }).click();
+    await page.getByLabel("Peso de la serie 1 en kilogramos").fill("50");
+    await page.getByRole("button", { name: "Guardar serie 1" }).click();
+    await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
+    await page.locator(".mode-finished").waitFor();
+    // …the streak with today's attendance, verified from the app…
+    await page.evaluate(() => (location.hash = "racha"));
+    await page.getByRole("button", { name: "7 días por semana" }).click();
+    for (const day of ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"])
+      await page.getByRole("button", { name: day, exact: true }).click();
+    await page.getByRole("button", { name: "Guardar mis días" }).click();
+    await page.getByRole("textbox", { name: "Nombre del gimnasio" }).fill("Gimnasio 0.6");
+    await page.getByLabel("Latitud").fill(String(GYM.lat));
+    await page.getByLabel("Longitud").fill(String(GYM.lon));
+    await page.getByRole("button", { name: "Guardar gimnasio" }).click();
+    await page.waitForTimeout(1500);
+    geo(GYM);
+    await page.getByRole("button", { name: "Verificar mi ubicación", exact: true }).click();
+    await page.waitForTimeout(5000);
+    const before = await page.getByTestId("streak-count").textContent();
+    // …and a session in course, stopped after its first set.
+    await page.evaluate(() => (location.hash = "inicio"));
+    await page.getByRole("button", { name: /Entrenar igual hoy|Empezar Actualización/ }).first().click();
+    await page.getByLabel("Peso de la serie 1 en kilogramos").fill("55");
+    await page.getByRole("button", { name: "Guardar serie 1" }).click();
+    await sleep(3000);
+    await screenshot("0.6-antes-de-actualizar");
+    current?.close();
+    current = null;
+    const installed = adb(["install", "-r", NEW_APK], 180000);
+    check("0-actualizacion", "la 0.7 se instala encima de la 0.6.0 sin desinstalar", /Success/.test(installed), installed.split("\n").at(-1));
+    const version = await shell(`dumpsys package ${PKG} | grep versionName || true`);
+    check("0-actualizacion", "versión instalada 0.7.0", /0\.7\.0/.test(version), version.trim());
+    page = await launch();
+    const heading = await page.locator(".exercise-heading").textContent().catch(() => "");
+    const set = await page.locator(".set-row.current-set .set-index").textContent().catch(() => "");
+    check("0-actualizacion", "la sesión en curso sigue abierta en la serie 2", heading === "Sentadilla" && set === "2", `${heading} / serie ${set}`);
+    await screenshot("0.7-retoma-sesion-de-la-0.6");
+    await page.evaluate(() => (location.hash = "rutina"));
+    await page.getByRole("link", { name: "Volver al inicio" }).click().catch(() => {});
+    await page.evaluate(() => (location.hash = "progreso"));
+    await page.waitForTimeout(800);
+    const history = await page.locator(".history-row").first().textContent().catch(() => "");
+    check("0-actualizacion", "la sesión guardada en la 0.6 está en el historial", history.includes("Actualización"), history);
+    await page.evaluate(() => (location.hash = "racha"));
+    await page.waitForTimeout(1500);
+    const after = await page.getByTestId("streak-count").textContent();
+    check("0-actualizacion", "la racha y su asistencia se conservan", before === "1" && after === "1", `antes ${before}, después ${after}`);
+    const why = await page.getByTestId("streak-why").textContent().catch(() => "");
+    check("0-actualizacion", "el historial de la racha explica la asistencia de la 0.6", /llegada confirmada a las \d\d:\d\d/.test(why), why.slice(0, 120));
+    check("0-actualizacion", "una asistencia ya celebrada en la 0.6 no se vuelve a celebrar", (await page.locator(".moment").count()) === 0);
+    const gymName = await page.locator(".gym-status h3").textContent().catch(() => "");
+    check("0-actualizacion", "el gimnasio guardado se conserva", gymName.includes("Gimnasio 0.6"), gymName);
+    await page.evaluate(() => (location.hash = "rutina"));
+    await screenshot("0.7-datos-conservados");
+    current?.close();
+    current = null;
+  }, 8);
+  // The other journeys start from a clean install of 0.7.
+  await shell(`pm clear ${PKG}`);
+  await sleep(2000);
+}
+
 // ---------------------------------------------------------------- Journey 1
 await step("1-rutina", "flujo completo", async () => {
   let page = await launch();
+  // A fresh install opens with the intro (the emblem; still card with «Quitar animaciones» on).
+  const introAt = await page.evaluate(() => window.__eventoX?.intro ?? null);
+  check("5-animaciones", "arranque en frío: se reproduce la intro (una sola presentación)", Boolean(introAt));
+  await page.locator(".moment").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
   await page.evaluate(() => (location.hash = "rutina"));
   await page.getByRole("button", { name: "+ Nueva" }).click();
   const editor = page.getByRole("dialog", { name: "Nueva rutina" });
@@ -139,7 +240,7 @@ await step("1-rutina", "flujo completo", async () => {
   await editor.getByRole("button", { name: "+ Agregar ejercicios" }).click();
   const picker = page.getByRole("dialog", { name: "Agregar ejercicios" });
   await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
-  await picker.getByRole("checkbox", { name: /^Sentadilla Piernas$/ }).check();
+  await picker.getByRole("checkbox", { name: /^Sentadilla Piernas ·/ }).check();
   await picker.getByRole("checkbox", { name: /Sentadilla búlgara/ }).check();
   await picker.getByRole("button", { name: "Agregar 2 ejercicios" }).click();
   await editor.getByRole("button", { name: "Guardar rutina" }).click();
@@ -148,6 +249,14 @@ await step("1-rutina", "flujo completo", async () => {
   check("1-rutina", "Inicio muestra «Hoy toca Piernas»", true);
   await screenshot("inicio-hoy-toca");
   await page.getByRole("button", { name: "Empezar Piernas" }).click();
+  // The squat rack is busy: replace it only for today with the first suggestion.
+  await page.getByRole("button", { name: "Reemplazar por hoy" }).click();
+  const swap = page.getByRole("dialog");
+  const suggestion = (await swap.locator(".pick-row.suggested strong").first().textContent()).trim();
+  await swap.locator(".pick-row.suggested").first().click();
+  await page.getByRole("heading", { name: suggestion, exact: true }).waitFor();
+  const note = await page.locator(".swap-note").textContent();
+  check("4-entrenamiento", "reemplazo solo por hoy con una sugerencia del mismo grupo", note === "Hoy en lugar de Sentadilla", `${suggestion} · ${note}`);
   await page.getByLabel("Peso de la serie 1 en kilogramos").fill("60");
   await page.getByRole("button", { name: "Guardar serie 1" }).click();
   await page.getByLabel("Peso de la serie 2 en kilogramos").fill("60");
@@ -165,18 +274,32 @@ await step("1-rutina", "flujo completo", async () => {
   page = await launch();
   const heading = await page.locator(".exercise-heading").textContent();
   const current = await page.locator(".set-row.current-set .set-index").textContent();
-  const splashHidden = await page.locator("#splash").isHidden();
-  check("1-rutina", "al reabrir retoma ejercicio y serie exactos", heading === "Sentadilla búlgara" && current === "2", `${heading} / serie ${current}`);
+  const splashHidden = (await page.locator("#splash").isHidden()) && (await page.locator('.moment[data-moment="intro"]').count()) === 0;
+  check("1-rutina", "al reabrir retoma ejercicio y serie exactos (y el reemplazo de hoy)", heading === "Sentadilla búlgara" && current === "2", `${heading} / serie ${current}`);
   check("1-rutina", "no repite la intro al volver entre series", splashHidden);
   await screenshot("retoma-serie-2");
   await page.getByLabel("Peso de la serie 2 en kilogramos").fill("20");
   await page.getByRole("button", { name: "Guardar serie 2" }).click();
   await page.getByRole("button", { name: "Finalizar entrenamiento" }).click();
+  // The moment comes only after the save is confirmed, with that session's real numbers.
+  const saved = page.locator('.moment[data-moment="saved"]');
+  await saved.waitFor({ timeout: 10000 });
+  const savedText = await saved.textContent();
+  const stored = await savedState();
+  check("4-entrenamiento", "confirmación después del guardado con el resumen real", /Sesión guardada/i.test(savedText) && /Piernas/.test(savedText) && /4 series/.test(savedText) && stored?.sessions?.length === 1, savedText.replace(/\s+/g, " ").slice(0, 160));
+  await screenshot("animacion-entrenamiento-guardado");
+  await page.getByRole("button", { name: "Cerrar" }).click();
   await page.locator(".mode-finished").waitFor();
   await page.evaluate(() => (location.hash = "progreso"));
   const history = await page.locator(".history-row").first().textContent();
   check("1-rutina", "la sesión aparece en el historial", history.includes("Piernas"), history);
+  const replaced = stored?.sessions?.[0]?.records?.find((record) => record.replaces === "Sentadilla");
+  check("4-entrenamiento", "el historial guarda el ejercicio real y qué reemplazó", replaced?.exercise === suggestion, JSON.stringify(replaced));
   await screenshot("historial");
+  await page.evaluate(() => (location.hash = "rutina"));
+  await page.waitForTimeout(600);
+  const preview = await page.locator(".routine-card", { hasText: "Piernas" }).locator(".routine-preview").textContent();
+  check("4-entrenamiento", "la plantilla original no cambia", preview.includes("Sentadilla ·") || preview.startsWith("Sentadilla"), preview);
 });
 
 // ---------------------------------------------------------------- Journey 2
@@ -242,6 +365,13 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await shell("input keyevent KEYCODE_WAKEUP");
   await shell("wm dismiss-keyguard");
   let page = await launch();
+  // The arrival happened with the screen locked: its moment shows once, now.
+  const arrival = page.locator('.moment[data-moment="arrival-1"]');
+  await arrival.waitFor({ timeout: 8000 }).catch(() => {});
+  const arrivalText = (await arrival.textContent().catch(() => "")) ?? "";
+  check("2-racha", "la llegada con pantalla bloqueada se celebra al abrir", /1 asistencia en tu racha/.test(arrivalText) && /Fuego blanco/.test(arrivalText), arrivalText.replace(/\s+/g, " ").slice(0, 140));
+  await screenshot("animacion-llegada");
+  await page.getByRole("button", { name: "Cerrar" }).click().catch(() => {});
   await page.evaluate(() => (location.hash = "racha"));
   await page.waitForTimeout(2000);
   const count1 = await page.getByTestId("streak-count").textContent();
@@ -257,6 +387,9 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await page.waitForTimeout(1500);
   const count2 = await page.getByTestId("streak-count").textContent();
   check("2-racha", "la llegada suma exactamente una asistencia", count1 === "1" && count2 === "1", `antes ${count1}, después ${count2}`);
+  check("2-racha", "volver a abrir no repite la celebración", (await page.locator(".moment").count()) === 0);
+  const why = await page.getByTestId("streak-why").textContent();
+  check("2-racha", "«¿Por qué cambió mi racha?» muestra la llegada", /llegada confirmada a las \d\d:\d\d/.test(why), why.replace(/\s+/g, " ").slice(0, 140));
   check("2-racha", "«Asistencia confirmada a las HH:MM»", /Asistencia confirmada a las \d\d:\d\d/.test(reason), reason);
   await page.evaluate(() => (location.hash = "inicio"));
   await page.waitForTimeout(800);
@@ -332,8 +465,8 @@ await step("3-pasos", "Health Connect y widget", async () => {
   const onHome = await find((n) => n.text === "4.321");
   writeFileSync(`${OUT}/home.xml`, await dump());
   check("3-pasos", "el widget en la pantalla principal muestra el total de hoy", onHome);
-  const caption = onHome ? await find((n) => n.text.startsWith("Actualizado"), 3000) : null;
-  check("3-pasos", "el widget muestra la hora de la última lectura", Boolean(caption), caption?.text);
+  const caption = onHome ? await find((n) => /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · \d\d:\d\d/.test(n.text), 3000) : null;
+  check("3-pasos", "el widget muestra el día y la hora de la lectura", Boolean(caption), caption?.text);
   if (onHome) {
     await tap(onHome);
     await sleep(3000);
@@ -369,6 +502,169 @@ await step("3-pasos", "Health Connect y widget", async () => {
   await screenshot("segundo-widget");
   check("3-pasos", "una segunda instancia muestra el mismo total", second);
 });
+
+// ---------------------------------------------------------------- Journey 3b: live steps
+// The emulator has no step sensor: DebugStepsReceiver feeds steps exactly where the sensor would (--el live N)
+// and writes Health Connect records inside the live stretch (--ez inSession true), like the phone or a watch.
+const debugSteps = (extras) => shell(`am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugStepsReceiver ${extras}`);
+const shownCount = async (page) => Number((await page.getByTestId("steps-count").first().getAttribute("data-value")) || "NaN");
+await step("3-pasos", "en vivo y conciliación con Health Connect", async () => {
+  await shell(`pm grant ${PKG} android.permission.health.READ_STEPS`);
+  try { await shell(`pm grant ${PKG} android.permission.ACTIVITY_RECOGNITION`); } catch {}
+  let page = await launch();
+  await page.evaluate(() => (location.hash = "pasos"));
+  await page.getByRole("button", { name: "Día", exact: true }).click();
+  await page.waitForTimeout(3000);
+  const base = await shownCount(page);
+  check("3-pasos", "lectura inicial de Health Connect", Number.isFinite(base) && base >= 4321, String(base));
+  // Scroll a little and leave the focus on «Día»: walking must not move either.
+  await page.getByRole("button", { name: "Día", exact: true }).focus();
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  const renders = await page.evaluate(() => { window.__renders = 0; new MutationObserver(() => window.__renders++).observe(document.querySelector("main"), { childList: true }); return 0; });
+  await debugSteps("--el live 30");
+  await page.waitForTimeout(2500);
+  const live = await shownCount(page);
+  const source = await page.locator('[data-steps="source"]').textContent();
+  check("3-pasos", "30 pasos del sensor se suman al instante (≈ base + 30)", live === base + 30, `${base} → ${live} · ${source}`);
+  check("3-pasos", "sin reconstruir la pantalla: desplazamiento, foco y pestaña se conservan",
+    (await page.evaluate(() => window.scrollY)) === scrollBefore && (await page.evaluate(() => document.activeElement?.dataset?.range)) === "Día" && (await page.evaluate(() => window.__renders)) === 0,
+    `scroll ${scrollBefore}, renders ${await page.evaluate(() => window.__renders)}`);
+  check("3-pasos", "se explica qué parte todavía no sincronizó", /\+30 del sensor/.test(source), source);
+  await screenshot("pasos-en-vivo");
+  // Partial sync: Health Connect gets 12 of those 30.
+  await debugSteps("--el count 12 --ez inSession true");
+  await sleep(2500);
+  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.waitForTimeout(3000);
+  const partial = await shownCount(page);
+  const partialSource = await page.locator('[data-steps="source"]').textContent();
+  check("3-pasos", "sincronización parcial: el total no cambia y quedan 18 por sincronizar", partial === base + 30 && /\+18 del sensor/.test(partialSource), `${partial} · ${partialSource}`);
+  // Full sync.
+  await debugSteps("--el count 18 --ez inSession true");
+  await sleep(2500);
+  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.waitForTimeout(3000);
+  const full = await shownCount(page);
+  check("3-pasos", "sincronización completa: se estabiliza en base + 30, sin doble conteo", full === base + 30, String(full));
+  // A watch reports the same stretch with more steps: Health Connect wins, nothing is added twice.
+  await debugSteps("--el count 50 --ez inSession true");
+  await sleep(2500);
+  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.waitForTimeout(3000);
+  const watch = await shownCount(page);
+  check("3-pasos", "datos de un reloj en el mismo tramo: total de Health Connect (base + 80), sin sumar el sensor", watch === base + 80, String(watch));
+  // Late data for an earlier hour only moves the total.
+  await debugSteps("--el count 100 --el earlierMinutes 40");
+  await sleep(2500);
+  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.waitForTimeout(3000);
+  const late = await shownCount(page);
+  check("3-pasos", "datos demorados de horas anteriores se suman una vez", late === base + 180, String(late));
+  // Walk again and leave: the widget gets the newest number and its time.
+  await debugSteps("--el live 25");
+  await page.waitForTimeout(2000);
+  const beforeLeaving = await shownCount(page);
+  await shell("input keyevent KEYCODE_HOME");
+  await sleep(4000);
+  const label = beforeLeaving.toLocaleString("es-AR");
+  const onWidget = await find((n) => n.pkg === PKG && n.text === label, 8000) ?? await find((n) => n.text === label, 4000);
+  await screenshot("widget-tras-caminar");
+  check("3-pasos", "al salir de la app el widget recibe la lectura reciente", Boolean(onWidget), `${label} · ${onWidget?.text ?? "no encontrado"}`);
+  const stamp = await find((n) => /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · \d\d:\d\d/.test(n.text), 3000);
+  check("3-pasos", "con su día y hora", Boolean(stamp), stamp?.text);
+  // Back to the app: listening resumes and the stretch that was not synced is still there.
+  page = await launch();
+  await page.evaluate(() => (location.hash = "pasos"));
+  await page.waitForTimeout(2500);
+  const back = await shownCount(page);
+  check("3-pasos", "al volver retoma con el mismo total", back === beforeLeaving, `${beforeLeaving} → ${back}`);
+  await debugSteps("--el live 5");
+  await page.waitForTimeout(2000);
+  check("3-pasos", "y sigue contando en vivo", (await shownCount(page)) === beforeLeaving + 5, String(await shownCount(page)));
+  // Permission denied: Health Connect keeps working without the sensor.
+  try { await shell(`pm revoke ${PKG} android.permission.ACTIVITY_RECOGNITION`); } catch {}
+  page = await launch();
+  await page.evaluate(() => (location.hash = "pasos"));
+  await page.waitForTimeout(2500);
+  const noSensor = await shownCount(page);
+  check("3-pasos", "sin permiso de actividad física la lectura de Health Connect sigue", Number.isFinite(noSensor) && noSensor >= base, String(noSensor));
+  await screenshot("pasos-sin-permiso-actividad");
+}, 8);
+
+// ---------------------------------------------------------------- Journey 5: animations on the Pixel-shaped screen
+await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
+  // With animations on, the moment animates the emblem; with «Quitar animaciones» it is a still card.
+  for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 1`);
+  let page = await launch();
+  await page.evaluate(() => (location.hash = "perfil"));
+  await page.getByRole("button", { name: "Volver a ver la intro" }).click();
+  const moving = page.locator('.moment[data-moment="intro"]');
+  await moving.waitFor({ timeout: 5000 });
+  const cls = await moving.getAttribute("class");
+  await sleep(700);
+  await screenshot("intro-con-movimiento");
+  const box = await moving.locator(".moment-emblem img, video").first().boundingBox();
+  const viewport = await page.evaluate(() => [innerWidth, innerHeight]);
+  check("5-animaciones", "intro con movimiento (video o emblema animado), centrada en pantalla 20:9", /has-video|is-fallback/.test(cls) && box && Math.abs(box.x + box.width / 2 - viewport[0] / 2) < 8, `${cls} · ${JSON.stringify(box)} · ${viewport}`);
+  await moving.waitFor({ state: "detached", timeout: 8000 });
+  for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
+  page = await launch();
+  await page.evaluate(() => (location.hash = "perfil"));
+  await page.getByRole("button", { name: "Volver a ver la intro" }).click();
+  const still = page.locator('.moment[data-moment="intro"]');
+  await still.waitFor({ timeout: 5000 });
+  check("5-animaciones", "con «Quitar animaciones» la intro es un estado estático", /is-still/.test(await still.getAttribute("class")));
+  const skip = page.getByRole("button", { name: "Saltar" });
+  check("5-animaciones", "el control para saltarla es accesible", await skip.isVisible());
+  await skip.click();
+  const inventory = await page.evaluate(async () => (await fetch("./assets/animaciones/manifest.json")).json());
+  writeFileSync(`${OUT}/animaciones-incluidas.json`, JSON.stringify(inventory, null, 2));
+  console.log("videos en el APK:", Object.keys(inventory.videos ?? {}).join(", ") || "ninguno (se usa el emblema)");
+});
+
+// ---------------------------------------------------------------- Journey 3c: midnight and reboot
+await step("3-pasos", "medianoche: el widget no muestra los pasos de ayer", async () => {
+  // Move the clock to 23:59:30 and let midnight pass with the app closed.
+  await shell("input keyevent KEYCODE_HOME");
+  const rooted = adb(["root"], 30000);
+  await sleep(3000);
+  adb(["wait-for-device"], 60000);
+  await shell("settings put global auto_time 0");
+  const tomorrow = (await shell("date -d @$(( $(date +%s) )) +%m%d%Y")).trim();
+  await shell(`date ${tomorrow.slice(0, 4)}2359${tomorrow.slice(4)}.30`);
+  await sleep(3000);
+  const beforeMidnight = await find((n) => n.pkg === PKG && /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · /.test(n.text), 5000);
+  await sleep(75000); // 00:00:45 — the midnight alarm fires at 00:00:20
+  await screenshot("widget-despues-de-medianoche");
+  const after = nodes(await dump()).filter((n) => n.pkg === PKG).map((n) => n.text).filter(Boolean);
+  const newDay = new Date(Date.parse((await shell("date +%Y-%m-%dT%H:%M:%S")).trim()));
+  const label = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][newDay.getDay()] + " " + newDay.getDate();
+  const ok = after.some((t) => t.startsWith("Pendiente") || t.startsWith(label)) && !after.some((t) => beforeMidnight && t === beforeMidnight.text);
+  check("3-pasos", "a las 00:00 el widget pasa a pendiente o al día nuevo", ok, `${rooted.trim()} · antes «${beforeMidnight?.text}» · después ${JSON.stringify(after)}`);
+  const page = await launch();
+  await page.evaluate(() => (location.hash = "pasos"));
+  await page.waitForTimeout(3000);
+  const inApp = await page.getByTestId("steps-count").first().textContent();
+  check("3-pasos", "en la app, después de medianoche no aparecen los pasos de ayer", !/^[1-9]/.test(inApp.replace(/\./g, "")) || inApp === "0", inApp);
+}, 5);
+
+await step("3-pasos", "reinicio del teléfono", async () => {
+  adb(["reboot"], 30000);
+  await sleep(10000);
+  adb(["wait-for-device"], 240000);
+  for (let i = 0; i < 60 && (await shell("getprop sys.boot_completed").catch(() => "")).trim() !== "1"; i++) await sleep(4000);
+  await sleep(25000);
+  await shell("input keyevent KEYCODE_WAKEUP");
+  await shell("wm dismiss-keyguard");
+  await shell("input keyevent KEYCODE_HOME");
+  await sleep(4000);
+  const widget = await find((n) => n.pkg === PKG && (/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · /.test(n.text) || n.text.startsWith("Pendiente")), 15000);
+  await screenshot("widget-tras-reinicio");
+  check("3-pasos", "después de reiniciar, el widget vuelve a mostrar día y hora (o pendiente)", Boolean(widget), widget?.text);
+  const alarm = await shell(`dumpsys alarm | grep -A2 "${PKG}" | grep -i MIDNIGHT || true`);
+  check("3-pasos", "la alarma de medianoche vuelve a programarse", /MIDNIGHT/.test(alarm), alarm.split("\n")[0]);
+}, 7);
 
 writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
 const failed = results.filter((r) => !r.ok);

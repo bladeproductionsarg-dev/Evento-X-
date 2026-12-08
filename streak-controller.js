@@ -17,6 +17,7 @@ export function createStreakController({
   render,
   persist,
   onAttendance = () => {},
+  onStatus = () => {},
   toast,
   route,
 }) {
@@ -66,6 +67,7 @@ export function createStreakController({
       void persist();
       onAttendance();
     }
+    onStatus(status);
     if (["inicio", "racha"].includes(route())) redraw();
   }
   async function refresh({ auto = false } = {}) {

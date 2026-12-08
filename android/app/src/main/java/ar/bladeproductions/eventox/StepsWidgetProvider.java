@@ -69,7 +69,7 @@ public class StepsWidgetProvider extends AppWidgetProvider {
         StepsState state = StepsRepository.display(c);
         RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget_steps);
         views.setTextViewText(R.id.steps_count, state.headline(StepsState.locale()));
-        String caption = refreshing ? "Actualizando…" : state.caption(StepsRepository.time(state.readAt), StepsRepository.backgroundGranted(c));
+        String caption = refreshing ? "Actualizando…" : state.caption(StepsState.dayLabel(LocalDate.parse(state.day)), StepsRepository.time(state.readAt), StepsRepository.backgroundGranted(c));
         views.setTextViewText(R.id.steps_caption, caption);
         views.setContentDescription(R.id.steps_root, "Pasos de hoy: " + state.headline(StepsState.locale()) + ". " + caption);
         boolean needsPermission = StepsState.PERMISSION.equals(state.status);
@@ -99,7 +99,13 @@ public class StepsWidgetProvider extends AppWidgetProvider {
     static void scheduleMidnightAlarm(Context c) {
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
         if (alarms == null) return;
-        // A short window right after midnight; no exact-alarm permission needed.
-        alarms.setWindow(AlarmManager.RTC_WAKEUP, nextMidnight() + 15_000, 5 * 60_000, broadcast(c, ACTION_MIDNIGHT, 2));
+        // Right after midnight the widget has to stop showing yesterday's number. setWindow does not run in Doze
+        // (deferred until the phone wakes) and its window is clipped to at least 10 minutes on Android 12+;
+        // setAndAllowWhileIdle may run during Doze and needs no exact-alarm permission. If Android still delays
+        // it, the caption names the day ("Dom 7 · 23:58"), so the number never passes as today's.
+        PendingIntent midnight = broadcast(c, ACTION_MIDNIGHT, 2);
+        if (Build.VERSION.SDK_INT >= 31 && alarms.canScheduleExactAlarms())
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight() + 20_000, midnight);
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight() + 20_000, midnight);
     }
 }

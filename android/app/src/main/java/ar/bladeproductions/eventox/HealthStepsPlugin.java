@@ -1,5 +1,6 @@
 package ar.bladeproductions.eventox;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -16,12 +17,17 @@ import java.util.List;
 
 @CapacitorPlugin(name = "HealthSteps", permissions = {
     @Permission(alias = "steps", strings = { StepsRepository.READ_STEPS }),
-    @Permission(alias = "background", strings = { StepsRepository.READ_IN_BACKGROUND })
+    @Permission(alias = "background", strings = { StepsRepository.READ_IN_BACKGROUND }),
+    @Permission(alias = "motion", strings = { Manifest.permission.ACTIVITY_RECOGNITION })
 })
 public class HealthStepsPlugin extends Plugin {
     private String pendingRoute;
+    private boolean liveWanted;
+
+    static volatile HealthStepsPlugin current;
 
     @Override public void load() {
+        current = this;
         pendingRoute = MainActivity.takeRoute(getActivity().getIntent());
     }
 
@@ -32,6 +38,77 @@ public class HealthStepsPlugin extends Plugin {
         JSObject data = new JSObject();
         data.put("route", route);
         notifyListeners("route", data, true);
+    }
+
+    // ---- Live steps: only while Inicio or Pasos are on screen.
+
+    private void sendLive(StepsState state) {
+        JSObject data = new JSObject();
+        data.put("status", state.status);
+        if (state.hasNumber()) {
+            data.put("count", state.count);
+            data.put("synced", state.synced);
+            data.put("syncedAt", state.syncedAt);
+            data.put("pending", state.pending);
+        }
+        data.put("day", state.day);
+        data.put("readAt", state.readAt);
+        data.put("live", state.live);
+        notifyListeners("live", data);
+    }
+
+    private JSObject liveAnswer(boolean started) {
+        JSObject data = StepsRepository.toJS(getContext(), StepsRepository.display(getContext()));
+        data.put("started", started);
+        return data;
+    }
+
+    /** Starts the sensor (if there is one and it is allowed) and reconciles with Health Connect. */
+    @PluginMethod public void startLive(PluginCall call) {
+        liveWanted = true;
+        boolean started = LiveSteps.start(getContext(), this::sendLive);
+        StepsRepository.refresh(getContext(), true, state -> call.resolve(liveAnswer(started)));
+    }
+
+    @PluginMethod public void stopLive(PluginCall call) {
+        liveWanted = false;
+        LiveSteps.stop(getContext());
+        StepsWidgetProvider.updateAll(getContext());
+        call.resolve(liveAnswer(false));
+    }
+
+    /** Asks for "Physical activity" in context (from the steps card), then starts listening if allowed. */
+    @PluginMethod public void requestMotion(PluginCall call) {
+        if (LiveSteps.permitted(getContext())) { startLive(call); return; }
+        requestPermissionForAlias("motion", call, "motionResult");
+    }
+
+    @PermissionCallback private void motionResult(PluginCall call) {
+        if (!LiveSteps.permitted(getContext())) {
+            JSObject data = liveAnswer(false);
+            data.put("denied", true);
+            call.resolve(data);
+            return;
+        }
+        startLive(call);
+    }
+
+    @Override protected void handleOnPause() {
+        super.handleOnPause();
+        // Leaving the app: stop listening and hand the latest reading and its time to the widget.
+        if (LiveSteps.isRunning()) LiveSteps.stop(getContext());
+        StepsWidgetProvider.updateAll(getContext());
+    }
+
+    @Override protected void handleOnResume() {
+        super.handleOnResume();
+        if (liveWanted && !LiveSteps.isRunning()) LiveSteps.start(getContext(), this::sendLive);
+    }
+
+    /** Debug builds: steps as if the sensor had seen them (see DebugStepsReceiver). */
+    static void injectLive(android.content.Context c, long steps) {
+        HealthStepsPlugin plugin = current;
+        LiveSteps.inject(c, steps, plugin == null ? null : plugin::sendLive);
     }
 
     @PluginMethod public void takeLaunchRoute(PluginCall call) {

@@ -88,7 +88,8 @@ export function newState() {
     active: null,
     weekGoal: 4,
     streak: newStreak(),
-    ui: { celebrated: null, lastSession: null },
+    ui: { celebrated: null, lastSession: null, celebratedThrough: "", milestones: [] },
+    evidence: [],
   };
 }
 
@@ -202,17 +203,25 @@ export function suggestedRoutine(state, date = new Date()) {
 
 // ---------- History ----------
 
-function recordsFor(session, name) {
-  return session.records.filter((record) => sameName(record.exercise, name));
+// The same exercise means the same catalogue entry (or your own exercise) when both sides know it; older
+// records without that reference match only the exact same name (accents and capitals aside), never a similar one.
+const target = (exercise) => (typeof exercise === "string" ? { name: exercise, ref: null } : { name: exercise.name, ref: exercise.ref ?? null });
+export function sameExercise(record, exercise) {
+  const wanted = target(exercise);
+  if (record.ref && wanted.ref) return record.ref === wanted.ref;
+  return sameName(record.exercise, wanted.name);
+}
+function recordsFor(session, exercise) {
+  return session.records.filter((record) => sameExercise(record, exercise));
 }
 
 // The best set the last time this exercise was done, e.g. 60 kg × 8.
-export function lastPerformance(sessions, name, before = Infinity) {
+export function lastPerformance(sessions, exercise, before = Infinity) {
   const sorted = [...sessions]
     .filter((session) => session.finishedAt < before)
     .sort((a, b) => b.finishedAt - a.finishedAt);
   for (const session of sorted) {
-    const records = recordsFor(session, name);
+    const records = recordsFor(session, exercise);
     if (!records.length) continue;
     const top = records.reduce((best, record) =>
       record.kg > best.kg || (record.kg === best.kg && record.reps > best.reps) ? record : best,
@@ -231,17 +240,27 @@ export function formatKg(kg) {
   return new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(kg);
 }
 
+/** How many exercises of this session had an earlier record to compare with. 0 means: this is the reference. */
+export function comparableCount(session, sessions) {
+  const seen = new Map();
+  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null });
+  const earlier = sessions.filter((item) => item.id !== session.id);
+  return [...seen.values()].filter((exercise) => lastPerformance(earlier, exercise, session.finishedAt)).length;
+}
+
 export function improvements(session, sessions) {
-  const names = [...new Set(session.records.map((record) => record.exercise))];
+  const seen = new Map();
+  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null });
   const result = [];
-  for (const name of names) {
+  for (const exercise of seen.values()) {
+    const name = exercise.name;
     const previous = lastPerformance(
       sessions.filter((item) => item.id !== session.id),
-      name,
+      exercise,
       session.finishedAt,
     );
     if (!previous) continue;
-    const now = lastPerformance([session], name);
+    const now = lastPerformance([session], exercise);
     if (now.kg > previous.kg)
       result.push({
         exercise: name,
@@ -282,7 +301,7 @@ export function newWorkout(now = Date.now(), routine = defaultRoutine(), session
     updatedAt: now,
     exercise: 0,
     sets: snapshot.exercises.map((exercise) =>
-      setsFor(exercise, lastPerformance(sessions, exercise.name)),
+      setsFor(exercise, lastPerformance(sessions, exercise)),
     ),
     restEndsAt: null,
     restRemaining: 90,
@@ -319,7 +338,7 @@ export function swapExercise(workout, index, replacement, sessions = []) {
   else exercise.replaces = original;
   const next = structuredClone(workout);
   next.routine.exercises[index] = exercise;
-  next.sets[index] = setsFor(exercise, lastPerformance(sessions, exercise.name));
+  next.sets[index] = setsFor(exercise, lastPerformance(sessions, exercise));
   next.updatedAt = Date.now();
   return next;
 }
@@ -350,6 +369,7 @@ export function finishWorkout(workout, now = Date.now()) {
       .map((set) => {
         const exercise = workout.routine.exercises[i];
         const record = { exercise: exercise.name, kg: set.kg ?? 0, reps: set.reps };
+        if (exercise.ref) record.ref = exercise.ref;
         if (exercise.replaces) record.replaces = exercise.replaces;
         return record;
       }),
@@ -455,6 +475,20 @@ export function readState(raw) {
       .filter((item) => typeof item?.id === "string" && label(item.name) && label(item.muscle))
       .map(({ id, name, muscle }) => ({ id, name, muscle }));
     const ui = state.ui && typeof state.ui === "object" ? state.ui : {};
+    const streak = sanitizeStreak(state.streak);
+    // 0.6 remembered only the day of the last celebration: everything up to it (or up to yesterday, when there
+    // was none) counts as already celebrated, so an update never replays old arrivals.
+    const yesterday = dateKey(new Date(Date.now() - 86400000));
+    const celebratedThrough =
+      typeof ui.celebratedThrough === "string"
+        ? ui.celebratedThrough
+        : typeof ui.celebrated?.date === "string"
+          ? ui.celebrated.date
+          : streak.attendance.map((item) => item.date).filter((date) => date <= yesterday).at(-1) ?? "";
+    const evidence = (Array.isArray(state.evidence) ? state.evidence : [])
+      .filter((item) => typeof item?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && typeof item.reason === "string" && Number.isFinite(item.at))
+      .map(({ date, reason, at }) => ({ date, reason: reason.slice(0, 20), at }))
+      .slice(-120);
     return {
       ...newState(),
       routines,
@@ -462,8 +496,11 @@ export function readState(raw) {
       sessions: state.sessions.filter(validSession),
       active,
       weekGoal: Number.isInteger(state.weekGoal) ? state.weekGoal : 4,
-      streak: sanitizeStreak(state.streak),
+      streak,
+      evidence,
       ui: {
+        celebratedThrough,
+        milestones: Array.isArray(ui.milestones) ? ui.milestones.filter((item) => typeof item === "string").slice(-10) : [],
         celebrated:
           ui.celebrated && typeof ui.celebrated.date === "string" && Number.isInteger(ui.celebrated.level)
             ? { date: ui.celebrated.date, level: ui.celebrated.level, count: Number(ui.celebrated.count) || 0 }
