@@ -1,4 +1,4 @@
-const CACHE = "evento-x-v7";
+const CACHE = "evento-x-v8";
 const ASSETS = [
   "./",
   "./index.html",

@@ -23,7 +23,7 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:importantForAccessibility="no"
-                android:src="@drawable/widget_x" />
+                android:src="@drawable/widget_emblem" />
             <TextView
                 android:id="@+id/steps_title"
                 android:layout_width="wrap_content"
