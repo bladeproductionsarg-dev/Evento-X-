@@ -18,7 +18,7 @@ const MOMENTS = {
   "llegada-fuego-neon": { max: 4.5 },
   "llegada-fuego-intenso": { max: 4.5 },
   "llegada-fuego-glitch": { max: 4.5 },
-  "entrenamiento-guardado": { max: 3.5 },
+  "entrenamiento-guardado": { max: 6 },
   "hito-60": { max: 6 },
 };
 const [moment, input, ...rest] = process.argv.slice(2);

@@ -27,4 +27,11 @@ Un video con fondo negro puro se mezcla con el fondo oscuro (`mix-blend-mode: sc
 | Archivo | Estado |
 | --- | --- |
 | `intro.mp4` | Incluido (8 dic). Dreamina, 720×1280 → recortado a 720×720 centrado para sacar la marca «AI» y el logo de Dreamina; sin audio; 3,2 s (se quitaron 0,23 s vacíos al inicio y 1,6 s casi quietos al final). Emblema entero, de cuatro puntas, sin números romanos. Revisión: `docs/animaciones-revision/intro.jpg`. |
-| `llegada-fuego-blanco.mp4`, `llegada-fuego-neon.mp4`, `llegada-fuego-intenso.mp4`, `llegada-fuego-glitch.mp4`, `entrenamiento-guardado.mp4`, `hito-60.mp4` | Pendientes: se usa el emblema animado. |
+| `llegada-fuego-blanco.mp4` | Incluido (video_5). Fuego blanco. **Emblema de 6 puntas**, no el de 4 del logo. Al encenderse, el fuego dibuja ~1 s una forma parecida a «Ш» dentro del anillo. |
+| `llegada-fuego-neon.mp4` | Incluido (video_6). Fuego violeta. **Emblema de 6 puntas.** |
+| `llegada-fuego-intenso.mp4` | Incluido (video_7). Fuego violeta intenso con chispas. **Emblema de 8 puntas.** |
+| `llegada-fuego-glitch.mp4` | Incluido (video_8). Emblema de 4 puntas como el logo; el glitch corta el emblema en franjas durante ~0,3 s. |
+| `entrenamiento-guardado.mp4` | Incluido (video_9). Anillo que se completa, destello y halo. **Emblema de 8 puntas.** |
+| `hito-60.mp4` | Pendiente: se usa el emblema animado con glitch. |
+
+Los videos de llegada duran 10 s en el original; se dejó el encendido y el pico del fuego (3,6 s) y se pasa con un fundido de 0,5 s al final, con el emblema ya asentado: 4,5 s en total. Ninguno tenía marca de agua ni audio útil.
