@@ -8,9 +8,9 @@ Cada momento busca primero su video en `assets/animaciones/`. Si el archivo no e
 | Llegada, fuego blanco (1–20) | `llegada-fuego-blanco.mp4` | Una vez por cada asistencia nueva y válida. Si llegó con la pantalla bloqueada, al abrir Evento X (hasta 3 días después). |
 | Llegada, violeta neón (21–40) | `llegada-fuego-neon.mp4` | Igual, en ese nivel. Sin video: emblema + fuego de ese nivel. |
 | Llegada, violeta detallado (41–59) | `llegada-fuego-intenso.mp4` | Igual. |
-| Llegada, violeta glitch (60+) | `llegada-fuego-glitch.mp4` | Generado (8 dic) a partir de video_7: emblema de 8 puntas; glitch hecho por código solo sobre el brillo del fuego (una copia desenfocada con separación RGB en ráfagas, sumada en modo pantalla), así el emblema queda nítido y entero. Receta: separación RGB de ±22 px, 6 ráfagas de 0,18 s, opacidad 0,6. |
+| Llegada, violeta glitch (60+) | `llegada-fuego-glitch.mp4` | Igual, desde la 61. |
 | Entrenamiento guardado | `entrenamiento-guardado.mp4` | Solo después de confirmar que la sesión quedó escrita. Acompaña el resumen real (rutina, series, kg y la mejora concreta). Si falla el guardado, no hay animación: aparece «Reintentar guardado» y la sesión sigue abierta. |
-| Hito de 60 | `hito-60.mp4` | Generado (8 dic) a partir de video_7: 5 s de fuego con fundido al emblema asentado (5,9 s), con un glitch más fuerte (±30 px, 13 ráfagas, también sobre el emblema ya quieto). El emblema no se corta. |
+| Hito de 60 | `hito-60.mp4` | Al pasar de 59 a 60 dentro de una misma racha. Reemplaza la llegada de ese día. Se guarda qué racha ya lo vio: reabrir en 60 o pasar a 61 no lo repite. |
 
 ## Cómo se incorpora un video
 
