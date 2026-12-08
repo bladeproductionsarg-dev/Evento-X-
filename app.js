@@ -341,6 +341,23 @@ function routineDays() {
   );
 }
 
+// A new screen comes in with a short cascade and its rings draw themselves; repaints of numbers never do.
+let lastRendered = "";
+let enterTimer;
+function enterScreen() {
+  if (!motionAllowed.matches) return;
+  main.classList.remove("screen-enter");
+  void main.offsetWidth;
+  main.classList.add("screen-enter");
+  clearTimeout(enterTimer);
+  enterTimer = setTimeout(() => main.classList.remove("screen-enter"), 900);
+  for (const circle of main.querySelectorAll("circle[stroke-dasharray][stroke-dashoffset]")) {
+    const full = Number(circle.getAttribute("stroke-dasharray"));
+    const to = Number(circle.getAttribute("stroke-dashoffset"));
+    if (!Number.isFinite(full) || !Number.isFinite(to) || to >= full) continue;
+    circle.animate([{ strokeDashoffset: full }, { strokeDashoffset: to }], { duration: 900, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", delay: 120, fill: "backwards" });
+  }
+}
 function render({ focus = false } = {}) {
   const route = currentRoute();
   const gym = streakController.status;
@@ -358,6 +375,8 @@ function render({ focus = false } = {}) {
       }),
   };
   main.innerHTML = screens[route]();
+  if (route !== lastRendered) enterScreen();
+  lastRendered = route;
   document.querySelector("#header-lead").innerHTML =
     route === "inicio"
       ? homeHeader()
@@ -663,6 +682,13 @@ main.addEventListener("click", async (event) => {
     if (result.denied) toast("Sin el permiso no podemos leer tus pasos. Podés habilitarlo desde Health Connect.");
     return;
   }
+  if (action === "replay-flame") {
+    const stats = streakStats(state.streak);
+    if (!stats.current || momentOpen()) return;
+    const kind = stats.current >= 60 ? "milestone" : `arrival-${stats.level.id}`;
+    await playMoment(kind, { eyebrow: "Tu fuego", title: `${stats.current} ${stats.current === 1 ? "asistencia" : "asistencias"} en tu racha`, detail: stats.level.name }, { flame: flame(stats.current, "flame-celebrate") });
+    return;
+  }
   if (action === "steps-refresh") {
     await refreshSteps();
     if (await loadHistory({ force: true })) redrawKeepingPlace();
@@ -959,6 +985,11 @@ function syncStepsVisibility() {
   if (visible && currentRoute() === "pasos") void loadHistory().then((loaded) => loaded && redrawKeepingPlace());
 }
 window.addEventListener("hashchange", syncStepsVisibility);
+// An emblem image that is missing (an APK built without the videos) falls back to the logo.
+document.addEventListener("error", (event) => {
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.dataset.fallback && !img.src.endsWith(img.dataset.fallback.slice(1))) img.src = img.dataset.fallback;
+}, true);
 document.addEventListener("visibilitychange", syncStepsVisibility);
 document.addEventListener("visibilitychange", () => !document.hidden && setTimeout(celebrateAttendance, 400));
 launchRoute(goTo)

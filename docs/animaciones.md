@@ -37,3 +37,7 @@ Un video con fondo negro puro se mezcla con el fondo oscuro (`mix-blend-mode: sc
 Los videos de llegada duran 10 s en el original; se dejó el encendido y el pico del fuego (3,6 s) y se pasa con un fundido de 0,5 s al final, con el emblema ya asentado: 4,5 s en total. Ninguno tenía marca de agua ni audio útil.
 
 Decisión de Felipe (8 dic): las puntas del emblema crecen con el nivel. Logo e intro: 4; fuego blanco y neón: 6; intenso, glitch, hito 60 y entrenamiento guardado: 8. El video_8 original (4 puntas, glitch que cortaba el emblema) quedó afuera.
+
+## Racha
+
+La racha muestra el emblema del nivel actual con su fuego: `assets/racha/fuego-1..4.webp` (blanco, neón, intenso, glitch), recortados del último cuadro de cada video de llegada, con el negro pasado a transparencia. Sin racha se ve el logo apagado. Tocar el emblema grande en Racha repite la animación de tu nivel. Con «Quitar animaciones» el emblema queda quieto.

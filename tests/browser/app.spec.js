@@ -102,11 +102,11 @@ test("intro plays once on a cold start, can be replayed from Perfil, and respect
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  // No video yet: the light emblem animation stands in, then leaves by itself.
+  // The intro video (or, without it, the emblem animation) plays and then leaves by itself.
   const intro = page.locator('.moment[data-moment="intro"]');
   await expect(intro).toBeVisible();
-  await expect(intro.locator(".moment-emblem img")).toBeVisible();
-  await expect(intro).toBeHidden({ timeout: 4000 });
+  await expect(intro.locator(".moment-video, .moment-emblem img").first()).toBeVisible();
+  await expect(intro).toBeHidden({ timeout: 8000 });
   await expect(page.locator("#splash")).toBeHidden();
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();

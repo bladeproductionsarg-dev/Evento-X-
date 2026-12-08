@@ -8,11 +8,13 @@ export const escapeHTML = (text) =>
         char
       ],
   );
-const flamePath =
-  "M50 8C60 29 41 37 55 49c10-5 13-15 12-23 23 23 29 42 21 59-7 16-21 24-38 24S17 99 12 83C6 64 16 47 29 38c-2 14 1 21 8 24C46 49 30 31 50 8Z";
+// The streak is shown with the emblem as each fire video leaves it (white, neon, intense, glitch): the same
+// look as the arrival moments (assets/racha, cut from the last frame of each video). If one is missing, the logo.
 export function flame(days, className = "") {
   const level = flameLevel(days);
-  return `<span class="streak-flame level-${level.id} ${days ? "" : "unlit"} ${className}" aria-hidden="true"><svg viewBox="0 0 100 116"><path class="flame-body" d="${flamePath}"/>${level.id >= 3 ? '<path class="flame-detail" d="M50 53c12 19-5 24 4 36 9-3 14-11 14-20 10 22-2 32-17 32-16 0-23-13-17-26 1 9 6 12 10 10 5-10-3-18 6-32Z"/><path class="flame-ridge" d="m20 72 9 9m43-30 7 12m-17 35 8-5"/>' : '<path class="flame-core" d="M49 65c10 13-3 17 4 25 5-1 8-5 9-11 7 12 0 22-12 22-13 0-21-15-12-25 1 7 4 9 7 7 4-6-1-10 4-18Z"/>'}</svg>${level.id === 4 ? `<svg class="flame-glitch glitch-a" viewBox="0 0 100 116"><path d="${flamePath}"/></svg><svg class="flame-glitch glitch-b" viewBox="0 0 100 116"><path d="${flamePath}"/></svg><i class="flame-spark"></i>` : ""}</span>`;
+  const src = days ? `./assets/racha/fuego-${level.id}.webp` : "./assets/emblema.webp";
+  const img = (extra = "") => `<img class="ember ${extra}" src="${src}" alt="" decoding="async" data-fallback="./assets/emblema.webp"/>`;
+  return `<span class="streak-flame streak-emblem level-${level.id} ${days ? "" : "unlit"} ${className}" aria-hidden="true"><i class="ember-glow"></i>${img()}${level.id === 4 && days ? img("glitch-a") + img("glitch-b") : ""}${level.id >= 3 && days ? '<i class="ember-sparks"></i>' : ""}</span>`;
 }
 export function streakTile(streak, reason) {
   const stats = streakStats(streak);
@@ -49,7 +51,7 @@ export function renderStreak(streak, location, draft, reason, { native = isNativ
     : 100;
   const configured = streak.schedules.length > 0;
   return `<div class="screen-title-row"><div><span class="eyebrow">La constancia toma forma</span><h1 class="page-heading">Tu racha</h1></div><span class="tag">${stats.status === "recorded" ? "Encendida" : stats.current ? "En marcha" : "Por encender"}</span></div>
-    <section class="panel streak-hero" aria-label="Racha actual">${flame(stats.current, "flame-hero")}<div class="streak-count"><strong data-testid="streak-count">${stats.current}</strong><span>${stats.current === 1 ? "asistencia consecutiva" : "asistencias consecutivas"}</span></div><h2>${stats.current ? stats.level.name : "Todo empieza con una visita."}</h2><p>${stats.current ? stats.level.label : "El fuego se enciende con tu primera llegada al gimnasio en un día programado."}</p><div class="streak-best"><span>Mejor racha <strong>${stats.best}</strong></span><span>Total de asistencias <strong>${stats.total}</strong></span></div></section>
+    <section class="panel streak-hero" aria-label="Racha actual"><button type="button" class="flame-replay" data-action="replay-flame" aria-label="Ver la animación de tu fuego"${stats.current ? "" : " disabled"}>${flame(stats.current, "flame-hero")}</button><div class="streak-count"><strong data-testid="streak-count">${stats.current}</strong><span>${stats.current === 1 ? "asistencia consecutiva" : "asistencias consecutivas"}</span></div><h2>${stats.current ? stats.level.name : "Todo empieza con una visita."}</h2><p>${stats.current ? stats.level.label : "El fuego se enciende con tu primera llegada al gimnasio en un día programado."}</p><div class="streak-best"><span>Mejor racha <strong>${stats.best}</strong></span><span>Total de asistencias <strong>${stats.total}</strong></span></div></section>
     ${reasonCard(reason, location, native)}
     <section class="streak-section"><div class="section-row"><h2 class="section-heading">Esta semana</h2><span class="tiny muted">${stats.weekCount} / ${stats.weekGoal} asistencias</span></div><div class="panel attendance-week">${stats.week.map((day) => `<div class="attendance-day ${day.today ? "is-today" : ""}"><span>${day.short}</span><span class="attendance-circle ${day.done ? "done" : day.missed ? "missed" : day.planned ? "planned" : "rest"}" aria-label="${day.name}, ${day.done ? "asistencia confirmada" : day.missed ? "asistencia pendiente no registrada" : day.planned ? "programado" : "descanso"}">${day.done ? "✓" : day.missed ? "×" : day.date}</span></div>`).join("")}</div><p class="field-hint">Los descansos no cortan la racha. Si termina un día programado sin asistencia, volvés a cero.</p></section>
     ${streakHistory(streak, evidence)}

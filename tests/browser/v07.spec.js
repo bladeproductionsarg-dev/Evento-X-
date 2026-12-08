@@ -158,3 +158,13 @@ test("a delivered intro video plays blended over the dark background; a broken o
   await expect(intro.locator(".moment-emblem img")).toBeVisible();
   await expect(intro).toBeHidden({ timeout: 5000 });
 });
+
+test("the streak shows the emblem of its fire level and replays its animation on tap", async ({ page }) => {
+  await open(page, seeded({ attendanceDays: 25, celebratedThrough: day(0) }), "racha");
+  const hero = page.locator(".flame-hero");
+  await expect(hero).toHaveClass(/level-2/);
+  await expect(hero.locator("img.ember").first()).toHaveAttribute("src", "./assets/racha/fuego-2.webp");
+  await expect.poll(() => hero.locator("img.ember").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Ver la animación de tu fuego" }).click();
+  await expect(page.locator('.moment[data-moment="arrival-2"]')).toContainText("25 asistencias en tu racha");
+});

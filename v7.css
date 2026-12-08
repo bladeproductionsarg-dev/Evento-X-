@@ -93,3 +93,87 @@
   .moment, .moment.leaving, .moment-card, .moment-emblem img, .moment-emblem.glitch img, .moment-flame { animation: none !important; }
 }
 .moment-still { width: min(100%, 360px); max-height: 56vh; object-fit: contain; mix-blend-mode: screen; }
+
+/* ---------- 0.7: emblem everywhere the old X was ---------- */
+.x-mark { background: url("./assets/emblema.webp") center / contain no-repeat !important; clip-path: none !important; -webkit-mask: none; mask: none; filter: drop-shadow(0 0 6px #a64dff66); }
+.brand .x-mark { width: 28px; height: 28px; filter: drop-shadow(0 0 5px #a64dff66); }
+
+/* ---------- Streak: the emblem of each fire level (same look as the arrival videos) ---------- */
+.streak-emblem { position: relative; width: 48px; height: 48px; aspect-ratio: 1; display: inline-block; color: inherit; filter: none; }
+.streak-emblem > svg { display: none; }
+.streak-emblem .ember { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 72%); mask-image: radial-gradient(circle, #000 58%, transparent 72%); }
+.streak-emblem .ember-glow { position: absolute; inset: 11%; border-radius: 50%; background: radial-gradient(circle, var(--ember, #ffffff55), transparent 70%); }
+.streak-emblem.level-1 { --ember: #f4eeff66; }
+.streak-emblem.level-2 { --ember: #b44dff88; }
+.streak-emblem.level-3 { --ember: #d05cffaa; }
+.streak-emblem.level-4 { --ember: #c34bffbb; }
+.streak-emblem.unlit .ember { filter: grayscale(1) brightness(0.55); }
+.streak-emblem.unlit .ember-glow { display: none; }
+.streak-emblem .glitch-a, .streak-emblem .glitch-b { opacity: 0; pointer-events: none; }
+.streak-emblem .ember-sparks { position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(circle at 22% 30%, #ffb3f2 0 1.2px, transparent 2px), radial-gradient(circle at 78% 24%, #ffd0ff 0 1px, transparent 2px),
+  radial-gradient(circle at 70% 78%, #ff9fe6 0 1.2px, transparent 2px), radial-gradient(circle at 30% 80%, #f4c2ff 0 1px, transparent 2px); opacity: 0; }
+.streak-home .streak-flame.streak-emblem { width: 52px; height: 52px; }
+.flame-level > .streak-flame.streak-emblem { width: 50px; height: 50px; margin-bottom: 6px; }
+.flame-hero.streak-emblem { width: 168px; height: 168px; margin: 0 auto 10px; }
+.flame-replay { display: block; margin: -6px auto 4px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.flame-replay:disabled { cursor: default; }
+.flame-replay:focus-visible { outline: 2px solid #c77dff; outline-offset: 4px; }
+.flame-celebrate.streak-emblem { width: 120px; height: 120px; }
+
+/* ---------- Motion (only when Android's «Quitar animaciones» is off) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Screens come in as a short cascade (only when the screen changes, never on a repaint of numbers). */
+  main.screen-enter > * { animation: rise-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  main.screen-enter > *:nth-child(2) { animation-delay: 0.04s; }
+  main.screen-enter > *:nth-child(3) { animation-delay: 0.08s; }
+  main.screen-enter > *:nth-child(4) { animation-delay: 0.12s; }
+  main.screen-enter > *:nth-child(5) { animation-delay: 0.16s; }
+  main.screen-enter > *:nth-child(n + 6) { animation-delay: 0.2s; }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+
+  /* The fire breathes; neon and intense breathe brighter, glitch splits its glow. */
+  .streak-emblem .ember-glow { animation: ember-breathe 2.8s ease-in-out infinite; }
+  .streak-emblem.level-2 .ember-glow, .streak-emblem.level-3 .ember-glow { animation-duration: 2.2s; }
+  .streak-emblem.level-3 .ember-sparks, .streak-emblem.level-4 .ember-sparks { animation: sparks-rise 2.4s linear infinite; }
+  .streak-emblem.level-4 .glitch-a { animation: glitch-a 3.2s steps(1) infinite; filter: hue-rotate(-40deg) saturate(1.6); }
+  .streak-emblem.level-4 .glitch-b { animation: glitch-b 3.2s steps(1) infinite; filter: hue-rotate(60deg) saturate(1.6); }
+  .flame-hero.streak-emblem .ember:first-of-type { animation: emblem-float 4.5s ease-in-out infinite; }
+  .flame-replay:active .streak-emblem { transform: scale(0.96); transition: transform 0.12s; }
+  @keyframes ember-breathe { 0%, 100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.06); } }
+  @keyframes sparks-rise { 0% { opacity: 0; transform: translateY(6%); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14%); } }
+  @keyframes emblem-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3%) scale(1.02); } }
+  @keyframes glitch-a { 0%, 86%, 100% { opacity: 0; transform: none; } 88% { opacity: 0.55; transform: translateX(-4%); } 91% { opacity: 0.4; transform: translateX(3%); } 93% { opacity: 0; } }
+  @keyframes glitch-b { 0%, 87%, 100% { opacity: 0; transform: none; } 89% { opacity: 0.5; transform: translateX(4%); } 92% { opacity: 0.35; transform: translateX(-2%); } 94% { opacity: 0; } }
+
+  /* Progress grows into place. */
+  main.screen-enter .track > span { animation: grow-x 0.8s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left; }
+  main.screen-enter .chart-bar { animation: grow-y 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: bottom; }
+  main.screen-enter .chart-col:nth-child(2) .chart-bar { animation-delay: 0.03s; }
+  main.screen-enter .chart-col:nth-child(3) .chart-bar { animation-delay: 0.06s; }
+  main.screen-enter .chart-col:nth-child(4) .chart-bar { animation-delay: 0.09s; }
+  main.screen-enter .chart-col:nth-child(5) .chart-bar { animation-delay: 0.12s; }
+  main.screen-enter .chart-col:nth-child(6) .chart-bar { animation-delay: 0.15s; }
+  main.screen-enter .chart-col:nth-child(n + 7) .chart-bar { animation-delay: 0.18s; }
+  @keyframes grow-x { from { transform: scaleX(0); } }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+
+  /* Touch feedback: buttons and cards answer the finger. */
+  .button { transition: transform 0.11s ease-out, filter 0.15s, box-shadow 0.2s; }
+  .button:active { transform: scale(0.97); filter: brightness(1.12); }
+  .button.primary:active { box-shadow: 0 0 0 6px #a64dff22, 0 0 24px #a64dff55; }
+  a.panel, .routine-card, .history-row, .segment { transition: transform 0.12s ease-out, background-color 0.2s; }
+  a.panel:active, .routine-card:active { transform: scale(0.985); }
+  .segment[aria-pressed="true"] { transition: background-color 0.25s, color 0.25s; }
+  .nav-item[aria-current] .icon { animation: tab-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes tab-pop { 40% { transform: translateY(-3px) scale(1.12); } }
+
+  /* Dialogs rise as sheets. */
+  dialog[open] { animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  dialog[open]::backdrop { animation: backdrop-in 0.26s ease-out; }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+  @keyframes backdrop-in { from { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .streak-emblem .glitch-a, .streak-emblem .glitch-b, .streak-emblem .ember-sparks { display: none; }
+}
