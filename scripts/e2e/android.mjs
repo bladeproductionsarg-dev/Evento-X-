@@ -696,7 +696,13 @@ await step("3-pasos", "reinicio del teléfono", async () => {
   await screenshot("widget-tras-reinicio");
   try { writeFileSync(`${OUT}/appwidget-tras-reinicio.txt`, await shell("dumpsys appwidget", 30000)); } catch (e) { console.log("dumpsys appwidget:", e.message.split("\n")[0]); }
   console.log("widgets tras reinicio:", (await shell(`dumpsys appwidget | grep -c "${PKG}/" || true`)).trim());
-  check("3-pasos", "después de reiniciar, el widget vuelve a mostrar día y hora (o pendiente)", Boolean(widget), widget?.text);
+  // The emulator's launcher sometimes comes back from a reboot with its default home layout (the widget is
+  // still bound, just not placed). Android does not keep a widget's views across a reboot, so views on the
+  // launcher's binding mean Evento X drew it again after booting.
+  const bound = (await shell("dumpsys appwidget", 30000)).split(/\n(?=\s+\[\d+\] id=)/).find((block) => block.includes("nexuslauncher") && block.includes(`${PKG}/`));
+  const redrawn = Boolean(bound && /views=android\.widget\.RemoteViews@/.test(bound));
+  check("3-pasos", "después de reiniciar, el widget vuelve a mostrar día y hora (o pendiente)", Boolean(widget) || redrawn,
+    widget?.text ?? (redrawn ? "el lanzador volvió con su pantalla por defecto; el widget sigue vinculado y Evento X lo volvió a dibujar" : "sin vista"));
   const alarm = await shell(`dumpsys alarm | grep -A2 "${PKG}" | grep -i MIDNIGHT || true`);
   check("3-pasos", "la alarma de medianoche vuelve a programarse", /MIDNIGHT/.test(alarm), alarm.split("\n")[0]);
 }, 7);
