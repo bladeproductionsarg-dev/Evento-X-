@@ -140,12 +140,13 @@ console.log("Emulator weekday:", weekdayName, await shell("date"));
 const OLD_APK = process.env.E2E_OLD_APK;
 const NEW_APK = process.env.E2E_NEW_APK || "android/app/build/outputs/apk/debug/app-debug.apk";
 if (OLD_APK) {
-  await step("0-actualizacion", "datos de la 0.6.0 sobreviven a la 0.7", async () => {
+  let before = "";
+  await step("0-actualizacion", "preparar datos en la 0.6.0", async () => {
     await shell("cmd location set-location-enabled true");
     await shell(`appops set ${PKG} android:mock_location allow`);
     for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]) await shell(`pm grant ${PKG} android.permission.${p}`);
     geo(GYM);
-    let page = await launch();
+    const page = await launch();
     console.log("versión instalada:", await shell(`dumpsys package ${PKG} | grep versionName || true`));
     await page.evaluate(() => (location.hash = "rutina"));
     await page.getByRole("button", { name: "+ Nueva" }).click();
@@ -180,21 +181,24 @@ if (OLD_APK) {
     geo(GYM);
     await page.getByRole("button", { name: "Verificar mi ubicación", exact: true }).click();
     await page.waitForTimeout(5000);
-    const before = await page.getByTestId("streak-count").textContent();
-    // …and a session in course, stopped after its first set.
-    await page.evaluate(() => (location.hash = "inicio"));
-    await page.getByRole("button", { name: /Entrenar igual hoy|Empezar Actualización/ }).first().click();
+    before = await page.getByTestId("streak-count").textContent();
+    // …and a session in course, stopped after its first set. With today's session finished, 0.6.0's Inicio
+    // has no start button, so it starts from the routine card.
+    await page.evaluate(() => (location.hash = "rutina"));
+    await page.locator(".routine-card", { hasText: "Actualización" }).getByRole("button", { name: "Empezar", exact: true }).click();
     await page.getByLabel("Peso de la serie 1 en kilogramos").fill("55");
     await page.getByRole("button", { name: "Guardar serie 1" }).click();
     await sleep(3000);
     await screenshot("0.6-antes-de-actualizar");
+  }, 6);
+  await step("0-actualizacion", "datos de la 0.6.0 sobreviven a la 0.7", async () => {
     current?.close();
     current = null;
     const installed = adb(["install", "-r", NEW_APK], 180000);
     check("0-actualizacion", "la 0.7 se instala encima de la 0.6.0 sin desinstalar", /Success/.test(installed), installed.split("\n").at(-1));
     const version = await shell(`dumpsys package ${PKG} | grep versionName || true`);
     check("0-actualizacion", "versión instalada 0.7.0", /0\.7\.0/.test(version), version.trim());
-    page = await launch();
+    const page = await launch();
     const heading = await page.locator(".exercise-heading").textContent().catch(() => "");
     const set = await page.locator(".set-row.current-set .set-index").textContent().catch(() => "");
     check("0-actualizacion", "la sesión en curso sigue abierta en la serie 2", heading === "Sentadilla" && set === "2", `${heading} / serie ${set}`);
@@ -219,7 +223,13 @@ if (OLD_APK) {
     current?.close();
     current = null;
   }, 8);
-  // The other journeys start from a clean install of 0.7.
+  // The other journeys start from a clean install of 0.7, even if the update journey failed half-way.
+  current?.close();
+  current = null;
+  if (!/0\.7\.0/.test(await shell(`dumpsys package ${PKG} | grep versionName || true`))) {
+    console.log("la 0.7 no quedó instalada; la instalo para los demás recorridos");
+    console.log(adb(["install", "-r", NEW_APK], 180000).split("\n").at(-1));
+  }
   await shell(`pm clear ${PKG}`);
   await sleep(2000);
 }

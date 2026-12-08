@@ -24,6 +24,7 @@ function resolveAll(spec) {
   else if (spec.kind === "label") list = pick([...root.querySelectorAll("input,select,textarea")], spec.name, spec.exact);
   else if (spec.kind === "testid") list = [...root.querySelectorAll('[data-testid="' + spec.id + '"]')];
   else list = [...root.querySelectorAll(spec.css)];
+  if (spec.hasText) list = list.filter((el) => norm(el.textContent).includes(spec.hasText));
   if (spec.kind === "role" && spec.role === "dialog") list = list.slice(-1);
   return spec.index != null ? list.slice(spec.index, spec.index + 1) : list;
 }
@@ -39,7 +40,7 @@ class Locator {
   getByRole(role, { name, exact } = {}) { return this.child({ kind: "role", role, name: serial(name), exact }); }
   getByLabel(name, { exact } = {}) { return this.child({ kind: "label", name: serial(name), exact }); }
   getByTestId(id) { return this.child({ kind: "testid", id }); }
-  locator(css) { return this.child({ kind: "css", css }); }
+  locator(css, { hasText } = {}) { return this.child({ kind: "css", css, hasText }); }
   first() { return new Locator(this.page, { ...this.spec, index: 0 }); }
   async run(body, { wait = true, timeout = 20000 } = {}) {
     const until = Date.now() + timeout;
@@ -60,7 +61,21 @@ class Locator {
   textContent() { return this.run(`return { value: norm(el.textContent) };`); }
   async isVisible() { return Boolean(await this.run(`return { value: visible(el) };`, { wait: false })); }
   async isHidden() { return !(await this.isVisible()); }
-  waitFor(options) { return this.run(`return visible(el) ? { value: true } : { missing: true };`, options); }
+  async waitFor({ state = "visible", timeout = 20000 } = {}) {
+    if (state === "visible") return this.run(`return visible(el) ? { value: true } : { missing: true };`, { timeout });
+    if (state === "attached") return this.run(`return { value: true };`, { timeout });
+    // "detached" / "hidden": wait until the element is gone (or, for hidden, not visible).
+    const until = Date.now() + timeout;
+    for (;;) {
+      const gone = await this.page.raw(`(() => { ${PRELUDE} const el = one(${JSON.stringify(this.spec)}); return !el || (${JSON.stringify(state)} === "hidden" && !visible(el)); })()`);
+      if (gone) return;
+      if (Date.now() > until) throw new Error(`sigue presente ${describe(this.spec)}`);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  count() { return this.page.raw(`(() => { ${PRELUDE} return resolveAll(${JSON.stringify(this.spec)}).length; })()`); }
+  getAttribute(name) { return this.run(`return { value: el.getAttribute(${JSON.stringify(name)}) };`); }
+  boundingBox() { return this.run(`const r = el.getBoundingClientRect(); return { value: { x: r.x, y: r.y, width: r.width, height: r.height } };`); }
 }
 
 const serial = (name) => (name instanceof RegExp ? { re: name.source, flags: name.flags } : name);
@@ -94,7 +109,7 @@ export async function connectPage(port) {
     getByRole: (role, options) => new Locator(page, null).getByRole(role, options),
     getByLabel: (name, options) => new Locator(page, null).getByLabel(name, options),
     getByTestId: (id) => new Locator(page, null).getByTestId(id),
-    locator: (css) => new Locator(page, null).locator(css),
+    locator: (css, options) => new Locator(page, null).locator(css, options),
     close: () => socket.close(),
   };
   return page;
