@@ -243,11 +243,15 @@ export function createStreakController({
     } else {
       if (!event.target.reportValidity()) return;
       if (!(await idle())) return;
+      if (!Number.isFinite(draft.gym.latitude) || !Number.isFinite(draft.gym.longitude)) {
+        toast("Elegí primero la ubicación de tu gimnasio.");
+        return;
+      }
       const fields = event.target.elements;
       const gym = {
         name: fields["gym-name"].value.trim(),
-        latitude: Number(fields.latitude.value),
-        longitude: Number(fields.longitude.value),
+        latitude: draft.gym.latitude,
+        longitude: draft.gym.longitude,
         radius: Number(fields.radius.value),
       };
       busy = true;

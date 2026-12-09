@@ -140,17 +140,18 @@ test("the gym can be chosen on the map: search by name, tap to adjust, or paste 
   await sheet.getByRole("button", { name: "Buscar", exact: true }).click();
   await sheet.getByRole("button", { name: /SportClub Caballito/ }).click();
   expect(asked).toBe("sportclub caballito");
-  await expect(sheet.locator(".leaflet-overlay-pane path")).toHaveCount(2); // the zone and the pin
+  await expect(sheet.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+  await expect(sheet.locator(".gym-star-pin")).toBeVisible();
   await sheet.getByRole("button", { name: "Usar «SportClub Caballito»" }).click();
-  await expect(page.getByLabel("Latitud")).toHaveValue("-34.6181234");
-  await expect(page.getByLabel("Longitud")).toHaveValue("-58.4381234");
+  await expect(page.locator(".place-status")).toHaveText("✓ Ubicación seleccionada");
+  await expect(page.getByLabel("Longitud")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Nombre del gimnasio" })).toHaveValue("SportClub Caballito");
 
   // A full link pasted from Google Maps: the place's pin wins over the map view in the link.
   await page.getByRole("button", { name: "Buscar en el mapa" }).click();
   await sheet.getByLabel("¿Lo tenés en Google Maps?").fill("https://www.google.com/maps/place/Gym/@-34.50,-58.50,17z/data=!3d-34.5011111!4d-58.5022222");
   await sheet.getByRole("button", { name: "Usar «Gym»" }).click();
-  await expect(page.getByLabel("Latitud")).toHaveValue("-34.5011111");
+  await expect(page.locator(".place-status")).toHaveText("✓ Ubicación seleccionada");
   // The name the user already wrote is kept.
   await expect(page.getByRole("textbox", { name: "Nombre del gimnasio" })).toHaveValue("SportClub Caballito");
 
@@ -159,7 +160,7 @@ test("the gym can be chosen on the map: search by name, tap to adjust, or paste 
   const box = await sheet.locator(".map-canvas").boundingBox();
   await page.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.3);
   await sheet.getByRole("button", { name: /^Usar/ }).click();
-  expect(Number(await page.getByLabel("Latitud").inputValue())).toBeGreaterThan(-34.5011111);
+  await expect(page.getByLabel("Latitud")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar gimnasio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "SportClub Caballito" })).toBeVisible();
   expect(errors).toEqual([]);

@@ -100,7 +100,7 @@ function greeting(now) {
 
 export function homeHeader(now = new Date()) {
   const date = now.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-  return `<div class="home-greeting"><span>${html(date.charAt(0).toUpperCase() + date.slice(1))}</span><strong>${greeting(now)}</strong></div>`;
+  return `<div class="branded-greeting"><img src="./assets/emblema.webp" alt="Evento X"><div class="home-greeting"><span>${html(date.charAt(0).toUpperCase() + date.slice(1))}</span><strong>${greeting(now)}</strong></div></div>`;
 }
 
 export function renderHomeScreen(state, icon, { gym = {}, native = false, now = new Date() } = {}) {

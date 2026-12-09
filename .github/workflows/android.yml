@@ -2,7 +2,7 @@ name: Evento X - APK Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, estrella-mapa]
     paths:
       - "**.js"
       - "**.mjs"

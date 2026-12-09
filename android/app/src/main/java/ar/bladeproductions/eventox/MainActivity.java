@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BackupFilePlugin.class);
         registerPlugin(SavedStatePlugin.class);
         super.onCreate(savedInstanceState);
+        getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
         EdgeToEdge.enable(this);
         StepsScheduler.ensure(this);
     }

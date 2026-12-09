@@ -64,7 +64,7 @@ export function openGymMap({ start, radius = 150, locate, onPick, toast }) {
     <header class="sheet-head"><h2>Tu gimnasio en el mapa</h2><button type="button" class="icon-button" data-map="close" aria-label="Cerrar">✕</button></header>
     <form class="map-search" data-map="search"><input class="text-input" type="search" name="q" placeholder="Buscar por nombre o dirección" aria-label="Buscar gimnasio" autocomplete="off" enterkeyhint="search"/><button class="button secondary" type="submit">Buscar</button></form>
     <ul class="map-results" aria-label="Resultados"></ul>
-    <div class="map-frame"><div class="map-canvas" role="application" aria-label="Mapa. Tocá para mover el punto del gimnasio."></div><p class="map-offline" hidden>Sin conexión no se ve el mapa. Podés pegar un link o usar tu ubicación actual.</p></div>
+    <div class="map-frame"><span class="map-radius">Zona de llegada · ${radius} m</span><div class="map-canvas" role="application" aria-label="Mapa. Tocá para mover el punto del gimnasio."></div><p class="map-offline" hidden>Sin conexión no se ve el mapa. Podés pegar un link o usar tu ubicación actual.</p></div>
     <p class="field-hint map-hint">Tocá el mapa para mover el punto al lugar exacto. El círculo es la zona de detección (${radius} m).</p>
     <label class="field-label" for="maps-link">¿Lo tenés en Google Maps?</label>
     <input id="maps-link" class="text-input" name="maps-link" placeholder="Pegá el link de «Compartir»" autocomplete="off" inputmode="url"/>
@@ -92,8 +92,8 @@ export function openGymMap({ start, radius = 150, locate, onPick, toast }) {
     if (++failed >= 4) dialog.querySelector(".map-offline").hidden = false;
   });
   tiles.on("tileload", () => (dialog.querySelector(".map-offline").hidden = true));
-  const zone = L.circle([center.latitude, center.longitude], { radius, color: "#b14bfa", weight: 2, fillColor: "#b14bfa", fillOpacity: 0.18, interactive: false });
-  const pin = L.circleMarker([center.latitude, center.longitude], { radius: 9, color: "#fff", weight: 3, fillColor: "#b14bfa", fillOpacity: 1, interactive: false });
+  const zone = L.circle([center.latitude, center.longitude], { radius, color: "#e5baff", dashArray: "5 4", weight: 2, fillColor: "#b14bfa", fillOpacity: 0.18, interactive: false });
+  const pin = L.marker([center.latitude, center.longitude], { interactive: false, keyboard: false, icon: L.divIcon({ className: "gym-star-pin", html: '<img src="./assets/emblema.webp" alt="">', iconSize: [36, 36], iconAnchor: [18, 18] }) });
   setTimeout(() => map.invalidateSize(), 60);
 
   function choose(place, { fly = true } = {}) {

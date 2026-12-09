@@ -14,6 +14,7 @@ const types = {
   ".woff2": "font/woff2",
   ".webm": "video/webm",
   ".webp": "image/webp",
+  ".m4a": "audio/mp4",
   ".mp4": "video/mp4",
   ".json": "application/json",
 };
