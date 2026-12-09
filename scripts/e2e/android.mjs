@@ -277,7 +277,8 @@ await step("1-rutina", "flujo completo", async () => {
   // The first one through Android's real dialog: «Permitir ubicación» → «Mientras la app está en uso».
   await gate(page).locator(".gate-next").click();
   await sleep(2500);
-  const allow = await find((n) => /^(While using the app|Mientras la app está en uso|Only this time|Allow|Permitir)$/i.test(n.text), 8000);
+  // A failed UI dump must not stop the journey: the remaining permissions are granted below anyway.
+  const allow = await find((n) => /^(While using the app|Mientras la app está en uso|Only this time|Allow|Permitir)$/i.test(n.text), 8000).catch((error) => (console.log("diálogo:", error.message.split("\n")[0]), null));
   if (allow) await tap(allow);
   await sleep(2500);
   page = await launch({ start: false });
@@ -360,6 +361,7 @@ await step("1-rutina", "flujo completo", async () => {
 
 // ---------------------------------------------------------------- Journey 2
 await step("2-racha", "configuración", async () => {
+  await grantAll();
   await shell("cmd location set-location-enabled true");
   await shell(`appops set ${PKG} android:mock_location allow`);
   for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION"])
@@ -480,6 +482,7 @@ await step("2-racha", "permiso revocado: la app lo vuelve a exigir", async () =>
 
 // ---------------------------------------------------------------- Journey 3
 await step("3-pasos", "Health Connect y widget", async () => {
+  await grantAll();
   for (const p of ["READ_STEPS", "READ_HEALTH_DATA_IN_BACKGROUND", "WRITE_STEPS"]) {
     try { await shell(`pm grant ${PKG} android.permission.health.${p}`); } catch (e) { console.log("grant", p, e.message); }
   }
