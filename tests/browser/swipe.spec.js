@@ -17,7 +17,7 @@ async function drag(page, from, to, steps = 8, pause = 0) {
 }
 
 test("swiping moves between the sections in the order of the bar; vertical drags and the ends do not", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("evento-x:last-seen", String(Date.now())));
+  await page.addInitScript(() => localStorage.setItem("evento-x:no-intro", "1"));
   await page.goto("/#inicio");
   await page.locator("main > *").first().waitFor();
   await page.evaluate(() => document.querySelector("#splash")?.setAttribute("hidden", ""));

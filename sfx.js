@@ -1,0 +1,89 @@
+// 0.7.6: small sound effects for the tally on Inicio, made by the app (no audio files): the pen stroke of a
+// new mark, the slash that closes a group and the chime of a new emblem or record. Quiet, short, and the
+// audio thread is suspended right after, so nothing keeps running.
+let ctx = null;
+let idle = 0;
+function audio() {
+  try {
+    ctx ??= new AudioContext();
+  } catch {
+    return null;
+  }
+  clearTimeout(idle);
+  idle = setTimeout(() => void ctx?.suspend().catch(() => {}), 4000);
+  void ctx.resume().catch(() => {});
+  return ctx;
+}
+function noise(ac, seconds) {
+  const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * seconds), ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = ac.createBufferSource();
+  source.buffer = buffer;
+  return source;
+}
+function envelope(ac, at, peak, attack, decay) {
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(peak, at + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+  return gain;
+}
+
+/** A chalk-like stroke: filtered noise with a quick scrape. */
+export function scratch(delay = 0) {
+  const ac = audio();
+  if (!ac) return;
+  const at = ac.currentTime + delay;
+  const source = noise(ac, 0.2);
+  const band = ac.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 1.4;
+  band.frequency.setValueAtTime(1800, at);
+  band.frequency.linearRampToValueAtTime(3200, at + 0.16);
+  const gain = envelope(ac, at, 0.22, 0.012, 0.16);
+  source.connect(band).connect(gain).connect(ac.destination);
+  source.start(at);
+  source.stop(at + 0.2);
+}
+
+/** The slash across a full group: a longer swipe and a soft thump. */
+export function slash(delay = 0) {
+  const ac = audio();
+  if (!ac) return;
+  const at = ac.currentTime + delay;
+  const source = noise(ac, 0.36);
+  const band = ac.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 0.9;
+  band.frequency.setValueAtTime(900, at);
+  band.frequency.exponentialRampToValueAtTime(5200, at + 0.3);
+  const gain = envelope(ac, at, 0.28, 0.02, 0.3);
+  source.connect(band).connect(gain).connect(ac.destination);
+  source.start(at);
+  source.stop(at + 0.36);
+  const thump = ac.createOscillator();
+  thump.type = "sine";
+  thump.frequency.setValueAtTime(140, at + 0.22);
+  thump.frequency.exponentialRampToValueAtTime(55, at + 0.4);
+  const low = envelope(ac, at + 0.22, 0.35, 0.01, 0.22);
+  thump.connect(low).connect(ac.destination);
+  thump.start(at + 0.22);
+  thump.stop(at + 0.5);
+}
+
+/** A bright three-note chime for a new emblem or a new record. */
+export function chime(delay = 0) {
+  const ac = audio();
+  if (!ac) return;
+  const at = ac.currentTime + delay;
+  [1318.5, 1975.5, 2637].forEach((frequency, i) => {
+    const tone = ac.createOscillator();
+    tone.type = i === 2 ? "triangle" : "sine";
+    tone.frequency.value = frequency;
+    const gain = envelope(ac, at + i * 0.08, 0.12, 0.008, 0.9);
+    tone.connect(gain).connect(ac.destination);
+    tone.start(at + i * 0.08);
+    tone.stop(at + i * 0.08 + 1);
+  });
+}

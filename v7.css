@@ -419,3 +419,18 @@ main.is-swiping { will-change: transform, opacity; }
 .step-star-slot.current .step-star img { filter: drop-shadow(0 0 10px rgba(176, 92, 255, 0.8)); }
 .step-star-slot.current span { color: #e7d6ff; }
 @media (prefers-reduced-motion: reduce) { .step-star.star-hero, .step-star.star-hero::before { animation: none; } }
+
+/* ---------- 0.7.6: the gym streak as tally marks inside the steps ring ---------- */
+.ring-center .tally { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 6px; }
+.ring-center .tally-emblem { margin: 0; width: 38px; height: 38px; display: grid; place-items: center; }
+.tally-emblem .streak-flame { width: 38px; height: 38px; }
+.ring-figure .tally-marks { width: 100px; height: 38px; display: block; overflow: visible; transform-origin: 50% 50%; }
+.tally-mark { fill: none; stroke: rgba(255, 255, 255, 0.13); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 0.08 0.1; }
+.tally-mark.lit { stroke: url(#tally-ink); stroke-width: 4.2; stroke-dasharray: 1; stroke-dashoffset: 0; filter: drop-shadow(0 0 2px #c084fc) drop-shadow(0 0 6px rgba(168, 85, 247, 0.55)); }
+.tally-slash { fill: none; stroke: url(#tally-cut); stroke-width: 4.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.tally-slash.lit { stroke-dashoffset: 0; opacity: 1; filter: drop-shadow(0 0 3px #ff6ad5) drop-shadow(0 0 8px rgba(143, 243, 217, 0.5)); }
+.ring-center .tally-bundles { margin: 0; display: inline-flex; align-items: center; gap: 3px; font: 800 12px/1 Manrope, sans-serif; color: #f5d0fe; text-shadow: 0 0 8px #c084fc; }
+.tally-bundles i { width: 12px; height: 12px; background: linear-gradient(90deg, transparent 18%, #c084fc 18% 28%, transparent 28% 44%, #c084fc 44% 54%, transparent 54% 70%, #c084fc 70% 80%, transparent 80%), linear-gradient(-30deg, transparent 45%, #ff6ad5 45% 58%, transparent 58%); border-radius: 2px; }
+.tally.is-empty .tally-emblem { opacity: 0.6; }
+.ring-center .tally-badge { margin: 0; position: absolute; left: 50%; top: -20px; transform: translateX(-50%); white-space: nowrap; font: 800 10px/1 Manrope, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; padding: 4px 8px; border-radius: 999px; background: linear-gradient(90deg, #a855f7, #ff6ad5); box-shadow: 0 0 14px rgba(255, 106, 213, 0.6); opacity: 0; }
+.activity-ring .ring-number { font-size: clamp(34px, 11vw, 44px); }

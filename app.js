@@ -68,6 +68,7 @@ import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment } from "./moments.js";
 import { playStreakMoment, streakMomentOpen } from "./streak-moment.js";
+import { animateTally } from "./tally.js";
 import { createStreakController } from "./streak-controller.js";
 import { enableTabSwipe, fingerDown } from "./swipe-tabs.js";
 import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
@@ -441,6 +442,7 @@ function render({ focus = false } = {}) {
     enterScreen(from >= 0 && to >= 0 ? Math.sign(to - from) : 0);
   } else main.style.opacity = "";
   lightArrival();
+  playTally();
   // The summary of a session saved a moment ago enters with its gains (also on the re-render of the hash change).
   if (route === "inicio" && Date.now() - justSaved < 1500) main.querySelector(".mode-finished")?.classList.add("just-saved");
   lastRendered = route;
@@ -646,11 +648,13 @@ function markSeen() {
     localStorage.setItem(SEEN_KEY, String(Date.now()));
   } catch {}
 }
-// The intro is for opening the app, not for coming back between sets.
+// 0.7.6 (Felipe): the intro plays every time the app opens (a cold start: closed and opened again). Coming back
+// from another app without closing it (the app was only in the background) does not replay it.
+// The browser tests set evento-x:no-intro to look at the other screens without waiting for it.
 function shouldPlayIntro() {
-  const seen = Number(localStorage.getItem(SEEN_KEY)) || 0;
-  if (Date.now() - seen < 30 * 60000) return false;
-  if (state.active && Date.now() - state.active.updatedAt < 4 * 3600000) return false;
+  try {
+    if (localStorage.getItem("evento-x:no-intro") === "1") return false;
+  } catch {}
   return true;
 }
 
@@ -660,6 +664,27 @@ function shouldPlayIntro() {
 // screen shows Evento X again (the moment would otherwise play, unseen, behind the lock screen).
 let celebrating = Promise.resolve();
 let igniteArrival = false;
+// 0.7.6: the tally marks of Inicio. A new mark is drawn when Inicio is actually seen: while the intro or a
+// «Día N» is on screen (or the app is in the background) it waits, then Inicio is drawn again and it plays.
+let tallyWaiting = false;
+function playTally() {
+  if (currentRoute() !== "inicio") return;
+  const covered = () => momentOpen() || streakMomentOpen() || document.hidden || !appActive || !document.querySelector("#splash")?.hidden;
+  if (covered()) {
+    if (tallyWaiting) return;
+    tallyWaiting = true;
+    const retry = () => {
+      if (currentRoute() !== "inicio") return void (tallyWaiting = false);
+      if (covered()) return void setTimeout(retry, 400);
+      tallyWaiting = false;
+      redrawKeepingPlace();
+    };
+    setTimeout(retry, 400);
+    return;
+  }
+  const stats = streakStats(state.streak);
+  animateTally(main, { count: stats.current, best: stats.best });
+}
 // After a render of Inicio: the fire of a new arrival lights up in its card, once.
 function lightArrival() {
   if (!igniteArrival || !["inicio", "rutina"].includes(currentRoute())) return;

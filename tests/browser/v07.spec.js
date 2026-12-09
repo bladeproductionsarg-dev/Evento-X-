@@ -29,7 +29,7 @@ async function open(page, state, hash = "inicio") {
   await page.addInitScript((value) => {
     if (!sessionStorage.getItem("seeded")) {
       localStorage.setItem("evento-x:v1", JSON.stringify(value));
-      localStorage.setItem("evento-x:last-seen", String(Date.now())); // no intro: we test the other moments
+      localStorage.setItem("evento-x:no-intro", "1"); // no intro: we test the other moments
       sessionStorage.setItem("seeded", "1");
     }
   }, state);
@@ -106,6 +106,37 @@ test("an ordinary day is «Día N» with the fire it already has, and no fire is
   const text = await page.locator("main").innerText();
   for (const hint of ["21–40", "41–59", "60+", "1–20", "para el siguiente fuego", "Intenso", "Glitch"]) expect(text).not.toContain(hint);
   await expect(page.getByTestId("streak-reason")).not.toContainText("Android");
+});
+
+test("Inicio counts the gym streak in tally marks: one per day, a slash when the week's days are reached", async ({ page }) => {
+  await open(page, seeded({ attendanceDays: 3, celebratedThrough: day(0) }));
+  const tally = page.getByTestId("tally");
+  await expect(tally).toHaveAttribute("aria-label", "Racha del gimnasio: 3 días");
+  await expect(tally).toHaveAttribute("data-group", "7"); // seven gym days a week in this plan
+  await expect(tally.locator(".tally-mark.lit")).toHaveCount(3);
+  await expect(tally.locator(".tally-slash.lit")).toHaveCount(0);
+  await expect(page.getByTestId("ring-streak")).toHaveText("3 días");
+  // First time on this version the current group is drawn; afterwards only what is new.
+  await expect(tally).toHaveAttribute("data-played", /"marks":3/);
+  await page.evaluate(() => localStorage.setItem("evento-x:tally-shown", "2"));
+  await page.reload();
+  await expect(tally).toHaveAttribute("data-played", /"marks":1,"slash":false/);
+  await page.reload();
+  await expect(tally.locator(".tally-mark.lit")).toHaveCount(3);
+  await expect(tally).not.toHaveAttribute("data-played", /.+/);
+});
+
+test("a full group of marks is slashed, and reaching a new fire shows the new emblem", async ({ page }) => {
+  const state = seeded({ attendanceDays: 21, celebratedThrough: day(0) });
+  await page.addInitScript(() => { if (!sessionStorage.getItem("tally")) { localStorage.setItem("evento-x:tally-shown", "20"); localStorage.setItem("evento-x:tally-best", "20"); sessionStorage.setItem("tally", "1"); } });
+  await open(page, state);
+  const tally = page.getByTestId("tally");
+  await expect(tally).toHaveAttribute("aria-label", "Racha del gimnasio: 21 días, 3 grupos tachados");
+  await expect(tally.locator(".tally-mark.lit")).toHaveCount(7);
+  await expect(tally.locator(".tally-slash.lit")).toHaveCount(1);
+  await expect(tally.locator(".tally-bundles")).toHaveText("×2");
+  await expect(tally).toHaveAttribute("data-played", /"marks":1,"slash":true,"newFire":true/);
+  await expect(tally.locator(".tally-emblem .streak-flame")).toHaveClass(/level-2/);
 });
 
 test("the streak explains why it changed", async ({ page }) => {

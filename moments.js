@@ -38,10 +38,12 @@ export function closeMoment({ force = false } = {}) {
  */
 export async function playMoment(kind, card = null, { flame = "" } = {}) {
   closeMoment({ force: true });
-  const files = await videos();
+  const star = kind === "intro";
+  // 0.7.6: the intro goes on screen at once, before anything else is read, so Inicio never shows first
+  // (the splash is lifted on the next frame, when the dark intro already covers the app).
+  const files = star ? {} : await videos();
   const file = MOMENT_FILES[kind];
   const entry = file && files[file] ? files[file] : null;
-  const star = kind === "intro";
   const video = !reduced() && !star ? entry : null;
   // «Reducir movimiento»: the video's own still frame (or the emblem), with the same text.
   const still = reduced() && entry?.poster ? `<img class="moment-still" src="./assets/animaciones/${html(entry.poster)}" alt="" aria-hidden="true"/>` : null;

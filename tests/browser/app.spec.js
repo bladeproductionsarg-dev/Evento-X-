@@ -91,10 +91,25 @@ test("intro plays once on a cold start, can be replayed from Perfil, and respect
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
   await expect(intro).toHaveClass(/is-still/);
   await expect(intro).toBeHidden({ timeout: 4000 });
-  // A reload a moment later (coming back from another app) does not repeat it.
+  // 0.7.6: closing and opening the app again (a fresh load) plays it again, and Inicio never shows before it:
+  // whenever the splash is lifted, the intro is already covering the app.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    window.__bareFrames = 0;
+    const check = () => {
+      const splash = document.querySelector("#splash");
+      const intro = document.querySelector('.moment[data-moment="intro"]');
+      if (intro) window.__introSeen = true;
+      if (window.__introSeen && !intro) window.__introDone = true;
+      if (splash && splash.hidden && !intro && !window.__introDone) window.__bareFrames++;
+      if (!window.__introDone) requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
   await page.reload();
-  await page.waitForTimeout(500);
-  await expect(intro).toHaveCount(0);
+  await expect(intro).toBeVisible();
+  await expect(intro).toBeHidden({ timeout: 8000 });
+  expect(await page.evaluate(() => window.__bareFrames)).toBe(0);
 });
 
 test("all screens fit small and large Android viewports without horizontal scrolling", async ({

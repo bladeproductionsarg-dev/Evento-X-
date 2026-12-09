@@ -254,7 +254,7 @@ if (OLD_APK) {
     check("0-actualizacion", "la racha y su asistencia se conservan", before === "1" && after === "1", `antes ${before}, después ${after}`);
     const why = await page.getByTestId("streak-why").textContent().catch(() => "");
     check("0-actualizacion", "el historial de la racha explica la asistencia de la 0.6", /racha encendida a las \d\d:\d\d/.test(why), why.slice(0, 120));
-    check("0-actualizacion", "una asistencia ya celebrada en la 0.6 no se vuelve a celebrar", (await page.locator(".moment, .streak-moment").count()) === 0);
+    check("0-actualizacion", "una asistencia ya celebrada en la 0.6 no se vuelve a celebrar", (await page.locator('.moment:not([data-moment="intro"]), .streak-moment').count()) === 0);
     const gymName = await page.locator(".gym-status h3").textContent().catch(() => "");
     check("0-actualizacion", "el gimnasio guardado se conserva", gymName.includes("Gimnasio 0.6"), gymName);
     await page.evaluate(() => (location.hash = "rutina"));
@@ -340,9 +340,13 @@ await step("1-rutina", "flujo completo", async () => {
   const done = await page.getByTestId("lift-0").getAttribute("class").catch(() => "");
   const next = await page.getByTestId("lift-1").getAttribute("class").catch(() => "");
   const kept = await page.getByTestId("lift-0").textContent().catch(() => "");
-  const splashHidden = (await page.locator("#splash").isHidden()) && (await page.locator('.moment[data-moment="intro"]').count()) === 0;
+  // 0.7.6 (Felipe): opening the app again always plays the intro, also in the middle of a session; then the
+  // session is there, as it was left.
+  const introAgain = await page.evaluate(() => window.__eventoX?.intro ?? null);
+  await page.locator('.moment[data-moment="intro"]').waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  const splashHidden = (await page.locator("#splash").isHidden()) && (await page.locator('.moment[data-moment="intro"]').count()) === 0 && Boolean(introAgain);
   check("1-rutina", "al reabrir sigue la sesión con lo marcado (y el reemplazo de hoy)", /is-done/.test(done) && /is-next/.test(next) && kept.includes(suggestion), `${kept.replace(/\s+/g, " ").slice(0, 80)} · siguiente ${next}`);
-  check("1-rutina", "no repite la intro al volver en medio de la sesión", splashHidden);
+  check("1-rutina", "al abrir de nuevo se ve la intro y después la sesión sigue igual", splashHidden);
   await screenshot("retoma-sesion");
   await page.getByLabel("Peso máximo de Sentadilla búlgara en kilogramos").fill("20");
   await page.getByRole("button", { name: "Marcar Sentadilla búlgara como hecho" }).click();
@@ -354,7 +358,7 @@ await step("1-rutina", "flujo completo", async () => {
   await summary.waitFor({ timeout: 10000 });
   const savedText = await summary.textContent();
   const stored = await savedState();
-  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /2 ejercicios/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator(".moment").count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
+  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /2 ejercicios/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator('.moment:not([data-moment="intro"])').count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
   await screenshot("resumen-entrenamiento-guardado");
   await page.evaluate(() => (location.hash = "progreso"));
   const history = await page.locator(".history-row").first().textContent();
@@ -447,7 +451,7 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   }
   const label = (await dayMoment.count()) ? await dayMoment.getAttribute("aria-label").catch(() => "") : "";
   if (label) await screenshot("racha-dia-1");
-  check("2-racha", "al abrir aparece «Día 1» con su fuego, sin tapar la app", played?.count === 1 && played?.level === 1 && (await page.locator(".moment").count()) === 0, played ? `Día ${played.count} · fuego ${played.level}${label ? " · en pantalla" : ""}` : "no apareció");
+  check("2-racha", "al abrir aparece «Día 1» con su fuego, sin tapar la app", played?.count === 1 && played?.level === 1 && (await page.locator('.moment:not([data-moment="intro"])').count()) === 0, played ? `Día ${played.count} · fuego ${played.level}${label ? " · en pantalla" : ""}` : "no apareció");
   await dayMoment.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
   check("2-racha", "«Día 1» se va sola", (await dayMoment.count()) === 0);
   await page.evaluate(() => (location.hash = "racha"));
@@ -464,7 +468,7 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   const count2 = await page.getByTestId("streak-count").textContent();
   check("2-racha", "la llegada suma exactamente una asistencia", count1 === "1" && count2 === "1", `antes ${count1}, después ${count2}`);
   await page.waitForTimeout(1500);
-  check("2-racha", "volver a abrir no repite la celebración", (await page.locator(".moment, .streak-moment").count()) === 0);
+  check("2-racha", "volver a abrir no repite la celebración", (await page.locator('.moment:not([data-moment="intro"]), .streak-moment').count()) === 0);
   const why = await page.getByTestId("streak-why").textContent();
   check("2-racha", "«¿Por qué cambió mi racha?» muestra la llegada", /racha encendida a las \d\d:\d\d/.test(why), why.replace(/\s+/g, " ").slice(0, 140));
   check("2-racha", "«Racha encendida a las HH:MM», sin «Android detectó tu llegada»", /Racha encendida a las \d\d:\d\d/.test(reason) && !/Android/.test(reason), reason);
@@ -477,6 +481,9 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   else
     check("2-racha", "Inicio: «Racha encendida · …» con un solo botón", /Racha encendida/i.test(home) && /Hoy: Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
   await screenshot("inicio-llegada-confirmada");
+  // 0.7.6: inside the steps ring, the gym streak as tally marks: one mark for the first attendance.
+  const tally = await page.evaluate(() => { const t = document.querySelector('[data-testid="tally"]'); return t ? { label: t.getAttribute("aria-label"), lit: t.querySelectorAll(".tally-mark.lit").length, group: t.dataset.group } : null; }).catch(() => null);
+  check("2-racha", "Inicio: la racha en rayas dentro de la rueda de pasos (1 raya)", tally?.lit === 1 && /1 día/.test(tally?.label ?? ""), JSON.stringify(tally));
   // Native store keeps the date and time of the visit, never a route.
   const xml = await prefs("evento_x_gym");
   const visitsJson = (xml.match(/name="visits">([^<]*)</) || [])[1]?.replaceAll("&quot;", '"') || "[]";

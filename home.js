@@ -1,3 +1,4 @@
+import { tallyMarkup } from "./tally.js";
 import {
   html,
   routineForDay,
@@ -99,9 +100,9 @@ function restHero(state, icon, now) {
 }
 
 const STEP_RING = 2 * Math.PI * 110;
-const GYM_RING = 2 * Math.PI * 84;
 
-// The double ring of Inicio: today's steps outside, this week's gym days inside.
+// The ring of Inicio: today's steps around, the gym streak inside as tally marks (0.7.6, Felipe: the purple
+// ring of this week's gym days is replaced by the marks).
 export function activityRing(state, now = new Date()) {
   const steps = stepsState();
   const view = stepsView(steps);
@@ -110,14 +111,16 @@ export function activityRing(state, now = new Date()) {
   const stepShare = count == null ? 0 : Math.min(1, count / goal);
   const stats = streakStats(state.streak, now);
   const configured = state.streak.schedules.length > 0;
-  const gymShare = configured && stats.weekGoal ? Math.min(1, stats.weekCount / stats.weekGoal) : 0;
+  // A group of marks is as long as the days per week chosen for the gym (the plan in force today).
+  const plan = state.streak.schedules.at(-1);
+  const perWeek = plan?.weekdays?.length || stats.weekGoal || 4;
   // The steps arc is always present (hidden at 0) so new numbers can repaint it in place.
   const arc = (r, length, share, color, width, hook = "") =>
     `<circle cx="125" cy="125" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${width}"/>${share > 0 || hook ? `<circle class="live-arc" ${hook ? `data-steps="${hook}" data-length="${length.toFixed(1)}"` : ""} cx="125" cy="125" r="${r}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${length.toFixed(1)}" stroke-dashoffset="${(length * (1 - share)).toFixed(1)}" transform="rotate(-90 125 125)" ${share > 0 ? "" : 'visibility="hidden"'}/>` : ""}`;
   return `<a class="activity-ring ${steps.live ? "is-live" : ""}" href="#pasos" data-steps="ring-label" data-rest="Gimnasio: ${configured ? `${stats.weekCount} de ${stats.weekGoal} esta semana` : "sin días elegidos"}." aria-label="Pasos de hoy: ${html(view.number)}${count == null ? "" : ` de ${goal.toLocaleString("es-AR")}`}. Gimnasio: ${configured ? `${stats.weekCount} de ${stats.weekGoal} esta semana` : "sin días elegidos"}." id="steps-card">
-    <div class="ring-figure"><svg viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="ring-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient><linearGradient id="ring-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>${arc(110, STEP_RING, stepShare, "url(#ring-mint)", 18, "ring-steps")}${arc(84, GYM_RING, gymShare, "url(#ring-violet)", 14)}</svg>
-      <div class="ring-center"><strong class="ring-number" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span>${count == null ? html(view.short) : `de ${goal.toLocaleString("es-AR")} pasos`}</span></div></div>
-    <div class="ring-legend"><span><i class="dot mint"></i>Pasos <b data-steps="share">${count == null ? "—" : `${Math.round(stepShare * 100)}%`}</b></span><span><i class="dot violet"></i>Gimnasio <b>${configured ? `${stats.weekCount} de ${stats.weekGoal}` : "—"}</b></span></div>
+    <div class="ring-figure"><svg viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="ring-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient><linearGradient id="ring-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>${arc(110, STEP_RING, stepShare, "url(#ring-mint)", 18, "ring-steps")}</svg>
+      <div class="ring-center">${tallyMarkup({ count: stats.current, size: perWeek, emblem: flame(stats.current, "flame-tally") })}<strong class="ring-number" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span>${count == null ? html(view.short) : `de ${goal.toLocaleString("es-AR")} pasos`}</span></div></div>
+    <div class="ring-legend"><span><i class="dot mint"></i>Pasos <b data-steps="share">${count == null ? "—" : `${Math.round(stepShare * 100)}%`}</b></span><span><i class="dot violet"></i>Racha <b data-testid="ring-streak">${stats.current} ${stats.current === 1 ? "día" : "días"}</b></span></div>
   </a>`;
 }
 
