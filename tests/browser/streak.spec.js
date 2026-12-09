@@ -138,8 +138,8 @@ test("the gym can be chosen on the map: search by name, tap to adjust, or paste 
   await expect(sheet.locator(".leaflet-container")).toBeVisible();
   await sheet.getByLabel("Buscar gimnasio").fill("sportclub caballito");
   await sheet.getByRole("button", { name: "Buscar", exact: true }).click();
-  expect(asked).toBe("sportclub caballito");
   await sheet.getByRole("button", { name: /SportClub Caballito/ }).click();
+  expect(asked).toBe("sportclub caballito");
   await expect(sheet.locator(".leaflet-overlay-pane path")).toHaveCount(2); // the zone and the pin
   await sheet.getByRole("button", { name: "Usar «SportClub Caballito»" }).click();
   await expect(page.getByLabel("Latitud")).toHaveValue("-34.6181234");
