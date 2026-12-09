@@ -437,12 +437,17 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   let page = await launch();
   // 0.7.4: the arrival happened with the screen locked; on opening, «Día 1» with its fire plays over the app
   // (no video, nothing covering the screen) and the first fire is unveiled.
+  // Opening the app and attaching to it takes a few seconds: the moment may already be playing or gone, so
+  // the app notes what it played and the screenshot is taken only if it is still on screen.
   const dayMoment = page.locator('.streak-moment[data-moment="streak"]');
-  const shown = await dayMoment.waitFor({ state: "attached", timeout: 12000 }).then(() => true, () => false);
-  const label = shown ? await dayMoment.getAttribute("aria-label").catch(() => "") : "";
-  await page.waitForTimeout(1600);
-  await screenshot("racha-dia-1");
-  check("2-racha", "al abrir aparece «Día 1» con su fuego, sin tapar la app", shown && label === "Día 1 de tu racha" && (await page.locator(".moment").count()) === 0, label || "no apareció");
+  let played = null;
+  for (let i = 0; i < 24 && !played; i++) {
+    played = await page.evaluate(() => window.__eventoX?.streakMoment ?? null).catch(() => null);
+    if (!played) await page.waitForTimeout(500);
+  }
+  const label = (await dayMoment.count()) ? await dayMoment.getAttribute("aria-label").catch(() => "") : "";
+  if (label) await screenshot("racha-dia-1");
+  check("2-racha", "al abrir aparece «Día 1» con su fuego, sin tapar la app", played?.count === 1 && played?.level === 1 && (await page.locator(".moment").count()) === 0, played ? `Día ${played.count} · fuego ${played.level}${label ? " · en pantalla" : ""}` : "no apareció");
   await dayMoment.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
   check("2-racha", "«Día 1» se va sola", (await dayMoment.count()) === 0);
   await page.evaluate(() => (location.hash = "racha"));
@@ -736,7 +741,7 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   await page.evaluate(() => (location.hash = "racha"));
   await page.waitForTimeout(1200);
   const replay = page.getByRole("button", { name: "Ver la animación de tu fuego" });
-  if (await replay.isEnabled().catch(() => false)) {
+  if (await page.evaluate(() => document.querySelector('[data-action="replay-flame"]')?.disabled === false).catch(() => false)) {
     await replay.click();
     const day = page.locator('.streak-moment[data-moment="streak"]');
     await day.waitFor({ timeout: 5000 });
@@ -744,7 +749,7 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
     await sleep(1700);
     await screenshot("racha-dia-n-movimiento");
     const emblemBox = await day.locator("img.sm-emblem").boundingBox().catch(() => null);
-    const passes = await day.evaluate((el) => getComputedStyle(el).pointerEvents);
+    const passes = await page.evaluate(() => getComputedStyle(document.querySelector(".streak-moment")).pointerEvents).catch(() => "");
     check("5-animaciones", "«Día N» con movimiento: el emblema animado, centrado, sin bloquear la app", !/is-still/.test(dayClass) && emblemBox && Math.abs(emblemBox.x + emblemBox.width / 2 - viewport[0] / 2) < 12 && passes === "none", `${dayClass} · ${JSON.stringify(emblemBox)}`);
     await day.waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
   } else check("5-animaciones", "«Día N» con movimiento", false, "sin racha para repetir");

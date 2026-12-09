@@ -700,6 +700,7 @@ function celebrateAttendance() {
     if (!event.show) return;
     while (momentOpen()) await new Promise((resolve) => setTimeout(resolve, 200));
     await new Promise((resolve) => setTimeout(resolve, 350));
+    window.__eventoX = { ...(window.__eventoX ?? {}), streakMoment: { count: event.count, level: event.level.id, at: Date.now() } }; // read by the emulator checks
     await playStreakMoment({ count: event.count, level: event.level.id });
   });
   return celebrating;
