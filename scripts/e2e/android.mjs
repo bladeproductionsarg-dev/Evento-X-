@@ -746,10 +746,10 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
     const day = page.locator('.streak-moment[data-moment="streak"]');
     await day.waitFor({ timeout: 5000 });
     const dayClass = (await day.getAttribute("class")) ?? "";
-    await sleep(1700);
-    await screenshot("racha-dia-n-movimiento");
     // The box that holds the emblem (the emblem itself moves while it animates).
     const emblemBox = await page.evaluate(() => { const r = document.querySelector(".sm-emblem-box")?.getBoundingClientRect(); return r ? { x: r.x, width: r.width } : null; }).catch(() => null);
+    await sleep(1700);
+    await screenshot("racha-dia-n-movimiento");
     const passes = await page.evaluate(() => getComputedStyle(document.querySelector(".streak-moment")).pointerEvents).catch(() => "");
     check("5-animaciones", "«Día N» con movimiento: el emblema animado, centrado, sin bloquear la app", !/is-still/.test(dayClass) && emblemBox && Math.abs(emblemBox.x + emblemBox.width / 2 - viewport[0] / 2) < 12 && passes === "none", `${dayClass} · ${JSON.stringify(emblemBox)}`);
     await day.waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
