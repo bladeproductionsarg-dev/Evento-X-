@@ -43,6 +43,8 @@ async function savedState() {
 }
 
 // ---- UiAutomator (launcher, dialogs, widget)
+// The widget draws its number inside the ring (a picture), and says it in the widget's description.
+const widgetShows = (n, label) => n.text === label || (n.desc ?? "").startsWith(`Pasos de hoy: ${label}.`);
 async function dump() {
   await shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true", 30000);
   return shell("cat /sdcard/ui.xml", 15000);
@@ -472,7 +474,7 @@ await step("3-pasos", "Health Connect y widget", async () => {
   await shell("input keyevent KEYCODE_HOME");
   await sleep(4000);
   await screenshot("home-con-widget");
-  const onHome = await find((n) => n.text === "4.321");
+  const onHome = await find((n) => widgetShows(n, "4.321"));
   writeFileSync(`${OUT}/home.xml`, await dump());
   check("3-pasos", "el widget en la pantalla principal muestra el total de hoy", onHome);
   const caption = onHome ? await find((n) => /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · \d\d:\d\d/.test(n.text), 3000) : null;
@@ -508,7 +510,7 @@ await step("3-pasos", "Health Connect y widget", async () => {
   await shell(`appwidget grantbind --package ${PKG}`);
   await shell(`am start -W -n ${PKG}/ar.bladeproductions.eventox.DebugWidgetHostActivity`);
   await sleep(6000);
-  const second = await find((n) => n.text === "4.321" && n.pkg === PKG);
+  const second = await find((n) => n.pkg === PKG && widgetShows(n, "4.321"));
   await screenshot("segundo-widget");
   check("3-pasos", "una segunda instancia muestra el mismo total", second);
 });
@@ -588,9 +590,9 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await shell("input keyevent KEYCODE_HOME");
   await sleep(4000);
   const label = beforeLeaving.toLocaleString("es-AR");
-  const onWidget = await find((n) => n.pkg === PKG && n.text === label, 8000) ?? await find((n) => n.text === label, 4000);
+  const onWidget = await find((n) => n.pkg === PKG && widgetShows(n, label), 8000) ?? await find((n) => widgetShows(n, label), 4000);
   await screenshot("widget-tras-caminar");
-  check("3-pasos", "al salir de la app el widget recibe la lectura reciente", Boolean(onWidget), `${label} · ${onWidget?.text ?? "no encontrado"}`);
+  check("3-pasos", "al salir de la app el widget recibe la lectura reciente", Boolean(onWidget), `${label} · ${onWidget?.desc || onWidget?.text || "no encontrado"}`);
   const stamp = await find((n) => /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+ · \d\d:\d\d/.test(n.text), 3000);
   check("3-pasos", "con su día y hora", Boolean(stamp), stamp?.text);
   // Back to the app: listening resumes and the stretch that was not synced is still there.

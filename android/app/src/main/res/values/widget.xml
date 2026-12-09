@@ -5,7 +5,7 @@
     <string name="widget_title">Pasos de hoy</string>
     <string name="widget_refresh">Actualizar pasos</string>
     <color name="widget_bg">#F20B0912</color>
-    <color name="widget_stroke">#7A3FBF</color>
+    <color name="widget_stroke">#4D2C78</color>
     <color name="widget_text">#F6F3FF</color>
     <color name="widget_muted">#B5A9CA</color>
     <color name="widget_violet">#C77DFF</color>

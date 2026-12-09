@@ -44,6 +44,17 @@ export function setStepGoal(value) {
   } catch {}
 }
 
+// The widget draws the same ring as Inicio: it needs the goal and this week's gym days, which live in the app.
+let widgetRing = "";
+export function syncWidgetRing({ gymCount = 0, gymGoal = 0 } = {}) {
+  if (!android) return;
+  const data = { goal: stepGoal(), gymCount, gymGoal };
+  const key = JSON.stringify(data);
+  if (key === widgetRing) return;
+  widgetRing = key;
+  health.setWidgetRing(data).catch(() => (widgetRing = ""));
+}
+
 // Totals per day: Health Connect's own history when the app can read it, plus every total this app has seen.
 const SEEN_DAYS_KEY = "evento-x:steps-days";
 let history = {};

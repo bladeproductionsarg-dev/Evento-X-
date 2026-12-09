@@ -50,6 +50,7 @@ import {
   launchRoute,
   setStepsRange,
   setStepGoal,
+  syncWidgetRing,
 } from "./steps.js";
 import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
@@ -375,6 +376,8 @@ function render({ focus = false } = {}) {
       }),
   };
   main.innerHTML = screens[route]();
+  const week = streakStats(state.streak);
+  syncWidgetRing(state.streak.schedules.length ? { gymCount: week.weekCount, gymGoal: week.weekGoal } : {});
   if (route !== lastRendered) enterScreen();
   lastRendered = route;
   document.querySelector("#header-lead").innerHTML =

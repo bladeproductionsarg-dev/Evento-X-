@@ -175,6 +175,14 @@ public class HealthStepsPlugin extends Plugin {
         });
     }
 
+    /** The app's step goal and this week's gym days, for the widget's ring. Redraws only when they change. */
+    @PluginMethod public void setWidgetRing(PluginCall call) {
+        Integer goal = call.getInt("goal"), gymCount = call.getInt("gymCount"), gymGoal = call.getInt("gymGoal");
+        if (goal == null || gymCount == null || gymGoal == null) { call.reject("goal, gymCount y gymGoal son obligatorios"); return; }
+        if (WidgetRing.save(getContext(), goal, gymCount, gymGoal)) StepsWidgetProvider.updateAll(getContext());
+        call.resolve();
+    }
+
     @PluginMethod public void pinWidget(PluginCall call) {
         JSObject data = new JSObject();
         data.put("requested", StepsWidgetProvider.requestPin(getContext()));
