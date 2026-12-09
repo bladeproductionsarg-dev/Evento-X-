@@ -733,11 +733,20 @@ await step("7-fluidez", "deslizar entre secciones", async () => {
     }
     return before;
   };
+  // Diagnostics: what the finger lands on and what the page sees, in case a section does not change.
+  await page.evaluate(() => {
+    window.__swipeLog = [];
+    const log = (what) => (event) => window.__swipeLog.push(`${Math.round(performance.now())} ${what} ${event.target?.className ?? ""} ${event.touches?.[0] ? Math.round(event.touches[0].clientX) + "," + Math.round(event.touches[0].clientY) : ""} ${location.hash}`.slice(0, 160));
+    for (const type of ["touchstart", "touchend", "touchcancel"]) document.addEventListener(type, log(type), { capture: true, passive: true });
+    addEventListener("hashchange", () => window.__swipeLog.push(`${Math.round(performance.now())} hash ${location.hash}`));
+    return true;
+  });
   for (let i = 0; i < 4; i++) {
     const before = await page.evaluate(() => location.hash);
     await shell("input swipe 950 1300 150 1300 160");
     seen.push(await settle(before));
   }
+  console.log((await page.evaluate(() => ({ log: window.__swipeLog.slice(-24), at: (() => { const e = document.elementFromPoint(innerWidth * 950 / 1080, innerHeight * 1300 / 2400); return e ? e.tagName + "." + e.className : "-"; })(), scroll: scrollY, main: document.querySelector("main").className })).catch((e) => e.message)));
   check("7-fluidez", "deslizando a la izquierda recorre Rutinas, Racha, Pasos y Progreso", seen.join() === "#rutina,#racha,#pasos,#progreso", seen.join(" "));
   await screenshot("deslizar-progreso");
   const back = [];
