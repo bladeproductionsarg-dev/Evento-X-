@@ -21,7 +21,8 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
-    "@capacitor/preferences": "^8.0.1"
+    "@capacitor/preferences": "^8.0.1",
+    "leaflet": "^1.9.4"
   },
   "engines": {
     "node": ">=24"

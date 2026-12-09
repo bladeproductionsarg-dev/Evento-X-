@@ -10,6 +10,7 @@ import {
   clearGym,
   listenForVisits,
 } from "./location.js";
+import { openGymMap, placeFromMaps, takeSharedPlace } from "./gym-map.js";
 
 export function createStreakController({
   getState,
@@ -100,6 +101,7 @@ export function createStreakController({
     "streak-use-routines",
     "streak-weekday",
     "locate-gym",
+    "map-gym",
     "verify-gym",
     "enable-background",
     "disable-background",
@@ -133,6 +135,17 @@ export function createStreakController({
     }
     if (action === "enable-background") {
       document.querySelector("#background-dialog").showModal();
+      return;
+    }
+    if (action === "map-gym") {
+      const known = Number.isFinite(draft.gym.latitude) && Number.isFinite(draft.gym.longitude);
+      openGymMap({
+        start: known ? draft.gym : null,
+        radius: draft.gym.radius || 150,
+        locate,
+        toast,
+        onPick: usePlace,
+      });
       return;
     }
     if (!(await idle())) return;
@@ -173,6 +186,27 @@ export function createStreakController({
     } finally {
       busy = false;
       if (button.isConnected) button.disabled = false;
+    }
+  }
+  // A place from the map or from Google Maps fills the form; the gym is saved when the user confirms it.
+  function usePlace(place) {
+    draft.gym.latitude = place.latitude;
+    draft.gym.longitude = place.longitude;
+    // The place's name replaces the default one, never a name the user wrote.
+    if (place.name && (!draft.gym.name.trim() || draft.gym.name === freshGym().name)) draft.gym.name = place.name.slice(0, 60);
+    dirty = true;
+    redraw();
+    document.querySelector("#gym-form")?.closest("details")?.setAttribute("open", "");
+    document.querySelector("#gym-form")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    toast(`Lugar elegido${place.name ? `: ${place.name}` : ""}. Guardá el gimnasio para confirmarlo.`);
+  }
+  async function sharedPlace(text, goToStreak) {
+    try {
+      const place = await placeFromMaps(text);
+      goToStreak();
+      setTimeout(() => usePlace(place), 250);
+    } catch (error) {
+      toast(error.message);
     }
   }
   function input(event) {
@@ -266,6 +300,7 @@ export function createStreakController({
         }
       });
     void listenForVisits(accept).catch(() => {});
+    void takeSharedPlace((text) => sharedPlace(text, () => (window.location.hash = "#racha"))).catch(() => {});
     void refresh({ auto: true });
     setInterval(() => {
       if (document.visibilityState !== "visible") return;

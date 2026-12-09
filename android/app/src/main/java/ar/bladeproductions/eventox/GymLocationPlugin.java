@@ -34,6 +34,71 @@ public class GymLocationPlugin extends Plugin {
         };
         ContextCompat.registerReceiver(getContext(), receiver, new IntentFilter(GymStore.ACTION_VISIT), ContextCompat.RECEIVER_NOT_EXPORTED);
     }
+    // ---- A place shared from Google Maps («Compartir» › Evento X)
+    private String pendingShare;
+
+    static String sharedText(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        return text == null || text.isEmpty() ? null : text.length() > 2000 ? text.substring(0, 2000) : text;
+    }
+
+    @Override protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        String text = sharedText(intent);
+        if (text == null) return;
+        pendingShare = text;
+        JSObject data = new JSObject();
+        data.put("text", text);
+        notifyListeners("sharedPlace", data);
+    }
+
+    @PluginMethod public void takeSharedPlace(PluginCall call) {
+        if (pendingShare == null && getActivity() != null) pendingShare = sharedText(getActivity().getIntent());
+        JSObject data = new JSObject();
+        if (pendingShare != null) data.put("text", pendingShare);
+        pendingShare = null;
+        call.resolve(data);
+    }
+
+    /**
+     * Follows a short Google Maps link (maps.app.goo.gl) to the full address, which has the coordinates. Only
+     * Google hosts are followed and nothing else is read: the app sends nothing about the user.
+     */
+    @PluginMethod public void resolveLink(PluginCall call) {
+        String start = call.getString("url", "");
+        new Thread(() -> {
+            try {
+                String url = start;
+                for (int hop = 0; hop < 6; hop++) {
+                    Uri uri = Uri.parse(url);
+                    String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+                    if (!"https".equals(uri.getScheme()) || !(host.equals("maps.app.goo.gl") || host.equals("goo.gl") || host.equals("g.co")
+                        || host.equals("google.com") || host.endsWith(".google.com") || host.matches("(www\\.|maps\\.)?google\\.[a-z.]{2,6}")))
+                        break;
+                    if (url.contains("!3d") || url.contains("@") && hop > 0) break;
+                    java.net.HttpURLConnection connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(8000);
+                    connection.setReadTimeout(8000);
+                    int code = connection.getResponseCode();
+                    String location = connection.getHeaderField("Location");
+                    connection.disconnect();
+                    if (code < 300 || code >= 400 || location == null) break;
+                    url = new java.net.URL(new java.net.URL(url), location).toString();
+                }
+                JSObject data = new JSObject();
+                data.put("url", url);
+                call.resolve(data);
+            } catch (Exception e) {
+                call.reject("No se pudo abrir el link. Revisá la conexión.");
+            }
+        }).start();
+    }
+
     @Override protected void handleOnDestroy() { if (receiver != null) getContext().unregisterReceiver(receiver); }
     @PluginMethod public void getStatus(PluginCall call) {
         if (GymStore.prefs(getContext()).getBoolean("registered", false)) { call.resolve(GymStore.status(getContext())); return; }
