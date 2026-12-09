@@ -126,7 +126,7 @@ test("the gym can be chosen on the map: search by name, tap to adjust, or paste 
   page.on("pageerror", (error) => errors.push(error.message));
   // No network in tests: an empty tile and a canned search answer.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
-  await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ contentType: "image/png", body: png }));
+  await page.route("https://*.basemaps.cartocdn.com/**", (route) => route.fulfill({ contentType: "image/png", body: png }));
   let asked = "";
   await page.route("https://nominatim.openstreetmap.org/**", (route) => {
     asked = new URL(route.request().url()).searchParams.get("q");
@@ -140,26 +140,35 @@ test("the gym can be chosen on the map: search by name, tap to adjust, or paste 
   await sheet.getByRole("button", { name: "Buscar", exact: true }).click();
   await sheet.getByRole("button", { name: /SportClub Caballito/ }).click();
   expect(asked).toBe("sportclub caballito");
-  await expect(sheet.locator(".leaflet-overlay-pane path")).toHaveCount(2); // the zone and the pin
+  await expect(sheet.locator(".leaflet-overlay-pane path")).toHaveCount(1); // the zone
+  await expect(sheet.locator(".map-pin img")).toBeVisible(); // the star as the pin
+  // The zone follows the chosen radius.
+  await sheet.getByRole("button", { name: "300 m" }).click();
+  await expect(sheet.getByText(/zona de 300 m/)).toBeVisible();
   await sheet.getByRole("button", { name: "Usar «SportClub Caballito»" }).click();
-  await expect(page.getByLabel("Latitud")).toHaveValue("-34.6181234");
-  await expect(page.getByLabel("Longitud")).toHaveValue("-58.4381234");
+  const lat = page.locator('#gym-form input[name="latitude"]');
+  await expect(lat).toHaveValue("-34.6181234");
+  await expect(page.locator('#gym-form input[name="longitude"]')).toHaveValue("-58.4381234");
+  await expect(page.getByLabel("Radio de detección")).toHaveValue("300");
+  // No coordinates on screen: only where it is, in words.
+  await expect(page.getByText("Lugar elegido en el mapa")).toBeVisible();
+  await expect(page.getByLabel("Latitud")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Nombre del gimnasio" })).toHaveValue("SportClub Caballito");
 
   // A full link pasted from Google Maps: the place's pin wins over the map view in the link.
   await page.getByRole("button", { name: "Buscar en el mapa" }).click();
   await sheet.getByLabel("¿Lo tenés en Google Maps?").fill("https://www.google.com/maps/place/Gym/@-34.50,-58.50,17z/data=!3d-34.5011111!4d-58.5022222");
   await sheet.getByRole("button", { name: "Usar «Gym»" }).click();
-  await expect(page.getByLabel("Latitud")).toHaveValue("-34.5011111");
+  await expect(lat).toHaveValue("-34.5011111");
   // The name the user already wrote is kept.
   await expect(page.getByRole("textbox", { name: "Nombre del gimnasio" })).toHaveValue("SportClub Caballito");
 
   // Tapping the map moves the point.
   await page.getByRole("button", { name: "Buscar en el mapa" }).click();
   const box = await sheet.locator(".map-canvas").boundingBox();
-  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.3);
+  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.32);
   await sheet.getByRole("button", { name: /^Usar/ }).click();
-  expect(Number(await page.getByLabel("Latitud").inputValue())).toBeGreaterThan(-34.5011111);
+  expect(Number(await lat.inputValue())).toBeGreaterThan(-34.5011111);
   await page.getByRole("button", { name: "Guardar gimnasio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "SportClub Caballito" })).toBeVisible();
   expect(errors).toEqual([]);

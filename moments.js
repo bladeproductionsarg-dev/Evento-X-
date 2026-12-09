@@ -1,11 +1,12 @@
 // The four animated moments of Evento X: intro, arrival at the gym, workout saved and the 60th attendance.
+// The intro is the star with its sound, drawn by the app (star-intro.js); the other three are videos.
 // Each one plays a local, silent video when it was added to assets/animaciones/ (see manifest.json there and
 // docs/animaciones.md); without it, a light animation of the emblem (assets/emblema.webp) takes its place, and
 // with «Reducir movimiento» a still card with the same text. Numbers and names always come from the app.
 import { html } from "./model.js";
+import { playStarIntro } from "./star-intro.js";
 
 export const MOMENT_FILES = {
-  intro: "intro.mp4",
   "arrival-1": "llegada-fuego-blanco.mp4", // 1–20 attendances
   "arrival-2": "llegada-fuego-neon.mp4", // 21–40
   "arrival-3": "llegada-fuego-intenso.mp4", // 41–59
@@ -45,16 +46,19 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
   const files = await videos();
   const file = MOMENT_FILES[kind];
   const entry = file && files[file] ? files[file] : null;
-  const video = !reduced() ? entry : null;
+  const star = kind === "intro";
+  const video = !reduced() && !star ? entry : null;
   // «Reducir movimiento»: the video's own still frame (or the emblem), with the same text.
   const still = reduced() && entry?.poster ? `<img class="moment-still" src="./assets/animaciones/${html(entry.poster)}" alt="" aria-hidden="true"/>` : null;
   const overlay = document.createElement("div");
-  overlay.className = `moment moment-${kind.replace(/-\d$/, "")} ${video ? "has-video" : reduced() ? "is-still" : "is-fallback"}`;
+  overlay.className = `moment moment-${kind.replace(/-\d$/, "")} ${video ? "has-video" : reduced() ? "is-still" : star ? "has-star" : "is-fallback"}`;
   overlay.dataset.moment = kind;
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", card?.title ?? "Evento X");
-  const media = video
+  const media = star
+    ? `<div class="moment-emblem star-intro" aria-hidden="true"><img src="./assets/emblema.webp" alt="" width="256" height="256"/><span class="star-glint"></span></div>`
+    : video
     ? `<video class="moment-video ${video.background === "black" ? "blend" : ""}" src="./assets/animaciones/${html(file)}" muted playsinline autoplay preload="auto" ${video.poster ? `poster="./assets/animaciones/${html(video.poster)}"` : ""} aria-hidden="true"></video>`
     : still ?? `<div class="moment-emblem ${kind === "milestone" ? "glitch" : ""}" aria-hidden="true">${flame ? `<div class="moment-flame">${flame}</div>` : ""}<img src="./assets/emblema.webp" alt="" width="256" height="256"/></div>`;
   const body = card
@@ -84,7 +88,16 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
     const linger = card ? (reduced() ? 4000 : 1600) : 0;
     const fallback = kind === "intro" ? 1900 : reduced() ? 4000 : 2800;
     const element = overlay.querySelector("video");
-    if (element) {
+    if (star && !reduced()) {
+      const emblem = overlay.querySelector(".star-intro");
+      timer = setTimeout(close, 6000); // never stuck, whatever the audio does
+      void playStarIntro(emblem, emblem.querySelector(".star-glint"), overlay, () => overlay.isConnected && open?.close === close)
+        .catch(() => {})
+        .then(() => {
+          overlay.classList.add("zoomed");
+          close();
+        });
+    } else if (element) {
       const limit = Math.min(8000, (video.duration ?? 3) * 1000 + 800);
       element.addEventListener("ended", () => (timer = setTimeout(close, linger)), { once: true });
       // A video that cannot play falls back to the emblem at once.

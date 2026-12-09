@@ -179,20 +179,60 @@
 }
 .sheet-body > * { flex-shrink: 0; }
 
-/* Gym on the map */
-.map-sheet .sheet-body { gap: 10px; }
-.map-search { display: flex; gap: 8px; }
-.map-search .text-input { flex: 1; min-width: 0; }
-.map-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* Gym on the map: full screen, map underneath, search on top, the chosen place in a card at the bottom */
+dialog.map-sheet { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #09080f; }
+.map-screen { position: relative; height: 100%; overflow: hidden; }
+.map-canvas { position: absolute; inset: 0; background: #0d0b14; }
+.map-canvas .leaflet-tile-pane { filter: hue-rotate(10deg) saturate(1.3) brightness(1.05); }
+.map-canvas .leaflet-control-attribution { background: transparent; color: #8f84a3; font-size: 9px; margin: 0 8px 4px 0; }
+.map-canvas .leaflet-control-attribution a { color: #b99ae0; }
+.map-canvas .leaflet-bottom { bottom: calc(var(--card-h, 232px) + 6px); }
+.map-top { position: absolute; z-index: 600; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 10px; align-items: center; }
+.map-round { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid #ffffff1f; background: #15111fe6; color: #f6f3ff; font-size: 18px; backdrop-filter: blur(12px); box-shadow: 0 8px 24px #0008; }
+.map-search { flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; padding: 0 6px 0 16px; border-radius: 23px; border: 1px solid #c77dff55; background: #15111fe6; backdrop-filter: blur(12px); box-shadow: 0 8px 24px #0008, 0 0 0 4px #a64dff14; }
+.map-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #f6f3ff; font: inherit; font-size: 15px; }
+.map-search input::placeholder { color: #9d92b3; }
+.map-search button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: linear-gradient(135deg, #b14bfa, #7c30e7); color: #fff; font-size: 17px; font-weight: 800; }
+.map-results { position: absolute; z-index: 600; top: calc(66px + env(safe-area-inset-top)); left: 68px; right: 12px; margin: 0; padding: 6px; list-style: none; display: grid; gap: 4px; max-height: 46dvh; overflow-y: auto; border-radius: 20px; background: #15111ff2; border: 1px solid #ffffff14; backdrop-filter: blur(14px); box-shadow: 0 14px 36px #000a; }
 .map-results:empty { display: none; }
-.map-result { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; background: var(--s2, #1a1726); border: 1px solid #2c2540; color: inherit; font: inherit; }
-.map-result small { color: var(--muted); font-size: 12px; line-height: 1.3; }
-.map-result.muted { color: var(--muted); font-size: 13px; }
-.map-frame { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid #3a2a55; flex-shrink: 0; }
-.map-canvas { height: min(46dvh, 380px); background: #12101b; }
-.map-canvas .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(0.85) contrast(0.95) saturate(0.6); }
-.map-canvas .leaflet-control-attribution { background: rgba(9, 8, 15, 0.7); color: #b5a9ca; font-size: 10px; }
-.map-canvas .leaflet-control-attribution a { color: #c9a2ff; }
-.map-canvas .leaflet-bar a { background: #1a1726; color: #f6f3ff; border-color: #2c2540; }
-.map-offline { position: absolute; inset: auto 10px 10px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(9, 8, 15, 0.92); color: #f6f3ff; font-size: 13px; z-index: 500; }
-.map-hint { margin: 0; }
+.map-result { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 0; background: transparent; color: #f6f3ff; font: inherit; }
+.map-result:active, .map-result:focus-visible { background: #a64dff22; }
+.map-result strong { font-size: 14px; }
+.map-result small { color: #9d92b3; font-size: 12px; line-height: 1.3; }
+.map-result.muted { color: #9d92b3; font-size: 13px; }
+.map-me { position: absolute; z-index: 600; right: 12px; bottom: calc(var(--card-h, 232px) + 28px); color: #c9a2ff; font-size: 22px; }
+.map-offline { position: absolute; z-index: 550; left: 12px; right: 70px; bottom: calc(var(--card-h, 232px) + 18px); margin: 0; padding: 12px 14px; border-radius: 16px; background: #15111ff2; color: #f6f3ff; font-size: 13px; }
+.map-card { position: absolute; z-index: 600; left: 0; right: 0; bottom: 0; display: grid; gap: 12px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: linear-gradient(180deg, #1a1328f5, #0f0c18fa); border-top: 1px solid #c77dff40; backdrop-filter: blur(16px); box-shadow: 0 -16px 40px #0009; }
+.map-card::before { content: ""; justify-self: center; width: 38px; height: 4px; margin-top: -6px; border-radius: 2px; background: #ffffff26; }
+.map-place { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.map-place img { width: 40px; height: 40px; flex: none; filter: drop-shadow(0 0 10px #a64dff99); }
+.map-place div { display: grid; gap: 2px; min-width: 0; }
+.map-place strong { font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-place small { color: #9d92b3; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-radius { display: flex; gap: 6px; }
+.map-radius button { flex: 1; min-height: 34px; border-radius: 12px; border: 1px solid #ffffff14; background: #ffffff0a; color: #b5a9ca; font: inherit; font-size: 12.5px; font-weight: 700; }
+.map-radius button[aria-pressed="true"] { background: #a64dff2e; border-color: #c77dff; color: #fff; }
+.map-link { height: 40px; padding: 0 14px; border-radius: 12px; border: 1px dashed #ffffff26; background: transparent; color: #f6f3ff; font: inherit; font-size: 13.5px; }
+.map-link::placeholder { color: #8f84a3; }
+.map-pin { background: none; border: 0; }
+.map-pin img { position: relative; width: 44px; height: 44px; filter: drop-shadow(0 4px 10px #000c); }
+.map-pin-glow { position: absolute; inset: 6px; border-radius: 50%; background: #a64dff; filter: blur(12px); opacity: 0.7; }
+@media (prefers-reduced-motion: no-preference) { .map-pin-glow { animation: pin-pulse 1.8s ease-in-out infinite; } }
+@keyframes pin-pulse { 50% { opacity: 0.35; transform: scale(1.4); } }
+
+/* Mi gimnasio: the chosen place, without coordinates */
+.gym-place { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: #ffffff08; border: 1px dashed #ffffff1f; }
+.gym-place.chosen { border-style: solid; border-color: #c77dff66; background: #a64dff14; }
+.gym-place img { width: 34px; height: 34px; flex: none; opacity: 0.45; }
+.gym-place.chosen img { opacity: 1; filter: drop-shadow(0 0 8px #a64dff99); }
+.gym-place div { display: grid; gap: 2px; }
+.gym-place strong { font-size: 14px; }
+.gym-place small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+
+/* Intro: the star (star-intro.js moves it frame by frame) */
+.moment-intro.has-star { background: #09080f; }
+.moment-intro.has-star .moment-emblem img { animation: none; filter: none; }
+.star-intro { width: min(50vw, 255px); will-change: transform, filter; transform: translateY(120vh); }
+.moment-intro.is-still .star-intro { transform: none; }
+.star-glint { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(132deg, transparent 24%, #efc6ff 38%, transparent 46%); background-size: 160% 145%; -webkit-mask: url("./assets/emblema.webp") center / contain no-repeat; mask: url("./assets/emblema.webp") center / contain no-repeat; }
+.moment-intro.has-star .moment-skip { z-index: 2; }

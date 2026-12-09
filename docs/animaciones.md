@@ -45,3 +45,7 @@ La racha muestra el emblema del nivel actual con su fuego: `assets/racha/fuego-1
 ## Calidad (9 dic)
 
 Todos los videos se re-codificaron a 1080 px de ancho (escalado lanczos con nitidez suave), con CRF 19 y aq-mode 3 para que los degradés oscuros no se vean en bloques. Los videos de fuego, que venían a 24 cuadros por segundo, se interpolaron a 48 (minterpolate con compensación de movimiento) antes de sumarles el glitch. Los emblemas de la racha pasaron de 360 a 720 px y el logo de 512 a 720 px. El techo de nitidez lo pone el original: los videos generados vienen en 720p.
+
+## Intro nueva (estrella)
+
+La intro ya no es un video: es la estrella de 4 puntas que mandó Felipe (`assets/emblema.webp`, también logo de la app), animada por `star-intro.js` a partir de su `intro.html`. Sube girando, pega el golpe con un brillo que sigue al sonido (`assets/intro/golpe.m4a`) y la cámara hace zoom a través de la estrella hasta Inicio. Si el sonido no puede sonar, la coreografía es la misma, en silencio. Con «Quitar animaciones» se ve la estrella quieta. Se quitó `intro.mp4`.

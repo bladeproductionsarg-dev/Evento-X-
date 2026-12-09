@@ -114,7 +114,10 @@ test("intro plays once on a cold start, can be replayed from Perfil, and respect
   // «Saltar» is reachable and closes it at once.
   await page.getByRole("button", { name: "Saltar" }).click();
   await expect(intro).toBeHidden();
+  // The intro always ends in Inicio, so Perfil is opened again.
+  await expect(page).toHaveURL(/#inicio$/);
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
   await expect(intro).toHaveClass(/is-still/);
   await expect(intro).toBeHidden({ timeout: 4000 });

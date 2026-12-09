@@ -330,8 +330,10 @@ await step("2-racha", "configuración", async () => {
     await page.getByRole("button", { name: day, exact: true }).click();
   await page.getByRole("button", { name: "Guardar mis días" }).click();
   await page.getByRole("textbox", { name: "Nombre del gimnasio" }).fill("Gimnasio de prueba");
-  await page.getByLabel("Latitud").fill(String(GYM.lat));
-  await page.getByLabel("Longitud").fill(String(GYM.lon));
+  // 0.7 has no coordinate fields: the place is chosen on the map (here, by pasting it).
+  await page.getByRole("button", { name: "Buscar en el mapa" }).click();
+  await page.getByLabel("¿Lo tenés en Google Maps?").fill(`https://www.google.com/maps/@${GYM.lat},${GYM.lon},17z`);
+  await page.getByRole("button", { name: "Usar este punto" }).click();
   await page.getByRole("button", { name: "Guardar gimnasio" }).click();
   await page.waitForTimeout(1500);
   // Go away before turning detection on, so the arrival is a real entry.

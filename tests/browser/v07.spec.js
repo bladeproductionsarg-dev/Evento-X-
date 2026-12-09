@@ -134,29 +134,33 @@ test("«Reemplazar por hoy» suggests the same group without the busy equipment 
   expect(routine).toBe("Jalón al pecho");
 });
 
-// The video slots: a delivered video plays (blended when its background is pure black) and closes at its end;
-// a listed video that cannot be played falls back to the emblem instead of leaving a black box.
-test("a delivered intro video plays blended over the dark background; a broken one falls back to the emblem", async ({ page }) => {
-  const { readFileSync } = await import("node:fs");
-  const webm = readFileSync(new URL("./fixtures/intro-test.webm", import.meta.url));
-  let broken = false;
-  await page.route("**/assets/animaciones/manifest.json", (route) =>
-    route.fulfill({ json: { videos: { "intro.mp4": { duration: 1.6, background: "black", poster: "intro.webp" } } } }),
-  );
-  await page.route("**/assets/animaciones/intro.mp4", (route) =>
-    broken ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ body: webm, contentType: "video/webm" }),
-  );
+// The intro: the star rises spinning, hits with its sound and the camera zooms through it into Inicio.
+test("the star intro plays with its sound, ends by zooming into Inicio, and can be skipped", async ({ page }) => {
+  let sound = 0;
+  page.on("request", (request) => request.url().endsWith("/assets/intro/golpe.m4a") && sound++);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const intro = page.locator('.moment[data-moment="intro"]');
-  await expect(intro.locator("video.moment-video.blend")).toBeVisible();
-  expect(await intro.locator("video").evaluate((v) => [v.muted, v.hasAttribute("playsinline"), getComputedStyle(v).mixBlendMode])).toEqual([true, true, "screen"]);
-  await expect(intro).toBeHidden({ timeout: 5000 });
-  broken = true;
+  await expect(intro).toHaveClass(/has-star/);
+  const star = intro.locator(".star-intro img");
+  await expect(star).toBeVisible();
+  expect(await star.getAttribute("src")).toBe("./assets/emblema.webp");
+  // Rising: the star starts below the centre and turns.
+  await expect.poll(() => intro.locator(".star-intro").evaluate((el) => el.style.transform), { timeout: 3000 }).toMatch(/translateY\(\d/);
+  await expect(intro).toBeHidden({ timeout: 6000 });
+  expect(sound).toBe(1);
+  await expect(page).toHaveURL(/#inicio$|\/$/);
+  // Replayed from Perfil it also lands on Inicio; «Saltar» stops it at once.
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
-  await expect(intro.locator(".moment-emblem img")).toBeVisible();
-  await expect(intro).toBeHidden({ timeout: 5000 });
+  await expect(intro).toHaveClass(/has-star/);
+  await expect(page).toHaveURL(/#inicio$/);
+  await expect(intro).toBeHidden({ timeout: 6000 });
+  await page.getByRole("link", { name: "Perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Volver a ver la intro" }).click();
+  await intro.getByRole("button", { name: "Saltar" }).click();
+  await expect(intro).toBeHidden({ timeout: 1000 });
+  await expect(page.locator(".app-shell")).toBeVisible();
 });
 
 test("the streak shows the emblem of its fire level and replays its animation on tap", async ({ page }) => {

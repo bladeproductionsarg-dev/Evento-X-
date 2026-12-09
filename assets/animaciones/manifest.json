@@ -1,25 +1,6 @@
 {
   "note": "Videos incorporados al APK. Lo escribe scripts/prepare-animations.mjs; ver docs/animaciones.md.",
   "videos": {
-    "intro.mp4": {
-      "moment": "intro",
-      "original": "intro-crop.mp4",
-      "durationOriginal": 5.02,
-      "width": 1080,
-      "height": 1080,
-      "fps": 60,
-      "codec": "h264",
-      "audio": false,
-      "trimmed": [
-        0.23,
-        3.43
-      ],
-      "durationFinal": 3.2,
-      "bytes": 992636,
-      "background": "black",
-      "poster": "intro.webp",
-      "duration": 3.2
-    },
     "llegada-fuego-blanco.mp4": {
       "moment": "llegada-fuego-blanco",
       "original": "i-e5.mp4",

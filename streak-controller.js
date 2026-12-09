@@ -192,6 +192,7 @@ export function createStreakController({
   function usePlace(place) {
     draft.gym.latitude = place.latitude;
     draft.gym.longitude = place.longitude;
+    if (place.radius) draft.gym.radius = place.radius;
     // The place's name replaces the default one, never a name the user wrote.
     if (place.name && (!draft.gym.name.trim() || draft.gym.name === freshGym().name)) draft.gym.name = place.name.slice(0, 60);
     dirty = true;
@@ -242,8 +243,12 @@ export function createStreakController({
       void refresh({ auto: true });
     } else {
       if (!event.target.reportValidity()) return;
-      if (!(await idle())) return;
       const fields = event.target.elements;
+      if (fields.latitude.value === "" || fields.longitude.value === "") {
+        toast("Elegí el lugar en el mapa o usá tu ubicación actual.");
+        return;
+      }
+      if (!(await idle())) return;
       const gym = {
         name: fields["gym-name"].value.trim(),
         latitude: Number(fields.latitude.value),
