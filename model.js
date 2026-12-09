@@ -104,6 +104,13 @@ export function normalizeRoutine(routine) {
   };
 }
 
+// Routines in the order of the week (Monday first), by the first day each one has; routines without days go last,
+// in the order they were made. Only for showing: the stored order does not change.
+export function routinesByWeek(routines) {
+  const first = (routine) => (routine.days?.length ? Math.min(...routine.days.map((day) => (day + 6) % 7)) : 7);
+  return routines.map((routine, index) => ({ routine, index })).sort((a, b) => first(a.routine) - first(b.routine) || a.index - b.index).map((item) => item.routine);
+}
+
 // Saves a routine. A weekday belongs to one routine only: assigning it here frees it elsewhere.
 export function saveRoutine(state, routine) {
   if (!validRoutine(routine)) throw new Error("Completá el nombre y al menos un ejercicio.");

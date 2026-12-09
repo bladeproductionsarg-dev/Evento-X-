@@ -147,3 +147,12 @@ test("improvements report one more rep with the same weight, or more weight", ()
     "Sentadilla: 82,5 kg × 5, 2,5 kg más que la última vez.",
   ]);
 });
+
+test("Mis rutinas follow the week: Monday first, by each routine's first day, routines without days last", async () => {
+  const { routinesByWeek } = await import("../model.js");
+  const r = (id, days) => ({ id, days });
+  // Felipe's case: Tuesday was moved from «Espalda» to «Pecho», which was made last.
+  const list = [r("piernas", [1]), r("espalda", [3]), r("libre", []), r("pecho", [2]), r("finde", [0, 6])];
+  assert.deepEqual(routinesByWeek(list).map((x) => x.id), ["piernas", "pecho", "espalda", "finde", "libre"]);
+  assert.deepEqual(list.map((x) => x.id), ["piernas", "espalda", "libre", "pecho", "finde"]);
+});

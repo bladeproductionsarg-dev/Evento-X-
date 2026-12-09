@@ -7,6 +7,7 @@ import {
   finishWorkout,
   periodSessions,
   saveRoutine,
+  routinesByWeek,
   duplicateRoutine,
   deleteRoutine,
   addCustomExercise,
@@ -174,7 +175,7 @@ function renderRoutines() {
   const today = routineForDay(state);
   const suggested = suggestedRoutine(state);
   return `<div class="screen-title-row"><div><span class="eyebrow">Armá tu semana</span><h1 class="page-heading">Mis rutinas</h1></div><button class="button primary" data-action="new-routine">+ Nueva</button></div>
-    <div class="routine-list">${state.routines
+    <div class="routine-list">${routinesByWeek(state.routines)
       .map((routine) => {
         const isToday = today?.id === routine.id;
         return `<article class="panel routine-card ${isToday ? "today" : ""}" aria-labelledby="routine-${html(routine.id)}"><div class="routine-card-top"><div><span class="eyebrow">${isToday ? "Hoy toca" : html(dayLabels(routine.days))}</span><h2 id="routine-${html(routine.id)}">${html(routine.name)}</h2><p class="workout-meta">${routine.exercises.length} ejercicios · ${seriesCount(routine)} series</p></div></div>
