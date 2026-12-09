@@ -780,11 +780,12 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
     await day.waitFor({ timeout: 5000 });
     const dayClass = (await day.getAttribute("class")) ?? "";
     // The box that holds the emblem (the emblem itself moves while it animates).
-    const emblemBox = await page.evaluate(() => { const r = document.querySelector(".sm-emblem-box")?.getBoundingClientRect(); return r ? { x: r.x, width: r.width } : null; }).catch(() => null);
-    const passes = await page.evaluate(() => getComputedStyle(document.querySelector(".streak-moment")).pointerEvents).catch(() => "");
+    const measured = await page.evaluate(() => { const box = document.querySelector(".sm-emblem-box")?.getBoundingClientRect(); const root = document.querySelector(".streak-moment"); return { box: box ? { x: box.x, width: box.width } : null, pointer: root ? getComputedStyle(root).pointerEvents : "" }; }).catch((error) => ({ box: null, pointer: String(error.message).slice(0, 60) }));
+    const emblemBox = measured.box;
+    const passes = measured.pointer;
     await sleep(1700);
     await screenshot("racha-dia-n-movimiento");
-    check("5-animaciones", "«Día N» con movimiento: el emblema animado, centrado, sin bloquear la app", !/is-still/.test(dayClass) && emblemBox && Math.abs(emblemBox.x + emblemBox.width / 2 - viewport[0] / 2) < 12 && passes === "none", `${dayClass} · ${JSON.stringify(emblemBox)}`);
+    check("5-animaciones", "«Día N» con movimiento: el emblema animado, centrado, sin bloquear la app", !/is-still/.test(dayClass) && emblemBox && Math.abs(emblemBox.x + emblemBox.width / 2 - viewport[0] / 2) < 12 && passes === "none", `${dayClass} · ${JSON.stringify(emblemBox)} · pointer-events ${passes}`);
     await day.waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
   } else check("5-animaciones", "«Día N» con movimiento", false, "sin racha para repetir");
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);

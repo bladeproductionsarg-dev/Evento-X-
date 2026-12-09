@@ -66,6 +66,8 @@ async function hit(volumeDb = -14) {
     const gain = ctx.createGain();
     gain.gain.value = 10 ** (volumeDb / 20);
     source.connect(gain).connect(ctx.destination);
+    // A running AudioContext keeps the audio thread busy: suspend it as soon as the hit is over.
+    source.onended = () => void ctx.suspend().catch(() => {});
     source.start();
   } catch {
     // Silent when sound cannot play: the light still follows the same timing.
