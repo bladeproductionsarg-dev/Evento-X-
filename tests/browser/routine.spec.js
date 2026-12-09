@@ -15,19 +15,23 @@ test("journey 1: new routine, train, close, resume the right set, history", asyn
   await editor.getByLabel("Repeticiones iniciales").fill("8");
   await editor.getByRole("button", { name: "+ Agregar ejercicios" }).click();
   const picker = page.getByRole("dialog", { name: "Agregar ejercicios" });
+  // The muscle groups stay readable above a long list, including the groups added in 0.7.
+  const forearm = picker.getByRole("button", { name: "Antebrazo", exact: true });
+  await forearm.scrollIntoViewIfNeeded();
+  expect((await forearm.boundingBox()).height).toBeGreaterThanOrEqual(30);
   await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
   await picker.getByRole("checkbox", { name: /^Sentadilla Piernas ·/ }).check();
   await picker.getByLabel("Buscar ejercicio").fill("prensa");
   await picker.getByRole("checkbox", { name: /Prensa de piernas/ }).check();
   // An exercise that is not in the library.
-  await picker.getByLabel("Buscar ejercicio").fill("Sentadilla en Smith");
-  await picker.getByRole("button", { name: /Crear «Sentadilla en Smith»/ }).click();
+  await picker.getByLabel("Buscar ejercicio").fill("Sentadilla con cadenas");
+  await picker.getByRole("button", { name: /Crear «Sentadilla con cadenas»/ }).click();
   await picker.getByRole("button", { name: "Guardar ejercicio propio" }).click();
   await picker.getByRole("button", { name: "Agregar 3 ejercicios" }).click();
   await expect(editor.locator(".edit-row")).toHaveCount(3);
   await expect(editor.getByLabel("Series de Sentadilla", { exact: true })).toHaveValue("2");
   await expect(editor.getByLabel("Peso de Sentadilla", { exact: true })).toHaveValue("");
-  await editor.getByRole("button", { name: "Subir Sentadilla en Smith" }).click();
+  await editor.getByRole("button", { name: "Subir Sentadilla con cadenas" }).click();
   await editor.getByRole("button", { name: "Quitar Prensa de piernas" }).click();
   await editor.getByRole("button", { name: "Guardar rutina" }).click();
   await expect(page.getByRole("heading", { name: "Piernas" })).toBeVisible();
@@ -45,14 +49,14 @@ test("journey 1: new routine, train, close, resume the right set, history", asyn
   await page.getByLabel("Peso de la serie 2 en kilogramos").fill("60");
   await page.getByRole("button", { name: "Guardar serie 2" }).click();
   await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
-  await expect(page.getByRole("heading", { name: "Sentadilla en Smith" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sentadilla con cadenas" })).toBeVisible();
   await page.getByLabel("Peso de la serie 1 en kilogramos").fill("40");
   await page.getByRole("button", { name: "Guardar serie 1" }).click();
 
   // Close the app between sets and come back.
   await page.goto("about:blank");
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sentadilla en Smith" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sentadilla con cadenas" })).toBeVisible();
   await expect(page.locator(".set-row.current-set .set-index")).toHaveText("2");
   await expect(page.getByRole("button", { name: "Guardar serie 2" })).toBeVisible();
   await expect(page.locator("#splash")).toBeHidden();

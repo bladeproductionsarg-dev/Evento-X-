@@ -177,3 +177,4 @@
 @media (prefers-reduced-motion: reduce) {
   .streak-emblem .glitch-a, .streak-emblem .glitch-b, .streak-emblem .ember-sparks { display: none; }
 }
+.sheet-body > * { flex-shrink: 0; }
