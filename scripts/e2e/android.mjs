@@ -610,7 +610,7 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   check("3-pasos", "30 pasos del sensor se suman al instante (≈ base + 30)", live === base + 30, `${base} → ${live} · ${source}`);
   check("3-pasos", "sin reconstruir la pantalla: desplazamiento, foco y pestaña se conservan",
     (await page.evaluate(() => window.scrollY)) === scrollBefore && (await page.evaluate(() => document.activeElement?.dataset?.range)) === "Día" && (await page.evaluate(() => window.__renders)) === 0,
-    `scroll ${scrollBefore}, renders ${await page.evaluate(() => window.__renders)}`);
+    `scroll ${scrollBefore}, renders ${await page.evaluate(() => window.__renders)}, foco ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName}.${el.className}[${el.dataset?.range ?? el.getAttribute("aria-label") ?? ""}]` : "ninguno"; })}`);
   check("3-pasos", "se explica qué parte todavía no sincronizó", /\+30 del sensor/.test(source), source);
   await screenshot("pasos-en-vivo");
   // Partial sync: Health Connect gets 12 of those 30.
@@ -672,10 +672,12 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await page.waitForTimeout(2000);
   check("3-pasos", "y sigue contando en vivo", (await shownCount(page)) === beforeLeaving + 5, String(await shownCount(page)));
   // 0.7.5: the steps streak. Reaching the goal lights the first star with «Día 1», once.
-  const setGoal = (value) => page.evaluate((v) => { const select = document.querySelector('[data-action-change="steps-goal"]'); select.value = String(v); select.dispatchEvent(new Event("change", { bubbles: true })); return true; }, value);
+  // The CDP bridge's evaluate takes no arguments: the value goes into the expression.
+  const setGoal = (value) => page.raw(`(() => { const select = document.querySelector('[data-action-change="steps-goal"]'); select.value = "${Number(value)}"; select.dispatchEvent(new Event("change", { bubbles: true })); return select.value; })()`);
   await page.getByRole("button", { name: "Día", exact: true }).click();
-  await setGoal(5000);
+  const goalSet = await setGoal(5000);
   await page.waitForTimeout(1000);
+  console.log("meta de pasos:", goalSet);
   const beforeGoal = await shownCount(page);
   const pending = await page.getByTestId("step-streak").textContent().catch(() => "");
   check("3-pasos", "racha de pasos: antes de la meta dice cuánto falta, sin anunciar estrellas", /Racha de pasos/.test(pending) && !/7|21|45/.test(pending.replace(/[\d.]+ pasos/g, "")), pending.replace(/\s+/g, " ").slice(0, 160));
