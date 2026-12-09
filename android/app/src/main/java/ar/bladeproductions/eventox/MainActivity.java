@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(GymLocationPlugin.class);
+        registerPlugin(AppPermissionsPlugin.class);
         registerPlugin(HealthStepsPlugin.class);
         registerPlugin(BackupFilePlugin.class);
         registerPlugin(SavedStatePlugin.class);

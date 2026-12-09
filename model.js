@@ -272,14 +272,14 @@ export function improvements(session, sessions) {
       result.push({
         exercise: name,
         kind: "kg",
-        text: `${name}: ${formatKg(now.kg)} kg × ${now.reps}, ${formatKg(now.kg - previous.kg)} kg más que la última vez.`,
+        text: `${name} · ${formatKg(now.kg - previous.kg)} kg más que la última vez (${formatKg(now.kg)} kg × ${now.reps})`,
       });
     else if (now.kg === previous.kg && now.reps > previous.reps) {
       const extra = now.reps - previous.reps;
       result.push({
         exercise: name,
         kind: "reps",
-        text: `${name}: ${extra === 1 ? "una repetición más" : `${extra} repeticiones más`} con ${formatKg(now.kg)} kg.`,
+        text: `${name} · ${extra === 1 ? "una repetición más" : `${extra} repeticiones más`} con ${formatKg(now.kg)} kg`,
       });
     }
   }

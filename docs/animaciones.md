@@ -5,11 +5,12 @@ Cada momento busca primero su video en `assets/animaciones/`. Si el archivo no e
 | Momento | Archivo | Cuándo se reproduce |
 |---|---|---|
 | Intro | `intro.mp4` | Arranque en frío (más de 30 min sin abrir y sin una sesión en curso) y «Volver a ver la intro» en Perfil. La pantalla de arranque de Android queda solo con el fondo oscuro, así hay una sola presentación. Al volver de otra app entre series no aparece. |
+| Llegada (0.7.1) | — | Sin clip a pantalla completa: el fuego de tu nivel se enciende dentro de la tarjeta «Llegada confirmada · HH:MM» en Inicio (o un aviso corto en otra pantalla). Los videos de llegada quedan para repetir la animación desde «Tu racha». |
 | Llegada, fuego blanco (1–20) | `llegada-fuego-blanco.mp4` | Una vez por cada asistencia nueva y válida. Si llegó con la pantalla bloqueada, al abrir Evento X (hasta 3 días después). |
 | Llegada, violeta neón (21–40) | `llegada-fuego-neon.mp4` | Igual, en ese nivel. Sin video: emblema + fuego de ese nivel. |
 | Llegada, violeta detallado (41–59) | `llegada-fuego-intenso.mp4` | Igual. |
 | Llegada, violeta glitch (60+) | `llegada-fuego-glitch.mp4` | Igual, desde la 61. |
-| Entrenamiento guardado | `entrenamiento-guardado.mp4` | Solo después de confirmar que la sesión quedó escrita. Acompaña el resumen real (rutina, series, kg y la mejora concreta). Si falla el guardado, no hay animación: aparece «Reintentar guardado» y la sesión sigue abierta. |
+| Entrenamiento guardado | — (0.7.1: sin clip) | El botón confirma en el lugar («✓ Sesión guardada») y Inicio muestra enseguida el resumen real con la mejora concreta («Press de banca · 2 repeticiones más con 60 kg»). Si falla el guardado aparece «Reintentar guardado» y la sesión sigue abierta. |
 | Hito de 60 | `hito-60.mp4` | Al pasar de 59 a 60 dentro de una misma racha. Reemplaza la llegada de ese día. Se guarda qué racha ya lo vio: reabrir en 60 o pasar a 61 no lo repite. |
 
 ## Cómo se incorpora un video
@@ -31,7 +32,6 @@ Un video con fondo negro puro se mezcla con el fondo oscuro (`mix-blend-mode: sc
 | `llegada-fuego-neon.mp4` | Incluido (video_6). Fuego violeta, emblema de 6 puntas. |
 | `llegada-fuego-intenso.mp4` | Incluido (video_7). Fuego violeta intenso con chispas, emblema de 8 puntas. |
 | `llegada-fuego-glitch.mp4` | Generado (8 dic) a partir de video_7: emblema de 8 puntas; glitch hecho por código solo sobre el brillo del fuego (una copia desenfocada con separación RGB en ráfagas, sumada en modo pantalla), así el emblema queda nítido y entero. Receta: separación RGB de ±22 px, 6 ráfagas de 0,18 s, opacidad 0,6. |
-| `entrenamiento-guardado.mp4` | Incluido (video_9). Anillo que se completa, destello y halo. emblema de 8 puntas. |
 | `hito-60.mp4` | Generado (8 dic) a partir de video_7: 5 s de fuego con fundido al emblema asentado (5,9 s), con un glitch más fuerte (±30 px, 13 ráfagas, también sobre el emblema ya quieto). El emblema no se corta. |
 
 Los videos de llegada duran 10 s en el original; se dejó el encendido y el pico del fuego (3,6 s) y se pasa con un fundido de 0,5 s al final, con el emblema ya asentado: 4,5 s en total. Ninguno tenía marca de agua ni audio útil.

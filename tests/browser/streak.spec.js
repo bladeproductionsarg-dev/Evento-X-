@@ -28,28 +28,13 @@ test("GPS attendance, duplicate prevention, rest days and missed-day reset", asy
   await page
     .getByRole("button", { name: "Guardar gimnasio", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Verificar mi ubicación", exact: true })
-    .click();
+  // No button: saving the gym checks right away, and the arrival is recorded on its own.
+  await expect(page.getByRole("button", { name: "Verificar mi ubicación" })).toHaveCount(0);
   await expect(page.getByTestId("streak-count")).toHaveText("1");
   await expect(page.getByTestId("streak-reason")).toContainText("Asistencia confirmada a las 15:00");
-  await page
-    .getByRole("button", { name: "Verificar mi ubicación", exact: true })
-    .click();
-  await expect(page.getByTestId("streak-count")).toHaveText("1");
+  await expect(page.getByTestId("auto-status")).toContainText("Última revisión: 15:00");
   await page.reload();
   await expect(page.getByTestId("streak-count")).toHaveText("1");
-  await context.setGeolocation({
-    latitude: -34.6,
-    longitude: -58.5,
-    accuracy: 10,
-  });
-  await page
-    .getByRole("button", { name: "Verificar mi ubicación", exact: true })
-    .click();
-  await expect(page.locator(".location-feedback")).toContainText(
-    "fuera de la zona",
-  );
   await page.clock.setSystemTime(new Date("2026-12-08T15:00:00-03:00"));
   await page.reload();
   await expect(page.getByTestId("streak-count")).toHaveText("1");
@@ -57,6 +42,8 @@ test("GPS attendance, duplicate prevention, rest days and missed-day reset", asy
   await page.goto("/#inicio");
   await expect(page.locator(".home-stack")).toHaveAttribute("data-mode", "rest");
   await page.goto("/#racha");
+  // Next Monday the phone is far from the gym: the automatic check finds nothing and the day is lost at midnight.
+  await context.setGeolocation({ latitude: -34.6, longitude: -58.5, accuracy: 10 });
   await page.clock.setSystemTime(new Date("2026-12-14T23:59:00-03:00"));
   await page.reload();
   await expect(page.getByTestId("streak-count")).toHaveText("1");
@@ -66,59 +53,55 @@ test("GPS attendance, duplicate prevention, rest days and missed-day reset", asy
   await expect(page.locator(".streak-best")).toContainText("Mejor racha 1");
 });
 
-test("denied and imprecise GPS cannot add an attendance", async ({ page }) => {
+test("the automatic check: denied, imprecise or far GPS never adds an attendance; arriving does", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-07T15:00:00-03:00") });
   await page.addInitScript(() => {
-    localStorage.setItem(
-      "evento-x:v1",
-      JSON.stringify({
-        version: 1,
-        sessions: [],
-        active: null,
-        streak: {
-          schedules: [{ from: "2020-01-01", weekdays: [0, 1, 2, 3, 4, 5, 6] }],
-          attendance: [],
-        },
-      }),
-    );
-    localStorage.setItem(
-      "evento-x:gym",
-      JSON.stringify({
-        gym: {
-          name: "Prueba",
-          latitude: -34.6037,
-          longitude: -58.3816,
-          radius: 200,
-        },
-        visits: [],
-      }),
-    );
+    if (!localStorage.getItem("evento-x:v1")) {
+      localStorage.setItem(
+        "evento-x:v1",
+        JSON.stringify({
+          version: 1,
+          sessions: [],
+          active: null,
+          streak: {
+            schedules: [{ from: "2020-01-01", weekdays: [0, 1, 2, 3, 4, 5, 6] }],
+            attendance: [],
+          },
+        }),
+      );
+      localStorage.setItem(
+        "evento-x:gym",
+        JSON.stringify({
+          gym: { name: "Prueba", latitude: -34.6037, longitude: -58.3816, radius: 200 },
+          visits: [],
+        }),
+      );
+    }
+    // The test moves the phone by changing window.fix: null = permission denied.
+    window.fix = null;
     Object.defineProperty(navigator, "geolocation", {
-      value: { getCurrentPosition: (_success, error) => error({ code: 1 }) },
+      value: {
+        getCurrentPosition: (success, error) =>
+          window.fix ? success({ coords: window.fix }) : error({ code: 1 }),
+      },
       configurable: true,
     });
   });
   await page.goto("/#racha");
-  await page
-    .getByRole("button", { name: "Verificar mi ubicación", exact: true })
-    .click();
-  await expect(page.locator("#toast")).toContainText("No se pudo obtener");
+  await expect(page.locator(".location-feedback")).toContainText("No se pudo obtener");
   await expect(page.getByTestId("streak-count")).toHaveText("0");
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, "geolocation", {
-      value: {
-        getCurrentPosition: (success) =>
-          success({
-            coords: { latitude: -34.6037, longitude: -58.3816, accuracy: 1000 },
-          }),
-      },
-      configurable: true,
-    }),
-  );
-  await page
-    .getByRole("button", { name: "Verificar mi ubicación", exact: true })
-    .click();
-  await expect(page.locator("#toast")).toContainText("imprecisa");
+  await page.evaluate(() => (window.fix = { latitude: -34.6037, longitude: -58.3816, accuracy: 1000 }));
+  await page.clock.runFor(3 * 60000);
+  await expect(page.locator(".location-feedback")).toContainText("imprecisa");
   await expect(page.getByTestId("streak-count")).toHaveText("0");
+  await page.evaluate(() => (window.fix = { latitude: -34.6, longitude: -58.5, accuracy: 10 }));
+  await page.clock.runFor(3 * 60000);
+  await expect(page.locator(".location-feedback")).toContainText("Todavía no llegaste: estás a 10,8 km del gimnasio");
+  await expect(page.getByTestId("streak-count")).toHaveText("0");
+  await page.evaluate(() => (window.fix = { latitude: -34.6038, longitude: -58.3817, accuracy: 12 }));
+  await page.clock.runFor(3 * 60000);
+  await expect(page.getByTestId("streak-count")).toHaveText("1");
+  await expect(page.locator(".location-feedback")).toContainText("Llegada detectada");
 });
 
 test("the gym can be chosen on the map: search by name, tap to adjust, or paste a Google Maps link", async ({ page }) => {

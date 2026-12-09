@@ -143,8 +143,8 @@ test("improvements report one more rep with the same weight, or more weight", ()
   const session = { id: "n", finishedAt: 200, duration: 1, volume: 0, records: [{ exercise: "Press de banca", kg: 60, reps: 9 }, { exercise: "Sentadilla", kg: 82.5, reps: 5 }, { exercise: "Remo con barra", kg: 50, reps: 9 }, { exercise: "Plancha", kg: 0, reps: 1 }] };
   const list = improvements(session, [previous, session]);
   assert.deepEqual(list.map((item) => item.text), [
-    "Press de banca: una repetición más con 60 kg.",
-    "Sentadilla: 82,5 kg × 5, 2,5 kg más que la última vez.",
+    "Press de banca · una repetición más con 60 kg",
+    "Sentadilla · 2,5 kg más que la última vez (82,5 kg × 5)",
   ]);
 });
 

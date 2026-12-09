@@ -110,7 +110,7 @@ public class GymLocationPlugin extends Plugin {
         try {
             String name = call.getString("name", "Mi gimnasio").trim(); if (name.isEmpty()) name = "Mi gimnasio";
             JSONObject previous = GymStore.gym(getContext());
-            JSONObject gym = new JSONObject().put("name", name.substring(0, Math.min(60, name.length()))).put("latitude", lat).put("longitude", lon).put("radius", radius).put("enabled", previous != null && previous.optBoolean("enabled"));
+            JSONObject gym = new JSONObject().put("name", name.substring(0, Math.min(60, name.length()))).put("latitude", lat).put("longitude", lon).put("radius", radius).put("enabled", true); // 0.7.1: detection is always on; it needs «ubicación siempre», asked when the app opens
             GymStore.saveGym(getContext(), gym);
             GymMonitor.stop(getContext()).addOnCompleteListener(ignored -> GymMonitor.restore(getContext()).addOnCompleteListener(task -> call.resolve(GymStore.status(getContext()))));
         } catch (Exception error) { call.reject("No se pudo guardar el gimnasio.", error); }

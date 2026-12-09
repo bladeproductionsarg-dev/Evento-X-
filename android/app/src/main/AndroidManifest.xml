@@ -80,4 +80,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 0.7.1: everything is recorded on its own, so Evento X asks to run without battery limits and to wake at
+         midnight on time (the widget). Both are asked on the permissions screen when the app opens. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 </manifest>

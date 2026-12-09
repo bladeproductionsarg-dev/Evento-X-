@@ -57,6 +57,7 @@ import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment, momentInventory } from "./moments.js";
 import { createStreakController } from "./streak-controller.js";
+import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
 import { WEEKDAYS, streakStats, attendanceReason, dateKey, clock, pendingCelebration, markCelebrated } from "./streak.js";
 
 const paths = {
@@ -361,6 +362,17 @@ function enterScreen() {
   }
 }
 function render({ focus = false } = {}) {
+  // Android: until every permission the automatic recording needs is granted, the app is only that screen.
+  const gate = permissionsGateOpen();
+  document.body.classList.toggle("gate-open", gate);
+  if (gate) {
+    main.innerHTML = renderPermissionsGate();
+    lastRendered = "permisos";
+    document.querySelector("#header-lead").innerHTML = homeHeader();
+    document.querySelector(".app-header").dataset.route = "permisos";
+    document.title = "Evento X — Permisos";
+    return;
+  }
   const route = currentRoute();
   const gym = streakController.status;
   const screens = {
@@ -380,6 +392,9 @@ function render({ focus = false } = {}) {
   const week = streakStats(state.streak);
   syncWidgetRing(state.streak.schedules.length ? { gymCount: week.weekCount, gymGoal: week.weekGoal } : {});
   if (route !== lastRendered) enterScreen();
+  lightArrival();
+  // The summary of a session saved a moment ago enters with its gains (also on the re-render of the hash change).
+  if (route === "inicio" && Date.now() - justSaved < 1500) main.querySelector(".mode-finished")?.classList.add("just-saved");
   lastRendered = route;
   document.querySelector("#header-lead").innerHTML =
     route === "inicio"
@@ -486,7 +501,8 @@ function startWorkout(routineId) {
 // The session is saved first; only a confirmed save gets its animation and its real summary. If the write fails,
 // nothing is lost: the session stays open and a copy waits in this WebView until a retry works.
 const RECOVERY_KEY = "evento-x:sesion-sin-guardar";
-async function completeSession() {
+let justSaved = 0;
+async function completeSession(trigger = null) {
   storeInputs();
   const session = finishWorkout(state.active);
   if (!session) {
@@ -513,19 +529,16 @@ async function completeSession() {
   } catch {}
   timerEnd = null;
   timerRemaining = 90;
+  // A short confirmation on the button itself, then the summary right away: what you achieved leads Inicio.
+  const button = trigger?.isConnected ? trigger : main.querySelector('[data-action="finish"]');
+  if (button) {
+    button.classList.add("is-saved");
+    button.innerHTML = `${icon("check")} Sesión guardada`;
+    await new Promise((resolve) => setTimeout(resolve, motionAllowed.matches ? 650 : 250));
+  }
+  justSaved = Date.now();
   location.hash = "inicio";
-  await playMoment("saved", savedCard(session));
-}
-
-function savedCard(session) {
-  const better = improvements(session, state.sessions);
-  const compared = comparableCount(session, state.sessions);
-  return {
-    eyebrow: "Sesión guardada",
-    title: session.routineName ?? "Entrenamiento",
-    detail: `${session.duration} min · ${session.records.length} ${session.records.length === 1 ? "serie" : "series"} · ${formatKg(session.volume)} kg`,
-    lines: better.length ? better.slice(0, 2).map((item) => item.text) : [compared ? "Sin marcas nuevas: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: queda como tu referencia."],
-  };
+  if (currentRoute() === "inicio") render();
 }
 
 function saveFailed(session) {
@@ -608,6 +621,15 @@ function shouldPlayIntro() {
 // An attendance noticed while the app is in the background waits: it is neither shown nor marked until the
 // screen shows Evento X again (the moment would otherwise play, unseen, behind the lock screen).
 let celebrating = Promise.resolve();
+let igniteArrival = false;
+// After a render of Inicio: the fire of a new arrival lights up in its card, once.
+function lightArrival() {
+  if (!igniteArrival || currentRoute() !== "inicio") return;
+  const card = main.querySelector(".arrival-card");
+  if (!card) return;
+  igniteArrival = false;
+  card.classList.add("ignite");
+}
 let appActive = true;
 function celebrateAttendance() {
   celebrating = celebrating.then(async () => {
@@ -618,6 +640,14 @@ function celebrateAttendance() {
     await persist();
     if (!event.show) return;
     while (momentOpen()) await new Promise((resolve) => setTimeout(resolve, 200));
+    // An ordinary arrival lights the fire inside the arrival card on Inicio, next to its time, with the routine
+    // and «Empezar» at hand. Only the 60th attendance gets the full-screen celebration.
+    if (event.kind !== "milestone") {
+      igniteArrival = true;
+      if (currentRoute() === "inicio") render();
+      else toast(`Llegada confirmada · racha de ${event.count} ${event.count === 1 ? "asistencia" : "asistencias"}.`);
+      return;
+    }
     const today = event.date === dateKey();
     const when = today ? `Hoy a las ${clock(event.at)}` : `${new Date(`${event.date}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric" })} a las ${clock(event.at)}`;
     const card =
@@ -663,6 +693,17 @@ main.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button || button.disabled) return;
   const action = button.dataset.action;
+  if (action === "grant-permission") {
+    button.disabled = true;
+    try {
+      await requestPermission(button.dataset.kind);
+    } catch (error) {
+      toast(error.message || "No se pudo pedir el permiso.");
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
+    return;
+  }
   if (streakController.handles(action)) {
     await streakController.handle(action, button);
     return;
@@ -790,13 +831,13 @@ main.addEventListener("click", async (event) => {
   } else if (action === "next" || action === "select-exercise") {
     storeInputs();
     if (action === "next" && state.active.exercise === state.active.routine.exercises.length - 1) {
-      completeSession();
+      completeSession(button);
       return;
     }
     state.active.exercise = action === "next" ? state.active.exercise + 1 : Number(button.dataset.index);
     persist();
     render({ focus: true });
-  } else if (action === "finish") completeSession();
+  } else if (action === "finish") completeSession(button);
   else if (action === "timer") {
     if (timerEnd) {
       timerRemaining = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
@@ -1004,6 +1045,14 @@ launchRoute(goTo)
   .then((route) => route && goTo(route))
   .catch(() => {});
 streakController.init();
+// A permission granted or taken away (also in Android's settings) opens or closes the permissions screen.
+void watchPermissions((_, wasOpen) => {
+  if (wasOpen !== permissionsGateOpen() || permissionsGateOpen()) render({ focus: wasOpen !== permissionsGateOpen() });
+  if (wasOpen && !permissionsGateOpen()) {
+    void refreshSteps().then(syncStepsVisibility);
+    void streakController.refresh({ auto: true, force: true });
+  }
+}).catch(() => {});
 void refreshSteps().then(syncStepsVisibility);
 setTimeout(celebrateAttendance, 600);
 // While visible: reconcile today's number with Health Connect every minute (today only, never the history),

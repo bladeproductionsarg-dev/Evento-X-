@@ -91,15 +91,6 @@ export async function verifyGym() {
   }
   return { ...status, inside, distance, accuracy: point.accuracy };
 }
-export async function enableBackground() {
-  if (!isNative)
-    throw new Error(
-      "La detección con la app cerrada está disponible en el APK de Android.",
-    );
-  return GymLocation.enableBackground();
-}
-export const disableBackground = () =>
-  isNative ? GymLocation.disableBackground() : Promise.resolve(webStatus());
 export async function clearGym() {
   if (isNative) return GymLocation.clear();
   localStorage.removeItem(KEY);

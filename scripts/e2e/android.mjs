@@ -133,6 +133,23 @@ async function step(journey, name, fn, minutes = 4) {
     writeFileSync(`${OUT}/results.md`, results.map((r) => `- ${r.ok ? "✅" : "❌"} [${r.journey}] ${r.name}${r.detail ? ` — ${r.detail}` : ""}`).join("\n") + "\n");
   }
 }
+// 0.7.1: the app shows only its permissions screen until everything the automatic recording needs is granted.
+// Here they are granted through adb, as if the person tapped «Permitir» on each.
+async function grantAll() {
+  await shell("cmd location set-location-enabled true");
+  for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACTIVITY_RECOGNITION", "health.READ_STEPS", "health.READ_HEALTH_DATA_IN_BACKGROUND"]) {
+    try { await shell(`pm grant ${PKG} android.permission.${p}`); } catch (error) { console.log("grant", p, error.message.split("\n")[0]); }
+  }
+  await shell(`dumpsys deviceidle whitelist +${PKG}`);
+  await shell(`appops set ${PKG} SCHEDULE_EXACT_ALARM allow`);
+}
+const gate = (page) => page.getByTestId("permissions-gate");
+// Out and back in, as after returning from Android's settings: the app checks its permissions again on resume.
+async function reopen() {
+  await shell("input keyevent KEYCODE_HOME");
+  await sleep(1500);
+  return launch();
+}
 const weekdayName = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][Number(await shell("date +%w"))];
 console.log("Emulator weekday:", weekdayName, await shell("date"));
 
@@ -200,7 +217,16 @@ if (OLD_APK) {
     check("0-actualizacion", "la 0.7 se instala encima de la 0.6.0 sin desinstalar", /Success/.test(installed), installed.split("\n").at(-1));
     const version = await shell(`dumpsys package ${PKG} | grep versionName || true`);
     check("0-actualizacion", "versión instalada 0.7.0", /0\.7\.0/.test(version), version.trim());
-    const page = await launch();
+    let page = await launch();
+    // The 0.6.0 only had precise location: the 0.7.1 asks for the rest before showing anything else.
+    await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
+    const asked = await gate(page).textContent().catch(() => "");
+    check("6-permisos", "al actualizar, la app pide los permisos que faltan antes de abrir", /Ubicación siempre/.test(asked) && /Health Connect/.test(asked) && (await page.locator(".bottom-nav").isHidden()), asked.replace(/\s+/g, " ").slice(0, 160));
+    await screenshot("0.7-pide-permisos");
+    await grantAll();
+    page = await reopen();
+    await gate(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    check("6-permisos", "con todo permitido la pantalla de permisos se cierra sola", (await gate(page).count()) === 0);
     const heading = await page.locator(".exercise-heading").textContent().catch(() => "");
     const set = await page.locator(".set-row.current-set .set-index").textContent().catch(() => "");
     check("0-actualizacion", "la sesión en curso sigue abierta en la serie 2", heading === "Sentadilla" && set === "2", `${heading} / serie ${set}`);
@@ -243,6 +269,24 @@ await step("1-rutina", "flujo completo", async () => {
   const introAt = await page.evaluate(() => window.__eventoX?.intro ?? null);
   check("5-animaciones", "arranque en frío: se reproduce la intro (una sola presentación)", Boolean(introAt));
   await page.locator(".moment").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  // A fresh install: the permissions screen first, with every item and no navigation.
+  await gate(page).waitFor({ timeout: 10000 });
+  const items = await page.locator(".gate-item").count();
+  check("6-permisos", "instalación nueva: pantalla de permisos obligatoria antes de usar la app", items >= 6 && (await page.locator(".bottom-nav").isHidden()), `${items} permisos`);
+  await screenshot("permisos-obligatorios");
+  // The first one through Android's real dialog: «Permitir ubicación» → «Mientras la app está en uso».
+  await gate(page).locator(".gate-next").click();
+  await sleep(2500);
+  const allow = await find((n) => /^(While using the app|Mientras la app está en uso|Only this time|Allow|Permitir)$/i.test(n.text), 8000);
+  if (allow) await tap(allow);
+  await sleep(2500);
+  page = await launch({ start: false });
+  const precise = await page.locator('.gate-item[data-permission="location"]').getAttribute("class").catch(() => "");
+  check("6-permisos", "permitir en el diálogo de Android marca la ubicación como lista", /is-granted/.test(precise), allow?.text ?? "sin diálogo");
+  await grantAll();
+  page = await reopen();
+  await gate(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  check("6-permisos", "con todo permitido se abre la app", (await gate(page).count()) === 0 && (await page.locator(".bottom-nav").isVisible()));
   await page.evaluate(() => (location.hash = "rutina"));
   await page.getByRole("button", { name: "+ Nueva" }).click();
   const editor = page.getByRole("dialog", { name: "Nueva rutina" });
@@ -293,15 +337,15 @@ await step("1-rutina", "flujo completo", async () => {
   await page.getByLabel("Peso de la serie 2 en kilogramos").fill("20");
   await page.getByRole("button", { name: "Guardar serie 2" }).click();
   await page.getByRole("button", { name: "Finalizar entrenamiento" }).click();
-  // The moment comes only after the save is confirmed, with that session's real numbers.
-  const saved = page.locator('.moment[data-moment="saved"]');
-  await saved.waitFor({ timeout: 10000 });
-  const savedText = await saved.textContent();
+  // 0.7.1: no clip. The button confirms the save in place and Inicio shows the summary right away, with its gains.
+  await page.getByRole("button", { name: "✓ Sesión guardada" }).waitFor({ timeout: 10000 }).catch(() => {});
+  await screenshot("boton-sesion-guardada");
+  const summary = page.locator(".mode-finished");
+  await summary.waitFor({ timeout: 10000 });
+  const savedText = await summary.textContent();
   const stored = await savedState();
-  check("4-entrenamiento", "confirmación después del guardado con el resumen real", /Sesión guardada/i.test(savedText) && /Piernas/.test(savedText) && /4 series/.test(savedText) && stored?.sessions?.length === 1, savedText.replace(/\s+/g, " ").slice(0, 160));
-  await screenshot("animacion-entrenamiento-guardado");
-  await page.getByRole("button", { name: "Cerrar" }).click();
-  await page.locator(".mode-finished").waitFor();
+  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /4 series/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator(".moment").count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
+  await screenshot("resumen-entrenamiento-guardado");
   await page.evaluate(() => (location.hash = "progreso"));
   const history = await page.locator(".history-row").first().textContent();
   check("1-rutina", "la sesión aparece en el historial", history.includes("Piernas"), history);
@@ -334,14 +378,15 @@ await step("2-racha", "configuración", async () => {
   await page.getByRole("button", { name: "Buscar en el mapa" }).click();
   await page.getByLabel("¿Lo tenés en Google Maps?").fill(`https://www.google.com/maps/@${GYM.lat},${GYM.lon},17z`);
   await page.getByRole("button", { name: "Usar este punto" }).click();
-  await page.getByRole("button", { name: "Guardar gimnasio" }).click();
-  await page.waitForTimeout(1500);
-  // Go away before turning detection on, so the arrival is a real entry.
+  // Away from the gym before saving: saving turns detection on by itself (no switch, no «Verificar») and the
+  // app checks right away, so the arrival later is a real entry.
   geo(AWAY);
   await sleep(4000);
-  await page.getByRole("button", { name: "Activar", exact: true }).click();
-  await page.locator("#confirm-background").click();
-  await page.waitForTimeout(3000);
+  check("2-racha", "sin botones de verificación ni de activación", (await page.getByRole("button", { name: /Verificar|^Activar$/ }).count()) === 0);
+  await page.getByRole("button", { name: "Guardar gimnasio" }).click();
+  await page.waitForTimeout(4000);
+  const auto = await page.getByTestId("auto-status").textContent().catch(() => "");
+  check("2-racha", "la detección automática queda activa sola al guardar el gimnasio", /Detección automática activa/.test(auto), auto.replace(/\s+/g, " ").slice(0, 140));
   const reason = await page.getByTestId("streak-reason").textContent();
   check("2-racha", "antes de llegar: «Esperando llegada al gimnasio»", reason.includes("Esperando llegada"), reason);
   const prefsXml = await prefs("evento_x_gym");
@@ -379,21 +424,19 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await shell("input keyevent KEYCODE_WAKEUP");
   await shell("wm dismiss-keyguard");
   let page = await launch();
-  // The arrival happened with the screen locked: its moment shows once, now.
-  const arrival = page.locator('.moment[data-moment="arrival-1"]');
-  await arrival.waitFor({ timeout: 8000 }).catch(() => {});
-  const arrivalText = (await arrival.textContent().catch(() => "")) ?? "";
-  check("2-racha", "la llegada con pantalla bloqueada se celebra al abrir", /1 asistencia en tu racha/.test(arrivalText) && /Fuego blanco/.test(arrivalText), arrivalText.replace(/\s+/g, " ").slice(0, 140));
-  await screenshot("animacion-llegada");
-  await page.getByRole("button", { name: "Cerrar" }).click().catch(() => {});
+  // The arrival happened with the screen locked: no full-screen clip (only the 60th gets one). The fire lights
+  // in the arrival card on Inicio, or a short notice elsewhere (the app was left on «Racha»).
+  await page.waitForTimeout(1500);
+  const notice = (await page.locator("#toast").textContent().catch(() => "")) ?? "";
+  const lit = await page.locator(".arrival-card.ignite").count();
+  check("2-racha", "la llegada con pantalla bloqueada se avisa al abrir, sin clip", (lit === 1 || /Llegada confirmada · racha de 1 asistencia/.test(notice)) && (await page.locator(".moment").count()) === 0, lit ? "fuego en la tarjeta" : notice);
+  await screenshot("aviso-llegada");
   await page.evaluate(() => (location.hash = "racha"));
   await page.waitForTimeout(2000);
   const count1 = await page.getByTestId("streak-count").textContent();
   const reason = await page.getByTestId("streak-reason").textContent();
   await screenshot("racha-confirmada");
-  // Verify from the app too.
-  const verify = page.getByRole("button", { name: "Verificar mi ubicación", exact: true });
-  if (await verify.isVisible()) await verify.click();
+  // The app's own automatic check runs too while it is open: it must not add a second attendance.
   await page.waitForTimeout(3000);
   await shell(`am force-stop ${PKG}`);
   page = await launch();
@@ -407,12 +450,12 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   check("2-racha", "«Asistencia confirmada a las HH:MM»", /Asistencia confirmada a las \d\d:\d\d/.test(reason), reason);
   await page.evaluate(() => (location.hash = "inicio"));
   await page.waitForTimeout(800);
-  const home = await page.locator(".workout-hero").first().textContent();
+  const home = await page.locator(".workout-hero, .arrival-card").first().textContent();
   // Journey 1 already finished today's session, and a finished session leads Inicio for six hours.
   if (await page.locator(".mode-finished").isVisible())
     check("2-racha", "Inicio: sesión de hoy terminada (la llegada se ve en Racha)", /Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
   else
-    check("2-racha", "Inicio: «Llegada confirmada · Hoy toca …»", /LLEGADA CONFIRMADA/i.test(home) && /Hoy toca Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
+    check("2-racha", "Inicio: «Llegada confirmada · …» con un solo botón", /Llegada confirmada/i.test(home) && /Hoy: Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
   await screenshot("inicio-llegada-confirmada");
   // Native store keeps the date and time of the visit, never a route.
   const xml = await prefs("evento_x_gym");
@@ -422,16 +465,17 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   check("2-racha", "solo se guarda fecha/hora de la visita", visitList.length === 1 && onlyDateTime, visitsJson);
 });
 
-await step("2-racha", "permiso revocado se explica", async () => {
+await step("2-racha", "permiso revocado: la app lo vuelve a exigir", async () => {
   await shell(`pm revoke ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
-  const page = await launch();
-  await page.evaluate(() => (location.hash = "racha"));
-  await page.waitForTimeout(1500);
-  // Today already counts, so the reason stays "confirmada"; the gym panel shows the missing permission.
-  const text = await page.locator("main").textContent();
-  check("2-racha", "sin «Permitir siempre» la app lo indica", /Permitir siempre|ubicación siempre/.test(text));
-  await screenshot("racha-sin-permiso-siempre");
+  let page = await launch();
+  await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
+  const missing = await page.locator(".gate-item:not(.is-granted)").allTextContents();
+  check("2-racha", "sin «Permitir siempre» la app muestra la pantalla de permisos", missing.length === 1 && /Ubicación siempre/.test(missing[0]), missing.join(" | ").slice(0, 160));
+  await screenshot("permisos-falta-ubicacion-siempre");
   await shell(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
+  page = await reopen();
+  await gate(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  check("2-racha", "al volver a permitirlo la app sigue donde estaba", (await gate(page).count()) === 0);
 });
 
 // ---------------------------------------------------------------- Journey 3
@@ -606,14 +650,16 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await debugSteps("--el live 5");
   await page.waitForTimeout(2000);
   check("3-pasos", "y sigue contando en vivo", (await shownCount(page)) === beforeLeaving + 5, String(await shownCount(page)));
-  // Permission denied: Health Connect keeps working without the sensor.
+  // 0.7.1: without physical activity the app asks for it again before going on.
   try { await shell(`pm revoke ${PKG} android.permission.ACTIVITY_RECOGNITION`); } catch {}
   page = await launch();
-  await page.evaluate(() => (location.hash = "pasos"));
-  await page.waitForTimeout(2500);
-  const noSensor = await shownCount(page);
-  check("3-pasos", "sin permiso de actividad física la lectura de Health Connect sigue", Number.isFinite(noSensor) && noSensor >= base, String(noSensor));
-  await screenshot("pasos-sin-permiso-actividad");
+  await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
+  const missing = await page.locator(".gate-item:not(.is-granted)").allTextContents();
+  check("3-pasos", "sin permiso de actividad física la app lo vuelve a pedir", missing.length === 1 && /Actividad física/.test(missing[0]), missing.join(" | ").slice(0, 160));
+  await screenshot("permisos-falta-actividad");
+  await grantAll();
+  page = await reopen();
+  await gate(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
 }, 15);
 
 // ---------------------------------------------------------------- Journey 5: animations on the Pixel-shaped screen

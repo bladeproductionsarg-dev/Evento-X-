@@ -101,7 +101,7 @@ test("last time, reuse, today-only swap and a real improvement", async ({ page }
   await expect(page.getByRole("heading", { name: "Remo con barra" })).toBeVisible();
   await expect(page.locator(".swap-note")).toHaveText("Hoy en lugar de Remo con mancuerna");
   await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
-  await expect(page.locator(".improvements")).toContainText("Press de banca: una repetición más con 60 kg.");
+  await expect(page.locator(".improvements")).toContainText("Press de banca · una repetición más con 60 kg");
   await page.goto("/#rutina");
   await expect(page.locator(".routine-preview").first()).toContainText("Remo con mancuerna");
 });

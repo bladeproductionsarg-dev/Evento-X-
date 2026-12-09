@@ -36,17 +36,27 @@ async function open(page, state, hash = "inicio") {
   await page.goto(`/#${hash}`);
 }
 
-test("an arrival recorded while the app was closed is celebrated once, with the app's numbers", async ({ page }) => {
+test("an arrival recorded while the app was closed lights the fire in the arrival card, once", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 3 }));
-  const moment = page.locator('.moment[data-moment="arrival-1"]');
-  await expect(moment).toBeVisible();
-  await expect(moment).toContainText("3 asistencias en tu racha");
-  await expect(moment).toContainText("Hoy a las 18:42 · Fuego blanco");
-  await page.getByRole("button", { name: "Cerrar" }).click();
-  await expect(moment).toBeHidden();
+  const card = page.getByTestId("arrival-card");
+  await expect(card).toHaveClass(/ignite/);
+  await expect(card).toContainText("Llegada confirmada · 18:42");
+  await expect(card).toContainText("Racha de 3 asistencias");
+  await expect(card).toContainText("Hoy: Pecho");
+  // One card, one button: start today's routine. No full-screen moment and no separate streak tile.
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await expect(card.getByRole("button")).toContainText("Empezar Pecho");
+  await expect(page.locator(".moment")).toHaveCount(0);
+  await expect(page.locator(".streak-home")).toHaveCount(0);
   await page.reload();
   await page.waitForTimeout(1500);
+  await expect(page.getByTestId("arrival-card")).not.toHaveClass(/ignite/);
   await expect(page.locator(".moment")).toHaveCount(0);
+  // With a session open, the same button resumes the exact set.
+  await card.getByRole("button").click();
+  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await page.getByRole("link", { name: "Inicio", exact: true }).click();
+  await expect(page.getByTestId("arrival-card").getByRole("button")).toContainText("Retomar jalón al pecho · serie 1 de 1");
 });
 
 test("the 60th attendance plays the milestone instead of the arrival, and never again", async ({ page }) => {
@@ -86,7 +96,7 @@ test("progress shows no example figures; the first session is the reference", as
   await expect(page.locator("main")).not.toContainText("Press de banca");
 });
 
-test("saving a workout: the moment follows the confirmed save; a failed save offers a retry and keeps the sets", async ({ page }) => {
+test("saving a workout: the summary follows the confirmed save; a failed save offers a retry and keeps the sets", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
   await page.getByRole("button", { name: "Empezar" }).first().click();
   await page.getByRole("button", { name: "Guardar serie 1" }).click();
@@ -106,16 +116,16 @@ test("saving a workout: the moment follows the confirmed save; a failed save off
   await expect(page.getByRole("heading", { name: "Press de banca" })).toBeVisible(); // still in the session
   await page.evaluate(() => window.__restoreStorage());
   await failed.getByRole("button", { name: "Reintentar guardado" }).click();
-  const moment = page.locator('.moment[data-moment="saved"]');
-  await expect(moment).toBeVisible();
-  await expect(moment).toContainText("Pecho");
-  await expect(moment).toContainText("1 serie · 480 kg");
-  await expect(moment).toContainText("Primera vez con estos ejercicios: queda como tu referencia.");
+  // No clip: a short confirmation on the button, then the summary leads Inicio at once.
+  await expect(page.locator(".mode-finished.just-saved")).toBeVisible({ timeout: 3000 });
+  await expect(page.locator(".moment")).toHaveCount(0);
+  const summary = page.locator(".mode-finished");
+  await expect(summary).toContainText("Pecho");
+  await expect(summary).toContainText("1 serie · 480 kg");
+  await expect(summary).toContainText("Primera vez con estos ejercicios");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")));
   expect(saved.sessions).toHaveLength(1);
   expect(saved.active).toBeNull();
-  await page.getByRole("button", { name: "Cerrar" }).click();
-  await expect(page.locator(".mode-finished")).toBeVisible();
 });
 
 test("«Reemplazar por hoy» suggests the same group without the busy equipment and keeps the routine", async ({ page }) => {

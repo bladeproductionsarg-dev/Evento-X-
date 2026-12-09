@@ -11,7 +11,6 @@ export const MOMENT_FILES = {
   "arrival-2": "llegada-fuego-neon.mp4", // 21–40
   "arrival-3": "llegada-fuego-intenso.mp4", // 41–59
   "arrival-4": "llegada-fuego-glitch.mp4", // 60+
-  saved: "entrenamiento-guardado.mp4",
   milestone: "hito-60.mp4",
 };
 

@@ -254,31 +254,29 @@ export function attendanceReason(streak, gym = {}, { native = false, now = new D
     return {
       kind: "recorded",
       title: `Asistencia confirmada a las ${clock(recorded.at)}`,
-      detail: recorded.source === "geofence" ? "Android detectó tu llegada al gimnasio." : "Verificada con tu ubicación desde la app.",
+      detail: recorded.source === "geofence" ? "Android detectó tu llegada al gimnasio." : "Evento X detectó tu llegada con la app abierta.",
     };
   if (!gym.gym)
     return { kind: "no-gym", title: "Falta guardar tu gimnasio", detail: "Guardá su ubicación para que la llegada cuente." };
   if (native && !gym.preciseGranted)
-    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Permití la ubicación precisa para reconocer tu gimnasio." };
+    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Evento X te la pide al abrir la app para reconocer tu gimnasio." };
   if (native && gym.locationEnabled === false)
     return { kind: "location-off", title: "La ubicación del teléfono está apagada", detail: "Encendela para que Android detecte tu llegada." };
   if (native && gym.gym.enabled && !gym.backgroundGranted)
-    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Elegí «Permitir siempre» para registrar la llegada con el teléfono bloqueado." };
+    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Hace falta «Permitir siempre» para registrar la llegada con el teléfono bloqueado." };
   const issue = gym.lastIssue;
   if (issue && dateKey(new Date(issue.at)) === today)
     return {
       kind: "imprecise",
       title: "Esperando llegada al gimnasio",
-      detail: `A las ${clock(issue.at)} Android avisó una llegada con poca precisión. Verificá tu ubicación desde la app.`,
+      detail: `A las ${clock(issue.at)} Android avisó una llegada con poca precisión. Evento X vuelve a revisar sola en unos minutos.`,
     };
   return {
     kind: "waiting",
     title: "Esperando llegada al gimnasio",
-    detail: gym.trackingActive
+    detail: native
       ? "Se registra sola al llegar, aunque el teléfono esté bloqueado."
-      : native
-        ? "Activá la detección automática o verificá tu ubicación al llegar."
-        : "Verificá tu ubicación al llegar.",
+      : "Se registra sola al llegar mientras la app está abierta.",
   };
 }
 

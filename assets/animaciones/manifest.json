@@ -77,25 +77,6 @@
       "poster": "llegada-fuego-glitch.webp",
       "duration": 4.44
     },
-    "entrenamiento-guardado.mp4": {
-      "moment": "entrenamiento-guardado",
-      "original": "i-e9.mp4",
-      "durationOriginal": 5.79,
-      "width": 1080,
-      "height": 1920,
-      "fps": 48,
-      "codec": "h264",
-      "audio": false,
-      "trimmed": [
-        0,
-        6
-      ],
-      "durationFinal": 5.79,
-      "bytes": 5425644,
-      "background": "black",
-      "poster": "entrenamiento-guardado.webp",
-      "duration": 5.79
-    },
     "hito-60.mp4": {
       "moment": "hito-60",
       "original": "i-h60.mp4",

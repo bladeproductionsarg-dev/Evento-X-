@@ -124,7 +124,7 @@ test("the first session is the reference; later ones show a concrete improvement
   w2.sets[0][0] = { kg: 60, reps: 10, done: true };
   const second = finishWorkout(w2, 160000);
   assert.equal(comparableCount(second, [first, second]), 1);
-  assert.deepEqual(improvements(second, [first, second]).map((item) => item.text), ["Press de banca: 2 repeticiones más con 60 kg."]);
+  assert.deepEqual(improvements(second, [first, second]).map((item) => item.text), ["Press de banca · 2 repeticiones más con 60 kg"]);
 });
 
 // ---------- Library

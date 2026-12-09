@@ -10,7 +10,7 @@ import {
   formatKg,
 } from "./model.js";
 import { streakStats, attendanceReason, WEEKDAYS } from "./streak.js";
-import { streakTile } from "./streak-ui.js";
+import { streakTile, flame } from "./streak-ui.js";
 import { stepsState, stepsView, stepGoal } from "./steps.js";
 
 const dayName = (date) => WEEKDAYS.find((day) => day.id === date.getDay()).name.toLowerCase();
@@ -44,9 +44,32 @@ function finishedHero(state, icon, now) {
   const better = improvements(session, state.sessions);
   return `<section class="panel workout-hero mode-finished" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión terminada</span><span class="tag">${icon("check")} Guardada</span></div>
     <h2 id="today-title">${html(session.routineName ?? "Entrenamiento")}</h2>
-    <p class="workout-meta">${session.duration} min · ${session.records.length} series · ${formatKg(session.volume)} kg de volumen</p>
-    ${better.length ? `<ul class="improvements" aria-label="Mejoras">${better.map((item) => `<li>${icon("up")} ${html(item.text)}</li>`).join("")}</ul>` : `<p class="muted tiny">${comparableCount(session, state.sessions) ? "Sin marcas nuevas hoy: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: esta sesión queda como tu referencia."}</p>`}
+    ${better.length ? `<ul class="improvements saved-gains" aria-label="Lo que lograste hoy">${better.map((item) => `<li>${icon("up")} <span>${html(item.text)}</span></li>`).join("")}</ul>` : `<p class="saved-note">${comparableCount(session, state.sessions) ? "Sin marcas nuevas hoy: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: esta sesión queda como tu referencia."}</p>`}
+    <p class="workout-meta">${session.duration} min · ${session.records.length} ${session.records.length === 1 ? "serie" : "series"} · ${formatKg(session.volume)} kg de volumen</p>
     <a class="section-link" href="#progreso">Ver en mi historial →</a></section>`;
+}
+
+// Arrival at the gym, in one card: what just happened (the arrival and the streak), today's routine and the one
+// thing to do next — start it, or resume the exact set when a session is already open.
+function arrivalHero(state, icon, reason, now) {
+  const stats = streakStats(state.streak, now);
+  const time = reason.title.slice(-5);
+  const workout = state.active;
+  let today;
+  let button;
+  if (workout) {
+    const point = resumePoint(workout);
+    const exercise = workout.routine.exercises[point.exercise];
+    today = `${html(workout.routine.name)} · ${workout.routine.exercises.length} ejercicios`;
+    button = `<button class="button primary wide" data-action="start">${point.set >= 0 ? `Retomar ${html(exercise.name.toLowerCase())} · serie ${point.set + 1} de ${workout.sets[point.exercise].length}` : "Terminar la sesión"}${icon("arrow")}</button>`;
+  } else {
+    const routine = suggestedRoutine(state, now);
+    today = `${html(routine.name)} · ${routine.exercises.length} ejercicios`;
+    button = `<button class="button primary wide" data-action="start" data-routine="${html(routine.id)}">Empezar ${html(routine.name)}${icon("arrow")}</button>`;
+  }
+  return `<section class="panel workout-hero arrival-card" aria-labelledby="today-title" data-testid="arrival-card"><div class="arrival-top"><div class="arrival-flame" aria-hidden="true">${flame(stats.current, "flame-arrival")}</div><div class="arrival-text"><span class="eyebrow arrival ok">Llegada confirmada · ${html(time)}</span><strong class="arrival-streak">Racha de ${stats.current} ${stats.current === 1 ? "asistencia" : "asistencias"}</strong></div></div>
+    <h2 id="today-title">Hoy: ${today}</h2>
+    ${button}</section>`;
 }
 
 function trainingHero(state, icon, reason, now) {
@@ -106,18 +129,22 @@ export function homeHeader(now = new Date()) {
 export function renderHomeScreen(state, icon, { gym = {}, native = false, now = new Date() } = {}) {
   const mode = homeMode(state, now);
   const reason = attendanceReason(state.streak, gym, { native, now });
-  const hero = {
+  // Arrived today (and not finished yet): the arrival card replaces both the hero and the streak tile.
+  const arrived = reason.kind === "recorded" && ["active", "training"].includes(mode);
+  const hero = arrived ? () => arrivalHero(state, icon, reason, now) : null;
+  const heroes = {
     active: () => activeHero(state, icon),
     finished: () => finishedHero(state, icon, now),
     training: () => trainingHero(state, icon, reason, now),
     rest: () => restHero(state, icon, now),
     setup: () => trainingHero(state, icon, reason, now),
-  }[mode]();
+  };
+  const top = hero ? hero() : heroes[mode]();
   const setup = state.streak.schedules.length
     ? ""
     : `<section class="panel setup-hint"><p class="muted tiny">Elegí tus días de gimnasio y guardá su ubicación: la racha suma sola cuando llegás.</p><a href="#racha" class="button secondary wide">Configurar mi racha</a></section>`;
   // Rest day: steps first, then the next routine. Gym day or a session in course: what to do comes first.
   const ring = activityRing(state, now);
-  const ordered = ["active", "training"].includes(mode) ? `${hero}${ring}` : `${ring}${hero}`;
-  return `<div class="home-stack" data-mode="${mode}">${ordered}${streakTile(state.streak, reason)}${setup}</div>`;
+  const ordered = ["active", "training"].includes(mode) ? `${top}${ring}` : `${ring}${top}`;
+  return `<div class="home-stack" data-mode="${mode}">${ordered}${arrived ? "" : streakTile(state.streak, reason)}${setup}</div>`;
 }
