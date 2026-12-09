@@ -469,7 +469,7 @@ await step("2-racha", "permiso revocado: la app lo vuelve a exigir", async () =>
   await shell(`pm revoke ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
   let page = await launch();
   await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
-  const missing = await page.locator(".gate-item:not(.is-granted)").allTextContents();
+  const missing = await page.evaluate(() => [...document.querySelectorAll(".gate-item:not(.is-granted)")].map((item) => item.textContent));
   check("2-racha", "sin «Permitir siempre» la app muestra la pantalla de permisos", missing.length === 1 && /Ubicación siempre/.test(missing[0]), missing.join(" | ").slice(0, 160));
   await screenshot("permisos-falta-ubicacion-siempre");
   await shell(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
@@ -654,7 +654,7 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   try { await shell(`pm revoke ${PKG} android.permission.ACTIVITY_RECOGNITION`); } catch {}
   page = await launch();
   await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
-  const missing = await page.locator(".gate-item:not(.is-granted)").allTextContents();
+  const missing = await page.evaluate(() => [...document.querySelectorAll(".gate-item:not(.is-granted)")].map((item) => item.textContent));
   check("3-pasos", "sin permiso de actividad física la app lo vuelve a pedir", missing.length === 1 && /Actividad física/.test(missing[0]), missing.join(" | ").slice(0, 160));
   await screenshot("permisos-falta-actividad");
   await grantAll();
