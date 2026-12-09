@@ -41,3 +41,7 @@ Decisión de Felipe (8 dic): las puntas del emblema crecen con el nivel. Logo e 
 ## Racha
 
 La racha muestra el emblema del nivel actual con su fuego: `assets/racha/fuego-1..4.webp` (blanco, neón, intenso, glitch), recortados del último cuadro de cada video de llegada, con el negro pasado a transparencia. Sin racha se ve el logo apagado. Tocar el emblema grande en Racha repite la animación de tu nivel. Con «Quitar animaciones» el emblema queda quieto.
+
+## Calidad (9 dic)
+
+Todos los videos se re-codificaron a 1080 px de ancho (escalado lanczos con nitidez suave), con CRF 19 y aq-mode 3 para que los degradés oscuros no se vean en bloques. Los videos de fuego, que venían a 24 cuadros por segundo, se interpolaron a 48 (minterpolate con compensación de movimiento) antes de sumarles el glitch. Los emblemas de la racha pasaron de 360 a 720 px y el logo de 512 a 720 px. El techo de nitidez lo pone el original: los videos generados vienen en 720p.

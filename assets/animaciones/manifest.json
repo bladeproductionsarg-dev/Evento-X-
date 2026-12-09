@@ -3,10 +3,10 @@
   "videos": {
     "intro.mp4": {
       "moment": "intro",
-      "original": "Dreamina (recortado a 720×720 sin las marcas de agua)",
+      "original": "intro-crop.mp4",
       "durationOriginal": 5.02,
-      "width": 720,
-      "height": 720,
+      "width": 1080,
+      "height": 1080,
       "fps": 60,
       "codec": "h264",
       "audio": false,
@@ -15,124 +15,124 @@
         3.43
       ],
       "durationFinal": 3.2,
-      "bytes": 231503,
+      "bytes": 992636,
       "background": "black",
       "poster": "intro.webp",
       "duration": 3.2
     },
     "llegada-fuego-blanco.mp4": {
       "moment": "llegada-fuego-blanco",
-      "original": "video_5 (10 s) editado: encendido y pico del fuego (3,6 s) con fundido al emblema asentado (1,4 s)",
-      "durationOriginal": 4.5,
-      "width": 720,
-      "height": 1280,
-      "fps": 24,
+      "original": "i-e5.mp4",
+      "durationOriginal": 4.44,
+      "width": 1080,
+      "height": 1920,
+      "fps": 48,
       "codec": "h264",
       "audio": false,
       "trimmed": [
         0,
         4.5
       ],
-      "durationFinal": 4.5,
-      "bytes": 807741,
+      "durationFinal": 4.44,
+      "bytes": 3128257,
       "background": "black",
       "poster": "llegada-fuego-blanco.webp",
-      "duration": 4.5
+      "duration": 4.44
     },
     "llegada-fuego-neon.mp4": {
       "moment": "llegada-fuego-neon",
-      "original": "video_6 (10 s) editado: encendido y pico del fuego (3,6 s) con fundido al emblema asentado (1,4 s)",
-      "durationOriginal": 4.54,
-      "width": 720,
-      "height": 1280,
-      "fps": 24,
+      "original": "i-e6.mp4",
+      "durationOriginal": 4.48,
+      "width": 1080,
+      "height": 1920,
+      "fps": 48,
       "codec": "h264",
       "audio": false,
       "trimmed": [
         0,
         4.5
       ],
-      "durationFinal": 4.5,
-      "bytes": 1018732,
+      "durationFinal": 4.48,
+      "bytes": 4014381,
       "background": "black",
       "poster": "llegada-fuego-neon.webp",
-      "duration": 4.5
+      "duration": 4.48
     },
     "llegada-fuego-intenso.mp4": {
       "moment": "llegada-fuego-intenso",
-      "original": "video_7 (10 s) editado: encendido y pico del fuego (3,6 s) con fundido al emblema asentado (1,4 s)",
-      "durationOriginal": 4.5,
-      "width": 720,
-      "height": 1280,
-      "fps": 24,
+      "original": "i-e7.mp4",
+      "durationOriginal": 4.44,
+      "width": 1080,
+      "height": 1920,
+      "fps": 48,
       "codec": "h264",
       "audio": false,
       "trimmed": [
         0,
         4.5
       ],
-      "durationFinal": 4.5,
-      "bytes": 1547875,
+      "durationFinal": 4.44,
+      "bytes": 5640330,
       "background": "black",
       "poster": "llegada-fuego-intenso.webp",
-      "duration": 4.5
+      "duration": 4.44
     },
     "llegada-fuego-glitch.mp4": {
       "moment": "llegada-fuego-glitch",
-      "original": "video_7 (8 puntas) editado como el intenso + glitch generado por código solo en el brillo del fuego (separación RGB en ráfagas)",
-      "durationOriginal": 4.5,
-      "width": 720,
-      "height": 1280,
-      "fps": 24,
+      "original": "i-g60.mp4",
+      "durationOriginal": 4.44,
+      "width": 1080,
+      "height": 1920,
+      "fps": 48,
       "codec": "h264",
       "audio": false,
       "trimmed": [
         0,
         4.5
       ],
-      "durationFinal": 4.5,
-      "bytes": 1552919,
+      "durationFinal": 4.44,
+      "bytes": 5414408,
       "background": "black",
       "poster": "llegada-fuego-glitch.webp",
-      "duration": 4.5
+      "duration": 4.44
     },
     "entrenamiento-guardado.mp4": {
       "moment": "entrenamiento-guardado",
-      "original": "video_9 (10 s) editado: sin el negro inicial, a 1,6× de velocidad",
-      "durationOriginal": 5.88,
-      "width": 720,
-      "height": 1280,
-      "fps": 24,
+      "original": "i-e9.mp4",
+      "durationOriginal": 5.79,
+      "width": 1080,
+      "height": 1920,
+      "fps": 48,
       "codec": "h264",
       "audio": false,
       "trimmed": [
         0,
         6
       ],
-      "durationFinal": 5.88,
-      "bytes": 1420593,
+      "durationFinal": 5.79,
+      "bytes": 5425644,
       "background": "black",
       "poster": "entrenamiento-guardado.webp",
-      "duration": 5.88
+      "duration": 5.79
     },
     "hito-60.mp4": {
       "moment": "hito-60",
-      "original": "video_7 (8 puntas), 5 s de fuego + fundido al emblema, glitch fuerte generado por código solo en el brillo",
-      "durationOriginal": 5.88,
-      "width": 720,
-      "height": 1280,
-      "fps": 24,
+      "original": "i-h60.mp4",
+      "durationOriginal": 5.81,
+      "width": 1080,
+      "height": 1920,
+      "fps": 48,
       "codec": "h264",
       "audio": false,
       "trimmed": [
         0,
         6
       ],
-      "durationFinal": 5.88,
-      "bytes": 2283974,
+      "durationFinal": 5.81,
+      "bytes": 8165626,
       "background": "black",
       "poster": "hito-60.webp",
-      "duration": 5.88
+      "duration": 5.81
     }
   }
 }

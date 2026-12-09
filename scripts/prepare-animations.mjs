@@ -4,7 +4,7 @@
 // momento: intro | llegada-fuego-blanco | llegada-fuego-neon | llegada-fuego-intenso | llegada-fuego-glitch |
 //          entrenamiento-guardado | hito-60
 // It reports duration, size, frame rate, audio and background; trims empty (black or frozen) seconds at the
-// start and the end; removes the audio; re-encodes to H.264 (max 720 px wide, +faststart); writes a still
+// start and the end; removes the audio; re-encodes to H.264 (1080 px wide, CRF 19, +faststart); writes a still
 // frame for «Reducir movimiento» and records everything in assets/animaciones/manifest.json.
 // Requires ffmpeg and ffprobe. Nothing here decides the identity: look at the contact sheet it writes
 // (docs/animaciones-revision/<momento>.jpg) before accepting a video.
@@ -73,11 +73,15 @@ const corner = [at(1, 1), at(62, 1), at(1, 62), at(62, 62)];
 const luma = corner.reduce((a, b) => a + b, 0) / corner.length;
 const background = luma < 14 ? "black" : luma > 235 ? "white" : "color";
 
+// Phones show these at ~1000 px wide (Pixel 9 Pro, 3x): 1080 px wide with lanczos and a light sharpen looks
+// cleaner than letting the WebView stretch a 720 px video. CRF 19 with aq-mode 3 keeps the dark gradients
+// (seen through the screen blend) free of blocks.
+const QUALITY_VF = "scale=1080:-2:flags=lanczos,unsharp=5:5:0.45:5:5:0,format=yuv420p";
 const out = `${moment}.mp4`;
 const poster = `${moment}.webp`;
-runErr(["-y", "-v", "error", "-ss", String(start), "-to", String(end), "-i", input, "-an", "-vf", "scale='min(720,iw)':-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-profile:v", "high", "-movflags", "+faststart", `${dir}${out}`]);
+runErr(["-y", "-v", "error", "-ss", String(start), "-to", String(end), "-i", input, "-an", "-vf", QUALITY_VF, "-c:v", "libx264", "-preset", "slower", "-crf", "19", "-x264-params", "aq-mode=3:aq-strength=0.9", "-profile:v", "high", "-movflags", "+faststart", `${dir}${out}`]);
 // The still for «Reducir movimiento»: the frame at two thirds of the useful part, with the emblem formed.
-runErr(["-y", "-v", "error", "-ss", String(start + (end - start) * 0.66), "-i", input, "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-quality", "85", `${dir}${poster}`]);
+runErr(["-y", "-v", "error", "-ss", String(start + (end - start) * 0.66), "-i", input, "-frames:v", "1", "-vf", QUALITY_VF.replace(",format=yuv420p", ""), "-quality", "92", `${dir}${poster}`]);
 // Contact sheet for the human check (emblem whole, no Roman numerals, no white/black halves).
 runErr(["-y", "-v", "error", "-ss", String(start), "-to", String(end), "-i", input, "-vf", `fps=${Math.max(1, 8 / (end - start)).toFixed(3)},scale=240:-2,tile=4x2`, "-frames:v", "1", `${root}docs/animaciones-revision/${moment}.jpg`]);
 const final = JSON.parse(run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", `${dir}${out}`]));
