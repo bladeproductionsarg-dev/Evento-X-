@@ -66,7 +66,7 @@ import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment, momentInventory } from "./moments.js";
 import { createStreakController } from "./streak-controller.js";
-import { enableTabSwipe } from "./swipe-tabs.js";
+import { enableTabSwipe, fingerDown } from "./swipe-tabs.js";
 import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
 import { WEEKDAYS, streakStats, attendanceReason, dateKey, clock, pendingCelebration, markCelebrated } from "./streak.js";
 
@@ -1070,8 +1070,21 @@ initializeAndroid({
 }).catch(() => toast("No se pudieron inicializar los controles de Android."));
 // Steps: new numbers repaint in place (no re-render: scroll, focus and the chosen tab stay put); only a change of
 // what has to be shown (permission, live on/off, …) redraws the screen.
+let redrawWaiting = false;
 function redrawKeepingPlace() {
   if (!["inicio", "pasos"].includes(currentRoute())) return;
+  if (fingerDown()) {
+    if (!redrawWaiting) {
+      redrawWaiting = true;
+      const retry = () => {
+        if (fingerDown()) return setTimeout(retry, 150);
+        redrawWaiting = false;
+        redrawKeepingPlace();
+      };
+      setTimeout(retry, 150);
+    }
+    return;
+  }
   const focused = document.activeElement;
   if (main.contains(focused) && focused.matches("input, select, textarea")) return;
   const key = focused?.dataset?.action ? `[data-action="${focused.dataset.action}"]${focused.dataset.range ? `[data-range="${focused.dataset.range}"]` : ""}` : null;

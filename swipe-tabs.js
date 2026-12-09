@@ -15,6 +15,13 @@ function scrollsSideways(element, stop) {
   return false;
 }
 
+// A finger is on the screen: a repaint that replaces the screen now would orphan the gesture (touch events keep
+// going to the removed element), so redraws wait until it lifts (see redrawKeepingPlace in app.js).
+let touching = false;
+let touchedAt = 0;
+// A lost touchend (the finger lifted over something that was replaced) never blocks redraws for long.
+export const fingerDown = () => touching && performance.now() - touchedAt < 4000;
+
 export function enableTabSwipe({ main, surface = main, routes, current, go, blocked = () => false, motion = () => true }) {
   let start = null;
   let dx = 0;
@@ -28,6 +35,8 @@ export function enableTabSwipe({ main, surface = main, routes, current, go, bloc
     "touchstart",
     (event) => {
       start = null;
+      touching = true;
+      touchedAt = performance.now();
       if (event.touches.length !== 1 || blocked()) return;
       const index = routes.indexOf(current());
       if (index < 0) return;
@@ -62,7 +71,8 @@ export function enableTabSwipe({ main, surface = main, routes, current, go, bloc
     },
     { passive: true },
   );
-  const end = () => {
+  const end = (event) => {
+    if (!event?.touches?.length) touching = false;
     if (!start || axis !== "x") {
       start = null;
       return;
