@@ -49,6 +49,8 @@ public class DebugStepsReceiver extends BroadcastReceiver {
         if (earlier > 0) {
             end = Instant.now().minus(earlier, ChronoUnit.MINUTES);
             start = end.minus(10, ChronoUnit.MINUTES);
+            Instant today = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+            if (start.isBefore(today)) start = today; // stays inside today, even just after midnight
         }
         StepsRecord record = new StepsRecord.Builder(
             new Metadata.Builder().setRecordingMethod(Metadata.RECORDING_METHOD_MANUAL_ENTRY).build(),

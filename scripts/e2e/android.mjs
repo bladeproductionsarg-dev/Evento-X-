@@ -570,7 +570,11 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   const watchHc = await hcAggregate();
   check("3-pasos", "datos de un reloj en el mismo tramo: se muestra el total de Health Connect, sin sumar el sensor", watch === watchHc && watchHc >= base + 30, `${watch} · Health Connect ${watchHc}`);
   // Late data for an earlier hour only moves the total.
-  await debugSteps("--el count 100 --el earlierMinutes 40");
+  // "Earlier" has to stay inside today: just after midnight, 40 minutes back would be yesterday.
+  const minutesToday = Number((await shell("date +%H")).trim()) * 60 + Number((await shell("date +%M")).trim());
+  if (minutesToday < 7) await sleep((7 - minutesToday) * 60000);
+  const earlier = Math.min(40, Math.max(5, minutesToday - 1));
+  await debugSteps(`--el count 100 --el earlierMinutes ${earlier}`);
   await sleep(2500);
   await page.getByRole("button", { name: "Actualizar ahora" }).click();
   await page.waitForTimeout(3000);
@@ -606,7 +610,7 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   const noSensor = await shownCount(page);
   check("3-pasos", "sin permiso de actividad física la lectura de Health Connect sigue", Number.isFinite(noSensor) && noSensor >= base, String(noSensor));
   await screenshot("pasos-sin-permiso-actividad");
-}, 8);
+}, 15);
 
 // ---------------------------------------------------------------- Journey 5: animations on the Pixel-shaped screen
 await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
