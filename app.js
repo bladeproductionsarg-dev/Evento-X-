@@ -57,6 +57,7 @@ import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment, momentInventory } from "./moments.js";
 import { createStreakController } from "./streak-controller.js";
+import { enableTabSwipe } from "./swipe-tabs.js";
 import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
 import { WEEKDAYS, streakStats, attendanceReason, dateKey, clock, pendingCelebration, markCelebrated } from "./streak.js";
 
@@ -347,10 +348,22 @@ function routineDays() {
 // A new screen comes in with a short cascade and its rings draw themselves; repaints of numbers never do.
 let lastRendered = "";
 let enterTimer;
-function enterScreen() {
+// A new screen: one compositor-only slide (transform + opacity on main) from the side it comes from, and the
+// progress bars and rings fill in. No staggered cascade and no forced layout: it was what made tabs stutter.
+let swipeStep = 0;
+function enterScreen(direction = 0) {
+  main.style.opacity = "";
   if (!motionAllowed.matches) return;
-  main.classList.remove("screen-enter");
-  void main.offsetWidth;
+  main.getAnimations().forEach((animation) => animation.cancel());
+  const from = swipeStep ? swipeStep * Math.min(window.innerWidth * 0.3, 140) : direction * 24;
+  main.animate(
+    [
+      { opacity: swipeStep ? 0.2 : 0.55, transform: `translate3d(${from}px, 0, 0)` },
+      { opacity: 1, transform: "translate3d(0, 0, 0)" },
+    ],
+    { duration: swipeStep ? 220 : 180, easing: "cubic-bezier(.2, .8, .2, 1)" },
+  );
+  swipeStep = 0;
   main.classList.add("screen-enter");
   clearTimeout(enterTimer);
   enterTimer = setTimeout(() => main.classList.remove("screen-enter"), 900);
@@ -391,7 +404,11 @@ function render({ focus = false } = {}) {
   main.innerHTML = screens[route]();
   const week = streakStats(state.streak);
   syncWidgetRing(state.streak.schedules.length ? { gymCount: week.weekCount, gymGoal: week.weekGoal } : {});
-  if (route !== lastRendered) enterScreen();
+  if (route !== lastRendered) {
+    const from = tabs.findIndex(([target]) => target === lastRendered);
+    const to = tabs.findIndex(([target]) => target === route);
+    enterScreen(from >= 0 && to >= 0 ? Math.sign(to - from) : 0);
+  } else main.style.opacity = "";
   lightArrival();
   // The summary of a session saved a moment ago enters with its gains (also on the re-render of the hash change).
   if (route === "inicio" && Date.now() - justSaved < 1500) main.querySelector(".mode-finished")?.classList.add("just-saved");
@@ -406,16 +423,6 @@ function render({ focus = false } = {}) {
     nav.querySelector("[aria-current]")?.removeAttribute("aria-current");
     if (tab >= 0) nav.children[tab].setAttribute("aria-current", "page");
     nav.style.setProperty("--tab", tab);
-    if (previousTab >= 0 && tab >= 0 && motionAllowed.matches) {
-      main.getAnimations().forEach((animation) => animation.cancel());
-      main.animate(
-        [
-          { opacity: 0.65, transform: `translateX(${Math.sign(tab - previousTab) * 8}px)` },
-          { opacity: 1, transform: "translateX(0)" },
-        ],
-        { duration: 180, easing: "cubic-bezier(.2,.75,.25,1)" },
-      );
-    }
     previousTab = tab;
   }
   document.title = `Evento X — ${{ inicio: "Inicio", rutina: state.active ? "Entrenamiento" : "Mis rutinas", racha: "Tu racha", progreso: "Tu progreso", perfil: "Tu espacio", pasos: "Pasos" }[route]}`;
@@ -1045,6 +1052,19 @@ launchRoute(goTo)
   .then((route) => route && goTo(route))
   .catch(() => {});
 streakController.init();
+// Swipe left or right to go to the next or previous section (not over the permissions screen or a dialog).
+enableTabSwipe({
+  main,
+  surface: document.querySelector(".app-shell"),
+  routes: tabs.map(([route]) => route),
+  current: currentRoute,
+  motion: () => motionAllowed.matches,
+  blocked: () => permissionsGateOpen() || momentOpen() || Boolean(document.querySelector("dialog[open]")),
+  go: (route, step) => {
+    swipeStep = step;
+    location.hash = route;
+  },
+});
 // A permission granted or taken away (also in Android's settings) opens or closes the permissions screen.
 void watchPermissions((_, wasOpen) => {
   if (wasOpen !== permissionsGateOpen() || permissionsGateOpen()) render({ focus: wasOpen !== permissionsGateOpen() });

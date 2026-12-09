@@ -665,6 +665,41 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await gate(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
 }, 15);
 
+// ---------------------------------------------------------------- Journey 7: swipe between sections, fluidity
+await step("7-fluidez", "deslizar entre secciones", async () => {
+  let page = await launch();
+  await page.evaluate(() => (location.hash = "inicio"));
+  await page.waitForTimeout(1500);
+  await shell(`dumpsys gfxinfo ${PKG} reset`);
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    await shell("input swipe 950 1300 150 1300 160");
+    await sleep(900);
+    seen.push(await page.evaluate(() => location.hash));
+  }
+  check("7-fluidez", "deslizando a la izquierda recorre Rutinas, Racha, Pasos y Progreso", seen.join() === "#rutina,#racha,#pasos,#progreso", seen.join(" "));
+  await screenshot("deslizar-progreso");
+  const back = [];
+  for (let i = 0; i < 4; i++) {
+    await shell("input swipe 150 1300 950 1300 160");
+    await sleep(900);
+    back.push(await page.evaluate(() => location.hash));
+  }
+  check("7-fluidez", "y a la derecha vuelve hasta Inicio", back.join() === "#pasos,#racha,#rutina,#inicio", back.join(" "));
+  await shell("input swipe 540 1700 540 700 250");
+  await sleep(900);
+  check("7-fluidez", "un deslizamiento vertical solo desplaza la pantalla", (await page.evaluate(() => location.hash)) === "#inicio");
+  const settled = await page.evaluate(() => getComputedStyle(document.querySelector("main")).opacity === "1" && getComputedStyle(document.querySelector("main")).transform === "none");
+  check("7-fluidez", "la pantalla queda en su lugar después de cada gesto", settled);
+  const gfx = await shell(`dumpsys gfxinfo ${PKG}`);
+  writeFileSync(`${OUT}/gfxinfo-deslizar.txt`, gfx);
+  const total = gfx.match(/Total frames rendered: (\d+)/)?.[1];
+  const janky = gfx.match(/Janky frames: (\d+) \(([\d.]+)%\)/);
+  const p90 = gfx.match(/90th percentile: (\d+)ms/)?.[1];
+  console.log(`cuadros: ${total} · trabados: ${janky?.[1]} (${janky?.[2]}%) · p90 ${p90} ms`);
+  check("7-fluidez", "medición de cuadros (emulador sin GPU real, solo referencia)", Boolean(total), `cuadros ${total} · trabados ${janky?.[2]}% · p90 ${p90} ms`);
+}, 4);
+
 // ---------------------------------------------------------------- Journey 5: animations on the Pixel-shaped screen
 await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   // With animations on, the moment animates the emblem; with «Quitar animaciones» it is a still card.

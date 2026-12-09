@@ -101,7 +101,8 @@
 /* ---------- Streak: the emblem of each fire level (same look as the arrival videos) ---------- */
 .streak-emblem { position: relative; width: 48px; height: 48px; aspect-ratio: 1; display: inline-block; color: inherit; filter: none; }
 .streak-emblem > svg { display: none; }
-.streak-emblem .ember { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 72%); mask-image: radial-gradient(circle, #000 58%, transparent 72%); }
+/* The fade at the edge is baked into assets/racha/fuego-*.webp (448 px): no CSS mask to repaint on every frame. */
+.streak-emblem .ember { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .streak-emblem .ember-glow { position: absolute; inset: 11%; border-radius: 50%; background: radial-gradient(circle, var(--ember, #ffffff55), transparent 70%); }
 .streak-emblem.level-1 { --ember: #f4eeff66; }
 .streak-emblem.level-2 { --ember: #b44dff88; }
@@ -124,20 +125,15 @@
 /* ---------- Motion (only when Android's «Quitar animaciones» is off) ---------- */
 @media (prefers-reduced-motion: no-preference) {
   /* Screens come in as a short cascade (only when the screen changes, never on a repaint of numbers). */
-  main.screen-enter > * { animation: rise-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  main.screen-enter > *:nth-child(2) { animation-delay: 0.04s; }
-  main.screen-enter > *:nth-child(3) { animation-delay: 0.08s; }
-  main.screen-enter > *:nth-child(4) { animation-delay: 0.12s; }
-  main.screen-enter > *:nth-child(5) { animation-delay: 0.16s; }
-  main.screen-enter > *:nth-child(n + 6) { animation-delay: 0.2s; }
-  @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
 
   /* The fire breathes; neon and intense breathe brighter, glitch splits its glow. */
-  .streak-emblem .ember-glow { animation: ember-breathe 2.8s ease-in-out infinite; }
-  .streak-emblem.level-2 .ember-glow, .streak-emblem.level-3 .ember-glow { animation-duration: 2.2s; }
-  .streak-emblem.level-3 .ember-sparks, .streak-emblem.level-4 .ember-sparks { animation: sparks-rise 2.4s linear infinite; }
-  .streak-emblem.level-4 .glitch-a { animation: glitch-a 3.2s steps(1) infinite; filter: hue-rotate(-40deg) saturate(1.6); }
-  .streak-emblem.level-4 .glitch-b { animation: glitch-b 3.2s steps(1) infinite; filter: hue-rotate(60deg) saturate(1.6); }
+  /* Only the fire that leads the screen moves (Racha's big one, Inicio's tile, the arrival card): the small
+     ones of «Tu fuego evoluciona» stay still, so a screen never runs a dozen animations at once. */
+  :is(.flame-hero, .streak-home .streak-emblem, .arrival-flame .streak-emblem, .flame-celebrate) .ember-glow { animation: ember-breathe 2.8s ease-in-out infinite; will-change: transform, opacity; }
+  :is(.flame-hero, .streak-home .streak-emblem, .arrival-flame .streak-emblem, .flame-celebrate):is(.level-2, .level-3) .ember-glow { animation-duration: 2.2s; }
+  .flame-hero:is(.level-3, .level-4) .ember-sparks { animation: sparks-rise 2.4s linear infinite; }
+  .flame-hero.level-4 .glitch-a { animation: glitch-a 3.2s steps(1) infinite; filter: hue-rotate(-40deg) saturate(1.6); }
+  .flame-hero.level-4 .glitch-b { animation: glitch-b 3.2s steps(1) infinite; filter: hue-rotate(60deg) saturate(1.6); }
   .flame-hero.streak-emblem .ember:first-of-type { animation: emblem-float 4.5s ease-in-out infinite; }
   .flame-replay:active .streak-emblem { transform: scale(0.96); transition: transform 0.12s; }
   @keyframes ember-breathe { 0%, 100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.06); } }
@@ -281,3 +277,10 @@ body.gate-open .bottom-nav { display: none; }
 .auto-status.is-off { background: rgba(255, 186, 92, 0.08); border-color: rgba(255, 186, 92, 0.3); }
 .auto-status.is-off .auto-dot { background: #ffba5c; box-shadow: 0 0 0 4px rgba(255, 186, 92, 0.15); }
 .auto-status p { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+
+/* Fluidity (0.7.2): the fixed bar no longer blurs what scrolls under it (a full repaint per frame on Android). */
+.bottom-nav { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(22, 19, 31, 0.97); }
+.streak-emblem:not(.flame-hero) .ember-sparks { display: none; }
+/* Sections: vertical scroll stays native; a sideways drag moves between them (swipe-tabs.js). */
+.app-shell { touch-action: pan-y; }
+main.is-swiping { will-change: transform, opacity; }

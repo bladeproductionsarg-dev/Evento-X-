@@ -12,7 +12,7 @@ export const escapeHTML = (text) =>
 // look as the arrival moments (assets/racha, cut from the last frame of each video). If one is missing, the logo.
 export function flame(days, className = "") {
   const level = flameLevel(days);
-  const src = days ? `./assets/racha/fuego-${level.id}.webp` : "./assets/emblema.webp";
+  const src = `./assets/racha/fuego-${days ? level.id : 0}.webp`;
   const img = (extra = "") => `<img class="ember ${extra}" src="${src}" alt="" decoding="async" data-fallback="./assets/emblema.webp"/>`;
   return `<span class="streak-flame streak-emblem level-${level.id} ${days ? "" : "unlit"} ${className}" aria-hidden="true"><i class="ember-glow"></i>${img()}${level.id === 4 && days ? img("glitch-a") + img("glitch-b") : ""}${level.id >= 3 && days ? '<i class="ember-sparks"></i>' : ""}</span>`;
 }
