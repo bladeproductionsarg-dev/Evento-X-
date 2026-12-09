@@ -2,7 +2,7 @@
 // past a quarter of the width (or with a quick flick), the next section comes in from that side. Vertical
 // scrolling stays native (the app shell has touch-action: pan-y). Only transform and opacity move: no layout per frame.
 
-const SKIP = "input, textarea, select, [contenteditable], dialog, .leaflet-container, [data-no-swipe]";
+const SKIP = "input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable], dialog, .leaflet-container, [data-no-swipe]";
 
 // Something that scrolls sideways (a row of chips, a chart) keeps the gesture for itself.
 function scrollsSideways(element, stop) {

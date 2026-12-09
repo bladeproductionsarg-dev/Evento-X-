@@ -201,6 +201,14 @@ if (OLD_APK) {
     await page.getByRole("button", { name: "Verificar mi ubicación", exact: true }).click();
     await page.waitForTimeout(5000);
     before = await page.getByTestId("streak-count").textContent();
+    // The emulator's first GPS fix can be late: the 0.6 app is asked once more before going on.
+    for (let attempt = 0; attempt < 2 && before !== "1"; attempt++) {
+      geo(GYM);
+      await sleep(4000);
+      await page.getByRole("button", { name: "Verificar mi ubicación", exact: true }).click();
+      await page.waitForTimeout(6000);
+      before = await page.getByTestId("streak-count").textContent();
+    }
     // …and a session in course, stopped after its first set. With today's session finished, 0.6.0's Inicio
     // has no start button, so it starts from the routine card.
     await page.evaluate(() => (location.hash = "rutina"));
