@@ -602,6 +602,10 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await page.getByRole("button", { name: "Día", exact: true }).focus();
   await page.evaluate(() => window.scrollTo(0, 120));
   const scrollBefore = await page.evaluate(() => window.scrollY);
+  // Where the ring sits on screen: content above it may change height (the «En vivo» chip) and Chrome's scroll
+  // anchoring then moves scrollY so the ring stays put. What must not move is what the user is looking at.
+  const ringAt = () => page.evaluate(() => Math.round(document.querySelector(".steps-ring")?.getBoundingClientRect().top ?? NaN));
+  const ringBefore = await ringAt();
   const renders = await page.evaluate(() => { window.__renders = 0; new MutationObserver(() => window.__renders++).observe(document.querySelector("main"), { childList: true }); return 0; });
   await debugSteps("--el live 30");
   await page.waitForTimeout(2500);
@@ -609,8 +613,8 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   const source = await page.locator('[data-steps="source"]').textContent();
   check("3-pasos", "30 pasos del sensor se suman al instante (≈ base + 30)", live === base + 30, `${base} → ${live} · ${source}`);
   check("3-pasos", "sin reconstruir la pantalla: desplazamiento, foco y pestaña se conservan",
-    (await page.evaluate(() => window.scrollY)) === scrollBefore && (await page.evaluate(() => document.activeElement?.dataset?.range)) === "Día" && (await page.evaluate(() => window.__renders)) === 0,
-    `scroll ${scrollBefore}, renders ${await page.evaluate(() => window.__renders)}, foco ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName}.${el.className}[${el.dataset?.range ?? el.getAttribute("aria-label") ?? ""}]` : "ninguno"; })}`);
+    Math.abs((await ringAt()) - ringBefore) <= 2 && (await page.evaluate(() => document.activeElement?.dataset?.range)) === "Día" && (await page.evaluate(() => window.__renders)) === 0,
+    `scroll ${scrollBefore} → ${await page.evaluate(() => window.scrollY)}, anillo ${ringBefore} → ${await ringAt()}, renders ${await page.evaluate(() => window.__renders)}, foco ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName}.${el.className}[${el.dataset?.range ?? el.getAttribute("aria-label") ?? ""}]` : "ninguno"; })}`);
   check("3-pasos", "se explica qué parte todavía no sincronizó", /\+30 del sensor/.test(source), source);
   await screenshot("pasos-en-vivo");
   // Partial sync: Health Connect gets 12 of those 30.
@@ -698,7 +702,7 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await page.waitForTimeout(2500);
   check("3-pasos", "seguir caminando no repite la animación", (await page.locator(".streak-moment").count()) === 0);
   await screenshot("racha-pasos");
-  await setGoal(8000);
+  console.log("meta de pasos de vuelta:", await setGoal(8000));
   await page.waitForTimeout(800);
   // 0.7.1: without physical activity the app asks for it again before going on.
   try { await shell(`pm revoke ${PKG} android.permission.ACTIVITY_RECOGNITION`); } catch {}

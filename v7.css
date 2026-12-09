@@ -405,14 +405,17 @@ main.is-swiping { will-change: transform, opacity; }
 .step-star-replay:focus-visible { outline: 2px solid #b46bff; outline-offset: 4px; }
 .step-star { display: inline-grid; place-items: center; }
 .step-star img { width: 100%; height: auto; }
-.step-star.star-hero { width: 84px; animation: star-float 3.6s ease-in-out infinite; }
-.step-star.star-hero img { filter: drop-shadow(0 0 12px rgba(176, 92, 255, 0.7)); animation: star-glow 3.6s ease-in-out infinite; }
+/* Idle motion stays on the compositor (transform and opacity only): no filter animated, no repaint per frame. */
+.step-star.star-hero { position: relative; width: 84px; animation: star-float 3.6s ease-in-out infinite; will-change: transform; }
+.step-star.star-hero::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(176, 92, 255, 0.55) 0, transparent 65%); animation: star-glow 3.6s ease-in-out infinite; will-change: opacity; }
+.step-star.star-hero img { position: relative; filter: drop-shadow(0 0 10px rgba(176, 92, 255, 0.7)); }
+.step-star.star-hero.unlit::before { display: none; }
 .step-star.unlit img { filter: brightness(0) drop-shadow(0 0 1px #6b5a8a); opacity: 0.55; }
 @keyframes star-float { 50% { transform: translateY(-4px) rotate(4deg); } }
-@keyframes star-glow { 50% { filter: drop-shadow(0 0 20px rgba(190, 120, 255, 0.95)) brightness(1.12); } }
+@keyframes star-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 .step-stars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .step-star-slot { display: grid; justify-items: center; gap: 4px; font-size: 0.74rem; color: var(--muted); }
 .step-star-slot .step-star { width: 44px; }
 .step-star-slot.current .step-star img { filter: drop-shadow(0 0 10px rgba(176, 92, 255, 0.8)); }
 .step-star-slot.current span { color: #e7d6ff; }
-@media (prefers-reduced-motion: reduce) { .step-star.star-hero, .step-star.star-hero img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .step-star.star-hero, .step-star.star-hero::before { animation: none; } }
