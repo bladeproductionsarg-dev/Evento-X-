@@ -61,7 +61,9 @@ import {
   setStepsRange,
   setStepGoal,
   syncWidgetRing,
+  currentStepStreak,
 } from "./steps.js";
+import { stepCelebrationDue, markStepCelebrated } from "./steps-streak.js";
 import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment } from "./moments.js";
@@ -781,6 +783,12 @@ main.addEventListener("click", async (event) => {
     await playStreakMoment({ count: stats.current, level: stats.level.id, replay: true });
     return;
   }
+  if (action === "replay-step-star") {
+    const streak = currentStepStreak();
+    if (!streak.current || streakMomentOpen()) return;
+    await playStreakMoment({ count: streak.current, level: streak.level, kind: "steps", replay: true });
+    return;
+  }
   if (action === "steps-refresh") {
     await refreshSteps();
     if (await loadHistory({ force: true })) redrawKeepingPlace();
@@ -1083,7 +1091,26 @@ function redrawKeepingPlace() {
   window.scrollTo(0, scroll);
   if (key) main.querySelector(key)?.focus({ preventScroll: true });
 }
+// 0.7.5: the day the step goal is reached, «Día N» of the steps streak plays with its star, once.
+let stepCelebrating = false;
+async function celebrateSteps() {
+  if (stepCelebrating || document.hidden || permissionsGateOpen()) return;
+  const streak = currentStepStreak();
+  const today = dateKey();
+  if (!stepCelebrationDue(streak, today)) return;
+  stepCelebrating = true;
+  markStepCelebrated(today);
+  try {
+    if (currentRoute() === "pasos") redrawKeepingPlace();
+    while (momentOpen() || streakMomentOpen()) await new Promise((resolve) => setTimeout(resolve, 300));
+    window.__eventoX = { ...(window.__eventoX ?? {}), stepMoment: { count: streak.current, level: streak.level, at: Date.now() } }; // read by the emulator checks
+    await playStreakMoment({ count: streak.current, level: streak.level, kind: "steps" });
+  } finally {
+    stepCelebrating = false;
+  }
+}
 onStepsChange((_, kind) => {
+  void celebrateSteps();
   if (!["inicio", "pasos"].includes(currentRoute())) return;
   if (kind === "paint") paintSteps(main);
   else redrawKeepingPlace();

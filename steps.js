@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { html } from "./model.js";
+import { stepStreak, stepLevel } from "./steps-streak.js";
 
 // The native side (StepsRepository + LiveSteps) decides the state; app and widget show the same thing.
 // Health Connect gives the consolidated total; the phone's step sensor adds the steps it does not hold yet,
@@ -124,6 +125,27 @@ export function stepsView(data = result) {
   }
 }
 
+// ---- Racha de pasos (0.7.5): days in a row with the goal reached, and the stars reached so far.
+const BEST_KEY = "evento-x:steps-best-level";
+export function currentStepStreak(now = new Date()) {
+  const streak = stepStreak(dailySteps(62, now), stepGoal());
+  let stored = 0;
+  try {
+    stored = Number(localStorage.getItem(BEST_KEY)) || 0;
+    if (streak.bestLevel > stored) localStorage.setItem(BEST_KEY, String((stored = streak.bestLevel)));
+  } catch {}
+  return { ...streak, unlocked: Math.max(stored, streak.bestLevel) };
+}
+const STAR_NAMES = ["Estrella", "Neón", "Cristal", "Aura"];
+export function stepStar(level, className = "") {
+  return `<span class="step-star ${level ? `star-${level}` : "unlit"} ${className}" aria-hidden="true"><img src="./assets/pasos/pasos-${level || 1}.webp" alt="" decoding="async"/></span>`;
+}
+function stepStreakPanel(count, goal) {
+  const streak = currentStepStreak();
+  const today = count == null ? "" : streak.metToday ? "Hoy ya cumpliste la meta." : `Hoy te faltan ${fmt(Math.max(0, goal - count))} pasos para sumar un día.`;
+  return `<section class="panel step-streak" data-testid="step-streak"><div class="step-streak-top"><button type="button" class="step-star-replay" data-action="replay-step-star" aria-label="Ver la animación de tu estrella"${streak.current ? "" : " disabled"}>${stepStar(streak.level, "star-hero")}</button><div><span class="eyebrow">Racha de pasos</span><strong class="step-streak-count"><b data-testid="step-streak-count">${streak.current}</b> ${streak.current === 1 ? "día seguido" : "días seguidos"}</strong><p>${streak.current ? html(today) : "Cumplí la meta de pasos para encender tu primera estrella."}</p></div></div><div class="step-stars" aria-label="Tus estrellas: ${streak.unlocked} de 4">${[1, 2, 3, 4].map((level) => (level <= streak.unlocked ? `<div class="step-star-slot ${streak.level === level ? "current" : ""}">${stepStar(level)}<span>${STAR_NAMES[level - 1]}</span></div>` : `<div class="step-star-slot locked">${stepStar(0)}<span>?</span></div>`)).join("")}</div></section>`;
+}
+
 let range = "Día";
 export const setStepsRange = (value) => {
   if (["Día", "Semana", "Mes"].includes(value)) range = value;
@@ -196,12 +218,13 @@ export function renderStepsScreen() {
   return `<div class="screen-title-row"><h1 class="page-heading">Pasos</h1>${liveChip()}</div>
     <div class="segmented" role="group" aria-label="Período de los pasos">${["Día", "Semana", "Mes"].map((item) => `<button class="segment" data-action="steps-range" data-range="${item}" aria-pressed="${range === item}">${item}</button>`).join("")}</div>
     ${range === "Día" ? dayView : chartView}
+    ${android || count != null ? stepStreakPanel(count, goal) : ""}
     ${liveCard()}
     ${actions}
     ${needsAccess ? `<section class="panel steps-help" id="steps-permission"><h2 class="section-heading">¿Para qué es el permiso?</h2><p class="tiny">Evento X lee el <strong>total de pasos por día</strong> que guarda Health Connect (lo cargan tu Pixel, Fitbit u otras apps). Con «lectura en segundo plano» el widget se mantiene al día con la app cerrada. No guardamos tus recorridos ni enviamos datos a ningún servidor.</p><button class="button text wide" data-action="steps-settings">Abrir permisos de Health Connect</button></section>` : ""}
     ${background}${widget}
     <label class="goal-row"><span>Meta diaria</span><select class="text-input" data-action-change="steps-goal" aria-label="Meta diaria de pasos">${GOALS.map((value) => `<option value="${value}" ${value === goal ? "selected" : ""}>${fmt(value)} pasos</option>`).join("")}</select></label>
-    <p class="field-hint">Caminar suma pasos, pero no acredita asistencias: tu racha depende solo de la llegada al gimnasio.</p>
+    <p class="field-hint">Caminar suma días a tu racha de pasos. La racha del gimnasio depende solo de la llegada.</p>
     ${android && !needsAccess ? '<button class="button text wide" data-action="steps-settings">Permisos de Health Connect</button>' : ""}`;
 }
 

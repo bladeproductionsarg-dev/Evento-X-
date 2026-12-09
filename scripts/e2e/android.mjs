@@ -671,6 +671,33 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   await debugSteps("--el live 5");
   await page.waitForTimeout(2000);
   check("3-pasos", "y sigue contando en vivo", (await shownCount(page)) === beforeLeaving + 5, String(await shownCount(page)));
+  // 0.7.5: the steps streak. Reaching the goal lights the first star with «Día 1», once.
+  const setGoal = (value) => page.evaluate((v) => { const select = document.querySelector('[data-action-change="steps-goal"]'); select.value = String(v); select.dispatchEvent(new Event("change", { bubbles: true })); return true; }, value);
+  await page.getByRole("button", { name: "Día", exact: true }).click();
+  await setGoal(5000);
+  await page.waitForTimeout(1000);
+  const beforeGoal = await shownCount(page);
+  const pending = await page.getByTestId("step-streak").textContent().catch(() => "");
+  check("3-pasos", "racha de pasos: antes de la meta dice cuánto falta, sin anunciar estrellas", /Racha de pasos/.test(pending) && !/7|21|45/.test(pending.replace(/[\d.]+ pasos/g, "")), pending.replace(/\s+/g, " ").slice(0, 160));
+  await debugSteps(`--el live ${Math.max(10, 5000 - beforeGoal + 20)}`);
+  let starMoment = null;
+  for (let i = 0; i < 20 && !starMoment; i++) {
+    await page.waitForTimeout(500);
+    starMoment = await page.evaluate(() => window.__eventoX?.stepMoment ?? null).catch(() => null);
+  }
+  const starShown = await page.locator('.streak-moment[data-moment="steps-streak"]').count();
+  if (starShown) { await sleep(1500); await screenshot("racha-pasos-dia-1"); }
+  check("3-pasos", "al cumplir la meta aparece «Día 1» con la primera estrella", starMoment?.count === 1 && starMoment?.level === 1, starMoment ? `Día ${starMoment.count} · estrella ${starMoment.level}${starShown ? " · en pantalla" : ""}` : "no apareció");
+  await page.locator(".streak-moment").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const streakDays = await page.getByTestId("step-streak-count").textContent().catch(() => "");
+  check("3-pasos", "la racha de pasos queda en 1 día", streakDays.trim() === "1", streakDays);
+  await debugSteps("--el live 15");
+  await page.waitForTimeout(2500);
+  check("3-pasos", "seguir caminando no repite la animación", (await page.locator(".streak-moment").count()) === 0);
+  await screenshot("racha-pasos");
+  await setGoal(8000);
+  await page.waitForTimeout(800);
   // 0.7.1: without physical activity the app asks for it again before going on.
   try { await shell(`pm revoke ${PKG} android.permission.ACTIVITY_RECOGNITION`); } catch {}
   page = await launch();

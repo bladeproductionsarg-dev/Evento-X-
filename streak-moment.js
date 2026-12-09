@@ -5,15 +5,42 @@
 // Drawn by the app (WAAPI + one canvas for particles); with «Reducir movimiento» it is a still card.
 
 const SOUND = "./assets/intro/golpe.m4a";
-const EMBLEM = (id) => `./assets/racha/fuego-${id}.webp`;
 const COLORS = {
   1: { main: "#f4efff", glow: "rgba(236,226,255,.9)", sparks: ["#ffffff", "#e9dcff", "#c9a6ff"] },
   2: { main: "#c46bff", glow: "rgba(190,92,255,.95)", sparks: ["#d58bff", "#b04dff", "#f0c8ff"] },
   3: { main: "#ff4fd8", glow: "rgba(255,70,214,.7)", sparks: ["#ff7ae3", "#ffb347", "#ff3fb4", "#ffd6f5"] },
   4: { main: "#e24bff", glow: "rgba(226,75,255,.7)", sparks: ["#3df2ff", "#ff3fd2", "#ffffff", "#b25cff"] },
 };
-// The first attendance of each fire. Kept here and in streak.js only; the app never lists them.
-const FIRST_DAY = { 1: 1, 2: 21, 3: 41, 4: 60 };
+// 0.7.5: the steps streak (days in a row reaching the step goal) has its own four stars, sent by Felipe.
+const STEP_COLORS = {
+  1: { main: "#c77dff", glow: "rgba(176,92,255,.9)", sparks: ["#d9a8ff", "#a855ff", "#8ff3d9"] },
+  2: { main: "#e2b6ff", glow: "rgba(200,130,255,.95)", sparks: ["#f1dcff", "#c77dff", "#8ff3d9"] },
+  3: { main: "#d7b8ff", glow: "rgba(190,150,255,.85)", sparks: ["#ffffff", "#e6d4ff", "#b98aff", "#8ff3d9"] },
+  4: { main: "#b46bff", glow: "rgba(170,90,255,.95)", sparks: ["#f3e6ff", "#a64dff", "#8ff3d9", "#ffffff"] },
+};
+// The first day of each fire or star. Kept here and in streak.js / steps-streak.js only; the app never lists them.
+const SETS = {
+  gym: {
+    moment: "streak",
+    emblem: (id) => `./assets/racha/fuego-${id}.webp`,
+    previous: (id) => `./assets/racha/fuego-${id - 1}.webp`,
+    colors: COLORS,
+    first: { 1: 1, 2: 21, 3: 41, 4: 60 },
+    styles: { 1: "rise", 2: "neon", 3: "slam", 4: "glitch" },
+    label: (count) => `Día ${count} de tu racha`,
+    caption: { lit: "Racha encendida", start: "Tu fuego se encendió", evolve: "Tu fuego evolucionó" },
+  },
+  steps: {
+    moment: "steps-streak",
+    emblem: (id) => `./assets/pasos/pasos-${id}.webp`,
+    previous: (id) => (id > 1 ? `./assets/pasos/pasos-${id - 1}.webp` : null),
+    colors: STEP_COLORS,
+    first: { 1: 1, 2: 7, 3: 21, 4: 45 },
+    styles: { 1: "rise", 2: "neon", 3: "crystal", 4: "slam" },
+    label: (count) => `Día ${count} de tu racha de pasos`,
+    caption: { lit: "Meta de pasos cumplida", start: "Empezó tu racha de pasos", evolve: "Tu estrella evolucionó" },
+  },
+};
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -116,7 +143,7 @@ const ease = { out: "cubic-bezier(.16,1,.3,1)", in: "cubic-bezier(.55,0,.85,.35)
 
 const ENTRANCES = {
   // Blanco: it rises spinning from below the screen, like the intro's star.
-  1: (emblem) => {
+  rise: (emblem) => {
     const travel = innerHeight / 2 + 160;
     return emblem.animate(
       [
@@ -128,7 +155,7 @@ const ENTRANCES = {
     );
   },
   // Neón: a tube switching on, with the stutter of a real neon sign.
-  2: (emblem, stage) => {
+  neon: (emblem, stage) => {
     stage.querySelector(".sm-ring circle")?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, easing: ease.inOut, fill: "both" });
     return emblem.animate(
       [
@@ -146,7 +173,7 @@ const ENTRANCES = {
     );
   },
   // Intenso: it drops from above the camera and slams into place.
-  3: (emblem) =>
+  slam: (emblem) =>
     emblem.animate(
       [
         { transform: "scale(3.2) rotate(18deg)", opacity: 0, filter: "blur(10px) brightness(2)" },
@@ -155,8 +182,21 @@ const ENTRANCES = {
       ],
       { duration: 620, delay: 380, easing: ease.in, fill: "both" },
     ),
+  // Crystal (steps): it turns in the air like a cut gem and a glint runs over its facets as it lands.
+  crystal: (emblem, stage) => {
+    stage.querySelector(".sm-glint i")?.animate([{ transform: "translateX(-120%) skewX(-18deg)", opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "translateX(120%) skewX(-18deg)", opacity: 0 }], { duration: 650, delay: 820, easing: ease.inOut, fill: "both" });
+    return emblem.animate(
+      [
+        { transform: "perspective(600px) translateY(-40px) rotateY(-540deg) scale(.55)", opacity: 0, filter: "brightness(2.2) blur(3px)" },
+        { opacity: 1, offset: 0.2 },
+        { transform: "perspective(600px) translateY(6px) rotateY(-20deg) scale(1.04)", filter: "brightness(1.3) blur(0)", offset: 0.82 },
+        { transform: "perspective(600px) translateY(0) rotateY(0) scale(1)", opacity: 1, filter: "brightness(1)" },
+      ],
+      { duration: 1050, easing: ease.out, fill: "both" },
+    );
+  },
   // Glitch: torn slices and split colours that lock together.
-  4: (emblem, stage) => {
+  glitch: (emblem, stage) => {
     const copies = [...stage.querySelectorAll(".sm-split")];
     const jitter = (dx) =>
       Array.from({ length: 11 }, (_, i) => ({
@@ -180,22 +220,25 @@ const ENTRANCES = {
   },
 };
 
-function impact(level, stage, field, emblem) {
+function impact(level, style, colorsSet, stage, field, emblem) {
   const box = emblem.getBoundingClientRect();
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
-  const colors = COLORS[level].sparks;
+  const colors = colorsSet[level].sparks;
   const flash = stage.querySelector(".sm-flash");
   const wave = stage.querySelector(".sm-wave");
   flash.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 0.95, transform: "scale(1)", offset: 0.12 }, { opacity: 0, transform: "scale(1.5)" }], { duration: 700, easing: ease.out });
   wave.animate([{ transform: "scale(.5)", opacity: 0.95 }, { transform: "scale(2.6)", opacity: 0 }], { duration: 900, easing: ease.out });
-  emblem.animate([{ transform: "scale(1)" }, { transform: `scale(${level === 3 ? 1.16 : 1.1})`, offset: 0.18 }, { transform: "scale(1)" }], { duration: 600, easing: ease.out, composite: "add" });
-  if (level === 1) {
+  emblem.animate([{ transform: "scale(1)" }, { transform: `scale(${style === "slam" ? 1.16 : 1.1})`, offset: 0.18 }, { transform: "scale(1)" }], { duration: 600, easing: ease.out, composite: "add" });
+  if (style === "crystal") {
+    field.burst(x, y, { count: 30, speed: 560, colors, life: 0.8, size: 1.4, drag: 2.8, shape: "streak" });
+    field.burst(x, y, { count: 34, speed: 200, colors, life: 1.6, size: 2, gravity: -50, drag: 1.5 });
+  } else if (style === "rise") {
     field.burst(x, y, { count: 46, speed: 260, colors, life: 1.6, size: 2.2, gravity: -60, drag: 1.8 });
-  } else if (level === 2) {
+  } else if (style === "neon") {
     field.burst(x, y, { count: 36, speed: 520, colors, life: 0.9, size: 1.6, drag: 2.6, shape: "streak" });
     field.burst(x, y, { count: 18, speed: 160, colors, life: 1.4, size: 2.4, drag: 1.4 });
-  } else if (level === 3) {
+  } else if (style === "slam") {
     stage.animate(
       [{ transform: "translate(0,0)" }, { transform: "translate(-9px,6px)" }, { transform: "translate(8px,-7px)" }, { transform: "translate(-6px,-4px)" }, { transform: "translate(5px,5px)" }, { transform: "translate(-2px,2px)" }, { transform: "translate(0,0)" }],
       { duration: 420, easing: "linear" },
@@ -206,13 +249,13 @@ function impact(level, stage, field, emblem) {
     field.burst(x, y, { count: 64, speed: 480, colors, life: 1.1, size: 4, drag: 2.4, shape: "pixel" });
     stage.querySelector(".sm-scan").animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 800, easing: ease.out });
   }
-  void hit(level >= 3 ? -11 : -14);
+  void hit(style === "slam" || style === "glitch" ? -11 : -14);
 }
 
 // The emblem the user had before (or the plain star before the first attendance) charges up and breaks.
-async function reveal(stage, field, previous, level, alive) {
+async function reveal(stage, field, colorsSet, level, alive) {
   const old = stage.querySelector(".sm-old");
-  const glow = COLORS[level].glow;
+  const glow = colorsSet[level].glow;
   old.animate([{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1)" }], { duration: 380, easing: ease.out, fill: "both" });
   await wait(380);
   if (!alive()) return;
@@ -226,7 +269,7 @@ async function reveal(stage, field, previous, level, alive) {
     { duration: 620, easing: ease.in, fill: "both" },
   );
   const box = old.getBoundingClientRect();
-  field.burst(box.left + box.width / 2, box.top + box.height / 2, { count: 26, speed: -150, colors: COLORS[level].sparks, life: 0.6, size: 1.8, drag: 0.2 });
+  field.burst(box.left + box.width / 2, box.top + box.height / 2, { count: 26, speed: -150, colors: colorsSet[level].sparks, life: 0.6, size: 1.8, drag: 0.2 });
   await wait(620);
   if (!alive()) return;
   old.animate([{ opacity: 1, transform: "scale(.92)", filter: "brightness(3)" }, { opacity: 0, transform: "scale(1.9)", filter: "brightness(4) blur(6px)" }], { duration: 360, easing: ease.out, fill: "both" });
@@ -237,27 +280,32 @@ async function reveal(stage, field, previous, level, alive) {
  * Plays «Día N» with the emblem of its fire. `count` is the streak after today's attendance; `replay` is
  * the tap on the fire in Racha (no surprise reveal, no counting up). Resolves when it is gone.
  */
-export async function playStreakMoment({ count, level, replay = false }) {
+export async function playStreakMoment({ count, level, replay = false, kind = "gym" }) {
   closeStreakMoment();
+  const set = SETS[kind] ?? SETS.gym;
   const id = Math.min(4, Math.max(1, level));
-  const unveil = !replay && FIRST_DAY[id] === count;
+  const style = set.styles[id];
+  const COLORS = set.colors;
+  const EMBLEM = set.emblem;
+  const unveil = !replay && set.first[id] === count;
+  const old = unveil ? set.previous(id) : null;
   const still = reduced();
   const root = document.createElement("div");
-  root.className = `streak-moment sm-level-${id} ${still ? "is-still" : ""} ${unveil ? "is-reveal" : ""}`;
-  root.dataset.moment = "streak";
+  root.className = `streak-moment sm-${kind} sm-level-${id} sm-style-${style} ${still ? "is-still" : ""} ${unveil ? "is-reveal" : ""}`;
+  root.dataset.moment = set.moment;
   root.dataset.level = String(id);
   root.setAttribute("role", "status");
   root.setAttribute("aria-live", "polite");
-  root.setAttribute("aria-label", `Día ${count} de tu racha`);
+  root.setAttribute("aria-label", set.label(count));
   root.style.setProperty("--sm-color", COLORS[id].main);
   root.style.setProperty("--sm-glow", COLORS[id].glow);
-  const split = id === 4 ? `<img class="sm-split sm-split-a" src="${EMBLEM(4)}" alt=""/><img class="sm-split sm-split-b" src="${EMBLEM(4)}" alt=""/>` : "";
+  const split = style === "glitch" ? `<img class="sm-split sm-split-a" src="${EMBLEM(4)}" alt=""/><img class="sm-split sm-split-b" src="${EMBLEM(4)}" alt=""/>` : "";
   const from = unveil || replay || count <= 1 ? count : count - 1;
   root.innerHTML = `<canvas class="sm-particles" aria-hidden="true"></canvas>
     <div class="sm-stage" aria-hidden="true">
-      <div class="sm-emblem-box"><span class="sm-aura"></span><span class="sm-wave"></span>${id === 2 ? '<svg class="sm-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="1"/></svg>' : ""}${unveil ? `<img class="sm-old" src="${EMBLEM(id - 1)}" alt=""/>` : ""}${split}<img class="sm-emblem" src="${EMBLEM(id)}" alt=""/><span class="sm-flash"></span>${id === 4 ? '<span class="sm-scan"></span>' : ""}</div>
+      <div class="sm-emblem-box"><span class="sm-aura"></span><span class="sm-wave"></span>${style === "neon" ? '<svg class="sm-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="1"/></svg>' : ""}${old ? `<img class="sm-old" src="${old}" alt=""/>` : ""}${split}<img class="sm-emblem" src="${EMBLEM(id)}" alt=""/><span class="sm-flash"></span>${style === "glitch" ? '<span class="sm-scan"></span>' : ""}${style === "crystal" ? `<span class="sm-glint" style="--sm-mask:url(${EMBLEM(id)})"><i></i></span>` : ""}</div>
       <div class="sm-day"><span class="sm-dia">Día</span><span class="sm-num">${from !== count ? `<b class="sm-from">${from}</b>` : ""}<b class="sm-to">${count}</b></span></div>
-      <span class="sm-caption">${unveil ? (id === 1 ? "Tu fuego se encendió" : "Tu fuego evolucionó") : "Racha encendida"}</span>
+      <span class="sm-caption">${unveil ? (id === 1 ? set.caption.start : set.caption.evolve) : set.caption.lit}</span>
     </div>`;
   document.body.append(root);
   const stage = root.querySelector(".sm-stage");
@@ -296,12 +344,12 @@ export async function playStreakMoment({ count, level, replay = false }) {
     await wait(2800);
   } else {
     root.querySelector(".sm-aura").animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: id >= 3 ? 0.45 : 1, transform: "scale(1)" }], { duration: 900, easing: ease.out, fill: "both" });
-    if (unveil) await reveal(stage, field, id - 1, id, alive);
+    if (old) await reveal(stage, field, COLORS, id, alive);
     if (!alive()) return done;
-    const entrance = ENTRANCES[id](emblem, stage);
+    const entrance = ENTRANCES[style](emblem, stage);
     await entrance.finished.catch(() => {});
     if (!alive()) return done;
-    impact(id, stage, field, emblem);
+    impact(id, style, COLORS, stage, field, emblem);
     emblem.classList.add("is-lit");
     textIn(120);
     await wait(unveil ? 2300 : 1900);

@@ -385,7 +385,34 @@ main.is-swiping { will-change: transform, opacity; }
 .flame-level.locked .streak-flame { filter: brightness(0) drop-shadow(0 0 1px #6b5a8a); opacity: 0.55; }
 .flame-level.locked strong { letter-spacing: 0.2em; color: var(--muted, #8d86a3); }
 /* The intense and glitch emblems already carry their own glow: less added light, so their shape reads. */
-.sm-level-3 .sm-emblem, .sm-level-4 .sm-emblem { filter: drop-shadow(0 0 5px var(--sm-glow)); }
-.sm-level-3 .sm-aura, .sm-level-4 .sm-aura { width: 115%; }
-.sm-level-3 .sm-emblem.is-lit, .sm-level-4 .sm-emblem.is-lit { animation-name: sm-breathe-soft; }
+.sm-gym.sm-level-3 .sm-emblem, .sm-gym.sm-level-4 .sm-emblem { filter: drop-shadow(0 0 5px var(--sm-glow)); }
+.sm-gym.sm-level-3 .sm-aura, .sm-gym.sm-level-4 .sm-aura { width: 115%; }
+.sm-gym.sm-level-3 .sm-emblem.is-lit, .sm-gym.sm-level-4 .sm-emblem.is-lit { animation-name: sm-breathe-soft; }
 @keyframes sm-breathe-soft { 50% { filter: brightness(1.06) drop-shadow(0 0 9px var(--sm-glow)); } }
+
+/* 0.7.5: the steps stars. The crystal one gets a glint that runs only over its own shape. */
+.sm-glint { position: relative; width: 100%; height: 100%; overflow: hidden; -webkit-mask: var(--sm-mask) center / contain no-repeat; mask: var(--sm-mask) center / contain no-repeat; mix-blend-mode: screen; }
+.sm-glint i { position: absolute; inset: 0; opacity: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.95) 50%, transparent 65%); }
+.sm-steps .sm-emblem { filter: drop-shadow(0 0 12px var(--sm-glow)); }
+.sm-steps .sm-dia { color: #8ff3d9; text-shadow: 0 0 10px rgba(94, 230, 196, 0.7); }
+/* Pasos: «Racha de pasos» with the current star and the ones reached (the rest are «?»). */
+.step-streak { display: grid; gap: 14px; }
+.step-streak-top { display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; }
+.step-streak-top p { margin: 4px 0 0; color: var(--muted); font-size: 0.86rem; }
+.step-streak-count { display: block; font-size: 1.05rem; }
+.step-streak-count b { font-size: 1.9rem; font-weight: 800; color: #fff; text-shadow: 0 0 14px rgba(176, 92, 255, 0.6); }
+.step-star-replay { all: unset; cursor: pointer; display: grid; place-items: center; border-radius: 50%; }
+.step-star-replay:focus-visible { outline: 2px solid #b46bff; outline-offset: 4px; }
+.step-star { display: inline-grid; place-items: center; }
+.step-star img { width: 100%; height: auto; }
+.step-star.star-hero { width: 84px; animation: star-float 3.6s ease-in-out infinite; }
+.step-star.star-hero img { filter: drop-shadow(0 0 12px rgba(176, 92, 255, 0.7)); animation: star-glow 3.6s ease-in-out infinite; }
+.step-star.unlit img { filter: brightness(0) drop-shadow(0 0 1px #6b5a8a); opacity: 0.55; }
+@keyframes star-float { 50% { transform: translateY(-4px) rotate(4deg); } }
+@keyframes star-glow { 50% { filter: drop-shadow(0 0 20px rgba(190, 120, 255, 0.95)) brightness(1.12); } }
+.step-stars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.step-star-slot { display: grid; justify-items: center; gap: 4px; font-size: 0.74rem; color: var(--muted); }
+.step-star-slot .step-star { width: 44px; }
+.step-star-slot.current .step-star img { filter: drop-shadow(0 0 10px rgba(176, 92, 255, 0.8)); }
+.step-star-slot.current span { color: #e7d6ff; }
+@media (prefers-reduced-motion: reduce) { .step-star.star-hero, .step-star.star-hero img { animation: none; } }
