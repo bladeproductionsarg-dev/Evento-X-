@@ -31,9 +31,9 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let open = null;
 export const momentOpen = () => Boolean(open);
 
-/** Closes the moment on screen (back button, «Saltar», end of the video). */
-export function closeMoment() {
-  open?.close();
+/** Closes the moment on screen (back button, «Cerrar», end of the video). The intro cannot be skipped. */
+export function closeMoment({ force = false } = {}) {
+  if (open && (force || open.skippable)) open.close();
 }
 
 /**
@@ -41,7 +41,7 @@ export function closeMoment() {
  * The intro has no card. A moment never blocks the app: it can always be closed and it closes by itself.
  */
 export async function playMoment(kind, card = null, { flame = "" } = {}) {
-  closeMoment();
+  closeMoment({ force: true });
   const files = await videos();
   const file = MOMENT_FILES[kind];
   const entry = file && files[file] ? files[file] : null;
@@ -63,10 +63,10 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
   const body = card
     ? `<div class="moment-card" role="status">${card.eyebrow ? `<span class="eyebrow">${html(card.eyebrow)}</span>` : ""}<strong class="moment-title">${html(card.title)}</strong>${card.detail ? `<span class="moment-detail">${html(card.detail)}</span>` : ""}${card.lines?.length ? `<ul class="moment-lines">${card.lines.map((line) => `<li>${html(line)}</li>`).join("")}</ul>` : ""}</div>`
     : "";
-  overlay.innerHTML = `<div class="moment-stage">${media}${body}</div><button type="button" class="moment-skip" data-moment-close>${card ? "Cerrar" : "Saltar"}</button>`;
+  overlay.innerHTML = `<div class="moment-stage">${media}${body}</div>${star ? "" : `<button type="button" class="moment-skip" data-moment-close>${card ? "Cerrar" : "Saltar"}</button>`}`;
   document.body.append(overlay);
   const previous = document.activeElement;
-  overlay.querySelector("[data-moment-close]").focus({ preventScroll: true });
+  (overlay.querySelector("[data-moment-close]") ?? overlay).focus?.({ preventScroll: true });
   return new Promise((resolve) => {
     let timer;
     const close = () => {
@@ -78,11 +78,13 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
       if (previous?.isConnected) previous.focus?.({ preventScroll: true });
       resolve();
     };
-    open = { close };
+    // The intro plays to its end (Felipe, 0.7.2): no button, a tap or the back button does not cut it.
+    open = { close, skippable: !star };
     overlay.addEventListener("click", (event) => {
+      if (star) return;
       if (event.target.closest("[data-moment-close]") || !card) close();
     });
-    overlay.addEventListener("keydown", (event) => event.key === "Escape" && close());
+    overlay.addEventListener("keydown", (event) => !star && event.key === "Escape" && close());
     // A card stays a moment after the video so its numbers can be read; the intro leaves with its video.
     const linger = card ? (reduced() ? 4000 : 1600) : 0;
     const fallback = kind === "intro" ? 1900 : reduced() ? 4000 : 2800;

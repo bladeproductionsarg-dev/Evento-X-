@@ -8,6 +8,8 @@ import {
   improvements,
   comparableCount,
   formatKg,
+  doneCount,
+  sessionRecords,
 } from "./model.js";
 import { streakStats, attendanceReason, WEEKDAYS } from "./streak.js";
 import { streakTile, flame } from "./streak-ui.js";
@@ -30,22 +32,25 @@ function activeHero(state, icon) {
   const workout = state.active;
   const point = resumePoint(workout);
   const exercise = workout.routine.exercises[point.exercise];
-  const done = workout.sets.flat().filter((set) => set.done).length;
-  const total = workout.sets.flat().length;
+  const done = doneCount(workout);
+  const total = workout.routine.exercises.length;
   const minutes = Math.max(1, Math.round((Date.now() - workout.startedAt) / 60000));
-  return `<section class="panel workout-hero mode-active" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión en curso · ${minutes} min</span><span class="tag">${done} / ${total} series</span></div>
-    <h2 id="today-title">${html(exercise.name)}</h2>
-    <p class="workout-meta">${point.set >= 0 ? `Serie ${point.set + 1} de ${workout.sets[point.exercise].length}` : "Todas las series completas"} · ${html(workout.routine.name)}</p>
-    <button class="button primary wide" data-action="start">${point.set >= 0 ? `Retomar serie ${point.set + 1}` : "Terminar sesión"}${icon("arrow")}</button></section>`;
+  return `<section class="panel workout-hero mode-active" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión en curso · ${minutes} min</span><span class="tag">${done} / ${total} hechos</span></div>
+    <h2 id="today-title">${point.set >= 0 ? html(exercise.name) : "Todo hecho"}</h2>
+    <p class="workout-meta">${html(workout.routine.name)} · ${done} de ${total} ejercicios</p>
+    <button class="button primary wide" data-action="start">${point.set >= 0 ? `Seguir con ${html(exercise.name.toLowerCase())}` : "Terminar sesión"}${icon("arrow")}</button></section>`;
 }
 
 function finishedHero(state, icon, now) {
   const session = lastSessionToday(state, now);
-  const better = improvements(session, state.sessions);
+  const records = sessionRecords(session, state.sessions);
+  const better = improvements(session, state.sessions).filter((item) => !records.some((record) => record.exercise === item.exercise));
+  const exercises = new Set(session.records.map((record) => record.ref ?? record.exercise)).size;
   return `<section class="panel workout-hero mode-finished" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión terminada</span><span class="tag">${icon("check")} Guardada</span></div>
     <h2 id="today-title">${html(session.routineName ?? "Entrenamiento")}</h2>
-    ${better.length ? `<ul class="improvements saved-gains" aria-label="Lo que lograste hoy">${better.map((item) => `<li>${icon("up")} <span>${html(item.text)}</span></li>`).join("")}</ul>` : `<p class="saved-note">${comparableCount(session, state.sessions) ? "Sin marcas nuevas hoy: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: esta sesión queda como tu referencia."}</p>`}
-    <p class="workout-meta">${session.duration} min · ${session.records.length} ${session.records.length === 1 ? "serie" : "series"} · ${formatKg(session.volume)} kg de volumen</p>
+    ${records.length ? `<ul class="session-records" aria-label="Nuevos récords">${records.map((item) => `<li><span class="record-badge"><img src="./assets/emblema.webp" alt="" aria-hidden="true"/>Nuevo récord</span> <span>${html(item.text)}</span></li>`).join("")}</ul>` : ""}
+    ${better.length ? `<ul class="improvements saved-gains" aria-label="Lo que lograste hoy">${better.map((item) => `<li>${icon("up")} <span>${html(item.text)}</span></li>`).join("")}</ul>` : records.length ? "" : `<p class="saved-note">${comparableCount(session, state.sessions) ? "Sin marcas nuevas hoy: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: esta sesión queda como tu referencia."}</p>`}
+    <p class="workout-meta">${session.duration} min · ${exercises} ${exercises === 1 ? "ejercicio" : "ejercicios"}</p>
     <a class="section-link" href="#progreso">Ver en mi historial →</a></section>`;
 }
 
@@ -61,7 +66,7 @@ function arrivalHero(state, icon, reason, now) {
     const point = resumePoint(workout);
     const exercise = workout.routine.exercises[point.exercise];
     today = `${html(workout.routine.name)} · ${workout.routine.exercises.length} ejercicios`;
-    button = `<button class="button primary wide" data-action="start">${point.set >= 0 ? `Retomar ${html(exercise.name.toLowerCase())} · serie ${point.set + 1} de ${workout.sets[point.exercise].length}` : "Terminar la sesión"}${icon("arrow")}</button>`;
+    button = `<button class="button primary wide" data-action="start">${point.set >= 0 ? `Seguir con ${html(exercise.name.toLowerCase())} · ${doneCount(workout)} de ${workout.routine.exercises.length} hechos` : "Terminar la sesión"}${icon("arrow")}</button>`;
   } else {
     const routine = suggestedRoutine(state, now);
     today = `${html(routine.name)} · ${routine.exercises.length} ejercicios`;

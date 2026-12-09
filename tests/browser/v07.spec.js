@@ -36,27 +36,35 @@ async function open(page, state, hash = "inicio") {
   await page.goto(`/#${hash}`);
 }
 
-test("an arrival recorded while the app was closed lights the fire in the arrival card, once", async ({ page }) => {
+test("arriving at the gym starts today's workout by itself, with the fire lit in its strip, once", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 3 }));
-  const card = page.getByTestId("arrival-card");
-  await expect(card).toHaveClass(/ignite/);
-  await expect(card).toContainText("Llegada confirmada · 18:42");
-  await expect(card).toContainText("Racha de 3 asistencias");
-  await expect(card).toContainText("Hoy: Pecho");
-  // One card, one button: start today's routine. No full-screen moment and no separate streak tile.
-  await expect(card.getByRole("button")).toHaveCount(1);
-  await expect(card.getByRole("button")).toContainText("Empezar Pecho");
+  // 0.7.2: the arrival (recorded with the app closed) opens today's session on its own.
+  await expect(page).toHaveURL(/#rutina$/);
+  const strip = page.getByTestId("arrival-strip");
+  await expect(strip).toHaveClass(/ignite/);
+  await expect(strip).toContainText("Llegada confirmada · 18:42");
+  await expect(strip).toContainText("Racha de 3 asistencias");
+  await expect(page.getByRole("heading", { name: "0 de 2 ejercicios hechos" })).toBeVisible();
   await expect(page.locator(".moment")).toHaveCount(0);
-  await expect(page.locator(".streak-home")).toHaveCount(0);
+  const active = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).active);
+  expect(active.startedBy).toBe("arrival");
+  expect(active.startedAt).toBe(Date.parse("2026-12-07T18:42:00-03:00"));
+  // Reopening keeps that same session: nothing starts twice, the fire does not light again.
   await page.reload();
   await page.waitForTimeout(1500);
-  await expect(page.getByTestId("arrival-card")).not.toHaveClass(/ignite/);
+  await expect(page.getByTestId("arrival-strip")).not.toHaveClass(/ignite/);
   await expect(page.locator(".moment")).toHaveCount(0);
-  // With a session open, the same button resumes the exact set.
-  await card.getByRole("button").click();
-  await page.getByRole("button", { name: "Guardar serie 1" }).click();
   await page.getByRole("link", { name: "Inicio", exact: true }).click();
-  await expect(page.getByTestId("arrival-card").getByRole("button")).toContainText("Retomar jalón al pecho · serie 1 de 1");
+  await expect(page.getByTestId("arrival-card").getByRole("button")).toContainText("Seguir con press de banca · 0 de 2 hechos");
+});
+
+test("no automatic start when today's session is already saved", async ({ page }) => {
+  const state = seeded({ attendanceDays: 1 });
+  state.sessions = [{ id: "hoy", routineId: "r1", routineName: "Pecho", startedAt: Date.parse("2026-12-07T17:00:00-03:00"), finishedAt: Date.parse("2026-12-07T18:00:00-03:00"), duration: 60, volume: 480, records: [{ exercise: "Press de banca", ref: "press-banca", kg: 60, reps: 8 }] }];
+  await open(page, state);
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/#inicio$/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).active)).toBeNull();
 });
 
 test("the 60th attendance plays the milestone instead of the arrival, and never again", async ({ page }) => {
@@ -99,7 +107,7 @@ test("progress shows no example figures; the first session is the reference", as
 test("saving a workout: the summary follows the confirmed save; a failed save offers a retry and keeps the sets", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
   await page.getByRole("button", { name: "Empezar" }).first().click();
-  await page.getByRole("button", { name: "Guardar serie 1" }).click();
+  await page.getByRole("button", { name: "Marcar Press de banca como hecho" }).click();
   // The phone refuses to write.
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
@@ -121,7 +129,7 @@ test("saving a workout: the summary follows the confirmed save; a failed save of
   await expect(page.locator(".moment")).toHaveCount(0);
   const summary = page.locator(".mode-finished");
   await expect(summary).toContainText("Pecho");
-  await expect(summary).toContainText("1 serie · 480 kg");
+  await expect(summary).toContainText("1 ejercicio");
   await expect(summary).toContainText("Primera vez con estos ejercicios");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")));
   expect(saved.sessions).toHaveLength(1);
@@ -131,9 +139,7 @@ test("saving a workout: the summary follows the confirmed save; a failed save of
 test("«Reemplazar por hoy» suggests the same group without the busy equipment and keeps the routine", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
   await page.getByRole("button", { name: "Empezar" }).first().click();
-  await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
-  await expect(page.locator(".exercise-cue")).toContainText("Polea");
-  await page.getByRole("button", { name: "Reemplazar por hoy" }).click();
+  await page.getByTestId("lift-1").getByRole("button", { name: "Reemplazar por hoy" }).click();
   const picker = page.getByRole("dialog");
   await expect(picker.locator(".pick-group").first()).toHaveText("Sugeridos para hoy");
   await expect(picker.locator(".pick-row").first()).toContainText("Dominadas");
@@ -145,7 +151,7 @@ test("«Reemplazar por hoy» suggests the same group without the busy equipment 
 });
 
 // The intro: the star rises spinning, hits with its sound and the camera zooms through it into Inicio.
-test("the star intro plays with its sound, ends by zooming into Inicio, and can be skipped", async ({ page }) => {
+test("the star intro plays with its sound, ends by zooming into Inicio, and cannot be skipped", async ({ page }) => {
   let sound = 0;
   page.on("request", (request) => request.url().endsWith("/assets/intro/golpe.m4a") && sound++);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -160,7 +166,7 @@ test("the star intro plays with its sound, ends by zooming into Inicio, and can 
   await expect(intro).toBeHidden({ timeout: 6000 });
   expect(sound).toBe(1);
   await expect(page).toHaveURL(/#inicio$|\/$/);
-  // Replayed from Perfil it also lands on Inicio; «Saltar» stops it at once.
+  // Replayed from Perfil it also lands on Inicio.
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
   await expect(intro).toHaveClass(/has-star/);
@@ -168,8 +174,13 @@ test("the star intro plays with its sound, ends by zooming into Inicio, and can 
   await expect(intro).toBeHidden({ timeout: 6000 });
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Volver a ver la intro" }).click();
-  await intro.getByRole("button", { name: "Saltar" }).click();
-  await expect(intro).toBeHidden({ timeout: 1000 });
+  // 0.7.2: no «Saltar», and neither a tap nor Escape cuts it.
+  await expect(intro.getByRole("button")).toHaveCount(0);
+  await intro.click({ force: true });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  await expect(intro).toBeVisible();
+  await expect(intro).toBeHidden({ timeout: 7000 });
   await expect(page.locator(".app-shell")).toBeVisible();
 });
 

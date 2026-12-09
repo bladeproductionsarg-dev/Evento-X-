@@ -88,7 +88,7 @@ export function newState() {
     active: null,
     weekGoal: 4,
     streak: newStreak(),
-    ui: { celebrated: null, lastSession: null, celebratedThrough: "", milestones: [] },
+    ui: { celebrated: null, lastSession: null, celebratedThrough: "", milestones: [], autoStarted: null },
     evidence: [],
   };
 }
@@ -315,13 +315,77 @@ export function newWorkout(now = Date.now(), routine = defaultRoutine(), session
   };
 }
 
-// First pending set, starting from the exercise on screen.
+// 0.7.2: each exercise is marked done once, with its top weight and reps (no set-by-set logging).
+// An exercise marked done keeps one entry. A session open since 0.6/0.7 keeps one per set: there it is done when
+// every set is, and a half-done one stays pending with its best set proposed.
+export const exerciseDone = (workout, index) => (workout.sets[index]?.length ?? 0) > 0 && workout.sets[index].every((set) => set.done);
+export const doneCount = (workout) => workout.sets.filter((_, i) => exerciseDone(workout, i)).length;
+export function exerciseTop(workout, index) {
+  const done = (workout.sets[index] ?? []).filter((set) => set.done);
+  if (!done.length) return null;
+  return done.reduce((best, set) => ((set.kg ?? 0) > (best.kg ?? 0) || ((set.kg ?? 0) === (best.kg ?? 0) && set.reps > best.reps) ? set : best));
+}
+// What the card proposes before marking: last time's top, else the routine's plan.
+export function exerciseProposal(workout, index, sessions = []) {
+  const exercise = workout.routine.exercises[index];
+  const last = lastPerformance(sessions, exercise);
+  const today = exerciseTop(workout, index);
+  if (today) return { kg: today.kg, reps: today.reps };
+  // «Corregir» keeps what was marked, to adjust it.
+  const corrected = workout.sets[index]?.length === 1 && workout.sets[index][0].corrected ? workout.sets[index][0] : null;
+  if (corrected) return { kg: corrected.kg, reps: corrected.reps };
+  const pending = (workout.sets[index] ?? [])[0];
+  return { kg: last?.kg ?? exercise.kg ?? pending?.kg ?? null, reps: last?.reps ?? exercise.reps ?? pending?.reps ?? 10 };
+}
+export function markExercise(workout, index, kg, reps, now = Date.now()) {
+  if (!workout.routine.exercises[index]) throw new Error("Ese ejercicio no está en la sesión.");
+  if (!Number.isFinite(kg) || kg < 0 || kg > 1000) throw new Error("Revisá el peso máximo (0 a 1000 kg).");
+  if (!Number.isInteger(reps) || reps < 1 || reps > 100) throw new Error("Revisá las repeticiones (1 a 100).");
+  const next = structuredClone(workout);
+  next.sets[index] = [{ kg, reps, done: true }];
+  next.updatedAt = now;
+  return next;
+}
+export function unmarkExercise(workout, index, now = Date.now()) {
+  const next = structuredClone(workout);
+  const top = exerciseTop(workout, index);
+  next.sets[index] = [{ kg: top?.kg ?? null, reps: top?.reps ?? workout.routine.exercises[index].reps, done: false, corrected: true }];
+  next.updatedAt = now;
+  return next;
+}
+// The best ever (heaviest, then most reps at that weight) before a moment.
+export function personalBest(sessions, exercise, before = Infinity) {
+  let best = null;
+  for (const session of sessions) {
+    if (!(session.finishedAt < before)) continue;
+    for (const record of session.records) {
+      if (!sameExercise(record, exercise)) continue;
+      if (!best || record.kg > best.kg || (record.kg === best.kg && record.reps > best.reps)) best = { kg: record.kg, reps: record.reps, at: session.finishedAt };
+    }
+  }
+  return best;
+}
+// A new record beats the personal best; the first time with an exercise sets the reference, it is not a record.
+export const isRecord = (top, best) => Boolean(top && best && (top.kg > best.kg || (top.kg === best.kg && top.reps > best.reps)));
+export function sessionRecords(session, sessions) {
+  const earlier = sessions.filter((item) => item.id !== session.id);
+  const seen = new Map();
+  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null });
+  const result = [];
+  for (const exercise of seen.values()) {
+    const top = lastPerformance([session], exercise);
+    const best = personalBest(earlier, exercise, session.finishedAt);
+    if (isRecord(top, best)) result.push({ exercise: exercise.name, kg: top.kg, reps: top.reps, text: `${exercise.name} · ${formatKg(top.kg)} kg × ${top.reps}` });
+  }
+  return result;
+}
+
+// First exercise not done yet, starting from the one on screen (set: 0), or set -1 when all are done.
 export function resumePoint(workout) {
   const count = workout.routine.exercises.length;
   for (let step = 0; step < count; step++) {
     const exercise = (workout.exercise + step) % count;
-    const set = workout.sets[exercise].findIndex((item) => !item.done);
-    if (set >= 0) return { exercise, set };
+    if (!exerciseDone(workout, exercise)) return { exercise, set: workout.sets[exercise].findIndex((item) => !item.done) };
   }
   return { exercise: workout.exercise, set: -1 };
 }
@@ -443,7 +507,9 @@ function readActive(active) {
     active.sets.every(
       (sets, i) =>
         Array.isArray(sets) &&
-        sets.length === snapshot.exercises[i].sets &&
+        // 0.7.2: a done exercise keeps one entry (its top weight); a pending one keeps the planned sets.
+        sets.length >= 1 &&
+        sets.length <= Math.max(1, snapshot.exercises[i].sets) &&
         sets.every(validSet),
     );
   if (!valid) return null;
@@ -513,6 +579,7 @@ export function readState(raw) {
             ? { date: ui.celebrated.date, level: ui.celebrated.level, count: Number(ui.celebrated.count) || 0 }
             : null,
         lastSession: typeof ui.lastSession === "string" ? ui.lastSession : null,
+        autoStarted: typeof ui.autoStarted === "string" ? ui.autoStarted : null,
       },
     };
   } catch {

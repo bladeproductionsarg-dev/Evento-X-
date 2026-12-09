@@ -227,9 +227,12 @@ if (OLD_APK) {
     page = await reopen();
     await gate(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
     check("6-permisos", "con todo permitido la pantalla de permisos se cierra sola", (await gate(page).count()) === 0);
-    const heading = await page.locator(".exercise-heading").textContent().catch(() => "");
-    const set = await page.locator(".set-row.current-set .set-index").textContent().catch(() => "");
-    check("0-actualizacion", "la sesión en curso sigue abierta en la serie 2", heading === "Sentadilla" && set === "2", `${heading} / serie ${set}`);
+    // 0.7.2: one card per exercise. The squat had 1 of 2 sets done in 0.6: it stays pending, with that set proposed.
+    const card = page.getByTestId("lift-0");
+    const name = await card.locator("h3").textContent().catch(() => "");
+    const kg = await page.getByLabel("Peso máximo de Sentadilla en kilogramos").getAttribute("value").catch(() => "");
+    const pending = /is-next/.test((await card.getAttribute("class").catch(() => "")) ?? "");
+    check("0-actualizacion", "la sesión en curso de la 0.6 sigue abierta, con la serie hecha propuesta", name === "Sentadilla" && pending && kg === "55", `${name} · pendiente ${pending} · ${kg} kg`);
     await screenshot("0.7-retoma-sesion-de-la-0.6");
     await page.evaluate(() => (location.hash = "rutina"));
     await page.getByRole("link", { name: "Volver al inicio" }).click().catch(() => {});
@@ -307,37 +310,35 @@ await step("1-rutina", "flujo completo", async () => {
   await screenshot("inicio-hoy-toca");
   await page.getByRole("button", { name: "Empezar Piernas" }).click();
   // The squat rack is busy: replace it only for today with the first suggestion.
-  await page.getByRole("button", { name: "Reemplazar por hoy" }).click();
+  await page.getByTestId("lift-0").getByRole("button", { name: "Reemplazar por hoy" }).click();
   const swap = page.getByRole("dialog");
   const suggestion = (await swap.locator(".pick-row.suggested strong").first().textContent()).trim();
   await swap.locator(".pick-row.suggested").first().click();
   await page.getByRole("heading", { name: suggestion, exact: true }).waitFor();
   const note = await page.locator(".swap-note").textContent();
   check("4-entrenamiento", "reemplazo solo por hoy con una sugerencia del mismo grupo", note === "Hoy en lugar de Sentadilla", `${suggestion} · ${note}`);
-  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("60");
-  await page.getByRole("button", { name: "Guardar serie 1" }).click();
-  await page.getByLabel("Peso de la serie 2 en kilogramos").fill("60");
-  await page.getByRole("button", { name: "Guardar serie 2" }).click();
-  await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
-  await page.getByRole("heading", { name: "Sentadilla búlgara" }).waitFor();
-  await page.getByLabel("Peso de la serie 1 en kilogramos").fill("20");
-  await page.getByRole("button", { name: "Guardar serie 1" }).click();
-  await page.getByRole("button", { name: "Guardar serie 2" }).waitFor();
-  await sleep(4000);
-  await screenshot("serie-guardada");
-  // Kill the app outright between sets (harsher than swiping it away: no chance to save on the way out).
+  // 0.7.2: each exercise is marked done once, with its top weight and reps.
+  await page.getByLabel(`Peso máximo de ${suggestion} en kilogramos`).fill("60");
+  await page.getByRole("button", { name: `Marcar ${suggestion} como hecho` }).click();
+  await page.waitForTimeout(800);
+  const first = await page.getByTestId("lift-0").textContent();
+  check("4-entrenamiento", "un ejercicio se marca hecho con peso máximo y repeticiones", /60 kg × 10/.test(first), first.replace(/\s+/g, " ").slice(0, 120));
+  await sleep(3000);
+  await screenshot("ejercicio-hecho");
+  // Kill the app outright mid-session (harsher than swiping it away: no chance to save on the way out).
   await shell(`am force-stop ${PKG}`);
   await sleep(1500);
   page = await launch();
-  const heading = await page.locator(".exercise-heading").textContent();
-  const current = await page.locator(".set-row.current-set .set-index").textContent();
+  const done = await page.getByTestId("lift-0").getAttribute("class").catch(() => "");
+  const next = await page.getByTestId("lift-1").getAttribute("class").catch(() => "");
+  const kept = await page.getByTestId("lift-0").textContent().catch(() => "");
   const splashHidden = (await page.locator("#splash").isHidden()) && (await page.locator('.moment[data-moment="intro"]').count()) === 0;
-  check("1-rutina", "al reabrir retoma ejercicio y serie exactos (y el reemplazo de hoy)", heading === "Sentadilla búlgara" && current === "2", `${heading} / serie ${current}`);
-  check("1-rutina", "no repite la intro al volver entre series", splashHidden);
-  await screenshot("retoma-serie-2");
-  await page.getByLabel("Peso de la serie 2 en kilogramos").fill("20");
-  await page.getByRole("button", { name: "Guardar serie 2" }).click();
-  await page.getByRole("button", { name: "Finalizar entrenamiento" }).click();
+  check("1-rutina", "al reabrir sigue la sesión con lo marcado (y el reemplazo de hoy)", /is-done/.test(done) && /is-next/.test(next) && kept.includes(suggestion), `${kept.replace(/\s+/g, " ").slice(0, 80)} · siguiente ${next}`);
+  check("1-rutina", "no repite la intro al volver en medio de la sesión", splashHidden);
+  await screenshot("retoma-sesion");
+  await page.getByLabel("Peso máximo de Sentadilla búlgara en kilogramos").fill("20");
+  await page.getByRole("button", { name: "Marcar Sentadilla búlgara como hecho" }).click();
+  await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
   // 0.7.1: no clip. The button confirms the save in place and Inicio shows the summary right away, with its gains.
   await page.getByRole("button", { name: "✓ Sesión guardada" }).waitFor({ timeout: 10000 }).catch(() => {});
   await screenshot("boton-sesion-guardada");
@@ -345,7 +346,7 @@ await step("1-rutina", "flujo completo", async () => {
   await summary.waitFor({ timeout: 10000 });
   const savedText = await summary.textContent();
   const stored = await savedState();
-  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /4 series/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator(".moment").count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
+  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /2 ejercicios/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator(".moment").count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
   await screenshot("resumen-entrenamiento-guardado");
   await page.evaluate(() => (location.hash = "progreso"));
   const history = await page.locator(".history-row").first().textContent();
@@ -727,9 +728,13 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   const still = page.locator('.moment[data-moment="intro"]');
   await still.waitFor({ timeout: 5000 });
   check("5-animaciones", "con «Quitar animaciones» la intro es un estado estático", /is-still/.test(await still.getAttribute("class")));
-  const skip = page.getByRole("button", { name: "Saltar" });
-  check("5-animaciones", "el control para saltarla es accesible", await skip.isVisible());
-  await skip.click();
+  // 0.7.2: the intro cannot be skipped: no button, and Android's back button does not cut it.
+  const buttons = await still.locator("button").count();
+  await shell("input keyevent KEYCODE_BACK");
+  await sleep(400);
+  const stays = (await still.count()) === 1;
+  check("5-animaciones", "la intro no se puede saltear (sin botón, «atrás» no la corta)", buttons === 0 && stays, `botones ${buttons} · sigue ${stays}`);
+  await still.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
   const inventory = await page.evaluate(async () => (await fetch("./assets/animaciones/manifest.json")).json());
   writeFileSync(`${OUT}/animaciones-incluidas.json`, JSON.stringify(inventory, null, 2));
   console.log("videos en el APK:", Object.keys(inventory.videos ?? {}).join(", ") || "ninguno (se usa el emblema)");
