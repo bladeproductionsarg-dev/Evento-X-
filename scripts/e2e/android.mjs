@@ -633,7 +633,7 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   const viewport = await page.evaluate(() => [innerWidth, innerHeight]);
   await sleep(300);
   await screenshot("intro-con-movimiento");
-  check("5-animaciones", "intro con movimiento (video o emblema animado), centrada en pantalla 20:9", /has-video|is-fallback/.test(cls) && box && Math.abs(box.x + box.width / 2 - viewport[0] / 2) < 8, `${cls} · ${JSON.stringify(box)} · ${viewport}`);
+  check("5-animaciones", "intro con movimiento (la estrella con su sonido), centrada en pantalla 20:9", /has-star|has-video|is-fallback/.test(cls) && box && Math.abs(box.x + box.width / 2 - viewport[0] / 2) < 8, `${cls} · ${JSON.stringify(box)} · ${viewport}`);
   await moving.waitFor({ state: "detached", timeout: 12000 });
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
   await shell(`am force-stop ${PKG}`);
