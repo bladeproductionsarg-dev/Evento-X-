@@ -632,7 +632,7 @@ function recoverSession() {
 // Android's own launch screen is only the dark background (no icon): the intro is the single presentation.
 async function playIntro() {
   const splash = document.querySelector("#splash");
-  window.__eventoX = { ...window.__eventoX, intro: Date.now() }; // read by the emulator checks
+  window.__eventoX = { ...(window.__eventoX ?? {}), intro: Date.now() }; // read by the emulator checks
   const shown = playMoment("intro");
   // The static emblem of index.html covers the first frames until the moment is on screen.
   requestAnimationFrame(() => (splash.hidden = true));
@@ -1127,8 +1127,8 @@ void watchPermissions((_, wasOpen) => {
 }).catch(() => {});
 void refreshSteps().then(syncStepsVisibility);
 setTimeout(celebrateAttendance, 600);
-// While visible: reconcile today's number with Health Connect every minute (today only, never the history),
-// and notice a new day (the number of the previous day is never shown as today's).
+// While visible: the sensor moves the number with each step; Health Connect is reconciled every 15 s (today only,
+// never the history), with no button to press. A new day is noticed (yesterday's number is never today's).
 setInterval(() => {
   if (document.hidden || !["inicio", "pasos"].includes(currentRoute())) return;
   const today = dateKey();
@@ -1137,4 +1137,6 @@ setInterval(() => {
     stepsDay = today;
     void loadHistory({ force: true }).then((loaded) => loaded && redrawKeepingPlace());
   }
-}, 60000);
+}, 15000);
+// For the emulator checks: the same reconciliation, on demand.
+window.__eventoX = { ...window.__eventoX, refreshSteps: () => refreshSteps().then(() => true) };

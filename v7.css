@@ -323,3 +323,25 @@ main.is-swiping { will-change: transform, opacity; }
   @keyframes record-glow { 0% { box-shadow: 0 0 0 0 #b14bfa00; } 30% { box-shadow: 0 0 0 6px #b14bfa55; } 100% { box-shadow: 0 0 0 0 #b14bfa00; } }
   .arrival-strip.ignite .streak-flame { animation: ignite 1s cubic-bezier(.2, .8, .2, 1) both; }
 }
+
+/* 0.7.3 · Neon (Felipe). Static glows only (box-shadow / text-shadow): nothing repaints per frame. */
+:root { --neon: #b25cff; --neon-soft: #b25cff55; --neon-mint: #5ee6c4; }
+.panel, .lift-card, .tile { box-shadow: inset 0 0 0 1px #c77dff1a, 0 0 28px -14px var(--neon); }
+.page-heading, .exercise-heading, .home-greeting strong { text-shadow: 0 0 22px var(--neon-soft); }
+.steps-big, .ring-number, .ring-center strong, .tile-number, .metric-big, .big-metric strong, .streak-count strong, .lift-result strong { text-shadow: 0 0 16px #5ee6c466, 0 0 2px #5ee6c4aa; }
+.streak-count strong, .lift-result strong { text-shadow: 0 0 18px #c77dff88, 0 0 2px #e2bfff; }
+.live-arc { filter: drop-shadow(0 0 5px #5ee6c4aa); }
+.button.primary { box-shadow: 0 0 0 1px #e0b3ff66, 0 10px 30px -8px #b25cffcc, 0 0 22px -4px #b25cff99; text-shadow: 0 0 10px #ffffff55; }
+.button.secondary { box-shadow: inset 0 0 0 1px #c77dff40, 0 0 16px -8px var(--neon); }
+.segment[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #c77dff66, 0 0 16px -4px #b25cffaa; color: #fff; }
+.bottom-nav { border-color: #c77dff4d; box-shadow: 0 0 0 1px #b25cff26, 0 12px 40px -10px #000, 0 0 30px -10px #b25cffaa; }
+.nav-item[aria-current="page"] { text-shadow: 0 0 10px #c77dffcc; }
+.nav-item[aria-current="page"] .icon { color: #e3c2ff; filter: drop-shadow(0 0 6px #c77dffdd); }
+.live-chip, .chip.mint { box-shadow: 0 0 14px -2px #5ee6c477, inset 0 0 0 1px #5ee6c455; }
+.lift-card.is-next { border-color: #c77dffaa; box-shadow: 0 0 0 1px #c77dff88, 0 0 26px -6px #a64dffcc; }
+.lift-card.is-done .lift-check { box-shadow: 0 0 12px #3fcfaeaa; }
+.record-badge { box-shadow: 0 0 18px #b14bfacc, 0 0 2px #fff inset; }
+.exercise-step.completed, .exercise-step.current { box-shadow: 0 0 10px #b25cffaa; }
+.track > span { box-shadow: 0 0 12px #b25cffaa; }
+.gate-item.is-granted .gate-check { box-shadow: 0 0 12px #3fcfaeaa; }
+.arrival-card, .streak-hero { box-shadow: inset 0 0 0 1px #c77dff33, 0 0 40px -12px #b25cffcc; }

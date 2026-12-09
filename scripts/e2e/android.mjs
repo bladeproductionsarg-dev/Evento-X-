@@ -505,7 +505,7 @@ await step("3-pasos", "Health Connect y widget", async () => {
   writeFileSync(`${OUT}/health-debug.txt`, seen);
   let page = await launch();
   await page.evaluate(() => (location.hash = "pasos"));
-  await page.getByRole("button", { name: "Actualizar ahora" }).click().catch(() => {});
+  await page.evaluate(() => window.__eventoX.refreshSteps());
   await page.waitForTimeout(3000);
   const inApp = await page.getByTestId("steps-count").textContent();
   check("3-pasos", "la app lee el total de hoy de Health Connect", inApp === "4.321", inApp);
@@ -599,7 +599,7 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   // Partial sync: Health Connect gets 12 of those 30.
   await debugSteps("--el count 12 --ez inSession true");
   await sleep(2500);
-  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.evaluate(() => window.__eventoX.refreshSteps());
   await page.waitForTimeout(3000);
   const partial = await shownCount(page);
   const partialSource = await page.locator('[data-steps="source"]').textContent();
@@ -607,14 +607,14 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   // Full sync.
   await debugSteps("--el count 18 --ez inSession true");
   await sleep(2500);
-  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.evaluate(() => window.__eventoX.refreshSteps());
   await page.waitForTimeout(3000);
   const full = await shownCount(page);
   check("3-pasos", "sincronización completa: se estabiliza en base + 30, sin doble conteo", full === base + 30, String(full));
   // A watch reports the same stretch with more steps: Health Connect wins, nothing is added twice.
   await debugSteps("--el count 50 --ez inSession true");
   await sleep(2500);
-  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.evaluate(() => window.__eventoX.refreshSteps());
   await page.waitForTimeout(3000);
   const watch = await shownCount(page);
   // Health Connect resolves overlapping records itself (the watch's stretch can replace the phone's): the app
@@ -628,7 +628,7 @@ await step("3-pasos", "en vivo y conciliación con Health Connect", async () => 
   const earlier = Math.min(40, Math.max(5, minutesToday - 1));
   await debugSteps(`--el count 100 --el earlierMinutes ${earlier}`);
   await sleep(2500);
-  await page.getByRole("button", { name: "Actualizar ahora" }).click();
+  await page.evaluate(() => window.__eventoX.refreshSteps());
   await page.waitForTimeout(3000);
   const late = await shownCount(page);
   const lateHc = await hcAggregate();

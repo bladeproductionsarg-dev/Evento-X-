@@ -95,12 +95,13 @@ export function stepsView(data = result) {
     case "ready":
       return {
         number: count,
-        caption: data.live ? "En vivo con el sensor del teléfono" : `Actualizado ${time(data.readAt)}`,
+        // 0.7.3 (Felipe): no explanations of how often it updates; the number speaks for itself.
+        caption: "",
         short: "pasos hoy",
         tone: "ok",
       };
     case "empty":
-      return { number: "0", caption: `Health Connect todavía no tiene pasos de hoy · ${time(data.readAt)}`, short: "pasos hoy", tone: "ok" };
+      return { number: "0", caption: "", short: "pasos hoy", tone: "ok" };
     case "pending":
       return {
         number: "—",
@@ -162,15 +163,12 @@ function liveChip(data = result) {
   if (!["ready", "empty"].includes(data.status)) return "";
   return data.live
     ? '<span class="chip mint live-chip" data-steps="chip"><i class="live-dot" aria-hidden="true"></i>En vivo</span>'
-    : `<span class="chip" data-steps="chip">${html(stepsView(data).caption)}</span>`;
+    : '<span data-steps="chip"></span>';
 }
 
 // Invitation to the live count, in context: only where the phone has the sensor and it is not allowed yet.
-function liveCard(data = result) {
-  if (!android || !data.sensor || data.motionGranted || !["ready", "empty", "pending"].includes(data.status)) return "";
-  return data.motionDenied
-    ? '<p class="steps-row warn" data-testid="live-denied">Sin permiso de actividad física: el número se actualiza con Health Connect, aproximadamente cada minuto mientras mirás esta pantalla. Podés habilitarlo en Ajustes › Apps › Evento X › Permisos.</p>'
-    : '<section class="panel live-card"><div><h2 class="section-heading">Ver tus pasos en vivo</h2><p class="tiny">Mientras Inicio o Pasos están en pantalla, Evento X puede usar el sensor de pasos del teléfono para que el número avance al caminar. Android lo llama «Actividad física». Health Connect sigue siendo el total del día.</p></div><button class="button primary wide" data-action="steps-live">Activar conteo en vivo</button></section>';
+function liveCard() {
+  return ""; // 0.7.1+: «Actividad física» is asked on the permissions screen when the app opens.
 }
 
 export function renderStepsScreen() {
@@ -185,20 +183,16 @@ export function renderStepsScreen() {
   const hits = known.filter((day) => day.count >= goal).length;
   const best = known.reduce((top, day) => (!top || day.count > top.count ? day : top), null);
   const share = count == null ? 0 : Math.min(1, count / goal);
-  const dayView = `<section class="panel steps-day" aria-label="Pasos de hoy"><div class="steps-ring"><svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="steps-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient></defs><circle cx="110" cy="110" r="92" fill="none" stroke="var(--ring-track)" stroke-width="18"/><circle class="live-arc" data-steps="arc" data-length="${RING.toFixed(1)}" cx="110" cy="110" r="92" fill="none" stroke="url(#steps-mint)" stroke-width="18" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - share)).toFixed(1)}" transform="rotate(-90 110 110)" ${share > 0 ? "" : 'visibility="hidden"'}/></svg><div class="ring-center"><strong class="steps-big" data-testid="steps-count" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span data-steps="goal">${count == null ? "pasos de hoy" : `de ${fmt(goal)}`}</span></div></div><p class="steps-caption" data-steps="caption">${html(view.caption)}</p><p class="steps-source tiny" data-steps="source">${html(sourceLine())}</p><p class="visually-hidden" aria-live="polite" data-steps="announce"></p></section>`;
+  const dayView = `<section class="panel steps-day" aria-label="Pasos de hoy"><div class="steps-ring"><svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="steps-mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff3d9"/><stop offset="1" stop-color="#3fcfae"/></linearGradient></defs><circle cx="110" cy="110" r="92" fill="none" stroke="var(--ring-track)" stroke-width="18"/><circle class="live-arc" data-steps="arc" data-length="${RING.toFixed(1)}" cx="110" cy="110" r="92" fill="none" stroke="url(#steps-mint)" stroke-width="18" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - share)).toFixed(1)}" transform="rotate(-90 110 110)" ${share > 0 ? "" : 'visibility="hidden"'}/></svg><div class="ring-center"><strong class="steps-big" data-testid="steps-count" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span data-steps="goal">${count == null ? "pasos de hoy" : `de ${fmt(goal)}`}</span></div></div><p class="steps-caption" data-steps="caption" ${view.caption ? "" : "hidden"}>${html(view.caption)}</p><p class="visually-hidden" data-steps="source">${html(sourceLine())}</p><p class="visually-hidden" aria-live="polite" data-steps="announce"></p></section>`;
   const chartView = `<section class="panel steps-week"><span class="label">Promedio diario</span><div class="metric-line"><strong class="metric-big">${average == null ? "—" : fmt(average)}</strong></div><span class="label soft">${rangeLabel(days)}</span>${known.length ? bars(days, goal) : `<p class="steps-empty">${android ? "Todavía no hay días leídos. El gráfico se completa con lo que guarda Health Connect." : "El historial aparece en la app Android con Health Connect."}</p>`}</section>
     <div class="tile-row"><section class="tile"><span class="label">Hoy</span><strong class="tile-number" data-testid="steps-count" data-steps="count" data-value="${count ?? ""}">${html(view.number)}</strong><span class="label soft" data-steps="left">${count == null ? html(view.short) : count >= goal ? "Meta cumplida" : `Faltan ${fmt(goal - count)}`}</span></section><section class="tile"><span class="label">Días con meta</span><strong class="tile-number">${hits}<small> / ${days.length}</small></strong><span class="label soft">${best ? `Mejor: ${best.date.toLocaleDateString("es-AR", { weekday: "long" })}` : "Sin datos todavía"}</span></section></div>`;
   const actions = android && status !== "unavailable"
-    ? `<div class="steps-actions">${needsAccess || (result.backgroundSupported && !result.backgroundGranted) ? `<button class="button primary wide" data-action="steps-connect">${needsAccess ? "Permitir leer mis pasos" : "Permitir lectura con la app cerrada"}</button>` : ""}${needsAccess ? "" : '<button class="button secondary wide" data-action="steps-refresh">Actualizar ahora</button>'}</div>`
+    ? `<div class="steps-actions">${needsAccess || (result.backgroundSupported && !result.backgroundGranted) ? `<button class="button primary wide" data-action="steps-connect">${needsAccess ? "Permitir leer mis pasos" : "Permitir lectura con la app cerrada"}</button>` : ""}</div>`
     : "";
-  const background = result.backgroundGranted
-    ? '<p class="steps-row ok">✓ Lectura con la app cerrada permitida. El widget se actualiza cada 30 minutos aproximadamente y al salir de la app.</p>'
-    : result.backgroundSupported
-      ? '<p class="steps-row warn">Sin lectura en segundo plano: el widget muestra el último total con su día y hora, y se actualiza cuando abrís o cerrás Evento X.</p>'
-      : "";
+  const background = ""; // 0.7.3: no «se actualiza cada 30 minutos» line.
   const widget = !android
     ? ""
-    : `<section class="panel widget-card"><div class="widget-preview" aria-hidden="true"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--ring-track)" stroke-width="5"/><circle data-steps="mini-arc" data-length="119.4" cx="23" cy="23" r="19" fill="none" stroke="#5ee6c4" stroke-width="5" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="${(119.4 * (1 - share)).toFixed(1)}" transform="rotate(-90 23 23)"/></svg><span data-steps="count" data-value="${count ?? ""}">${html(view.number)}</span></div><div><h2>Widget de pasos</h2>${result.widgets ? `<p>Tenés ${result.widgets === 1 ? "un widget" : `${result.widgets} widgets`} «Pasos de hoy» en la pantalla principal. Muestran el número con su día y hora; tocar el número abre esta pantalla.</p>` : `<p>Mantené presionada la pantalla principal, tocá <strong>Widgets</strong> y buscá <strong>Evento X</strong>.</p>${result.pinSupported ? '<button class="button text" data-action="steps-pin">Agregar widget «Pasos de hoy»</button>' : ""}`}</div></section>`;
+    : `<section class="panel widget-card"><div class="widget-preview" aria-hidden="true"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--ring-track)" stroke-width="5"/><circle data-steps="mini-arc" data-length="119.4" cx="23" cy="23" r="19" fill="none" stroke="#5ee6c4" stroke-width="5" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="${(119.4 * (1 - share)).toFixed(1)}" transform="rotate(-90 23 23)"/></svg><span data-steps="count" data-value="${count ?? ""}">${html(view.number)}</span></div><div><h2>Widget de pasos</h2>${result.widgets ? `<p>Tenés ${result.widgets === 1 ? "un widget" : `${result.widgets} widgets`} «Pasos de hoy» en la pantalla principal.</p>` : `<p>Mantené presionada la pantalla principal, tocá <strong>Widgets</strong> y buscá <strong>Evento X</strong>.</p>${result.pinSupported ? '<button class="button text" data-action="steps-pin">Agregar widget «Pasos de hoy»</button>' : ""}`}</div></section>`;
   return `<div class="screen-title-row"><h1 class="page-heading">Pasos</h1>${liveChip()}</div>
     <div class="segmented" role="group" aria-label="Período de los pasos">${["Día", "Semana", "Mes"].map((item) => `<button class="segment" data-action="steps-range" data-range="${item}" aria-pressed="${range === item}">${item}</button>`).join("")}</div>
     ${range === "Día" ? dayView : chartView}
@@ -254,7 +248,10 @@ export function paintSteps(root, data = result) {
     if (share > 0) arc.removeAttribute("visibility");
     else arc.setAttribute("visibility", "hidden");
   }
-  for (const element of root.querySelectorAll('[data-steps="caption"]')) element.textContent = view.caption;
+  for (const element of root.querySelectorAll('[data-steps="caption"]')) {
+    element.textContent = view.caption;
+    element.hidden = !view.caption;
+  }
   for (const element of root.querySelectorAll('[data-steps="source"]')) element.textContent = sourceLine(data);
   for (const element of root.querySelectorAll('[data-steps="share"]')) element.textContent = count == null ? "—" : `${Math.round(share * 100)}%`;
   for (const element of root.querySelectorAll('[data-steps="left"]'))
