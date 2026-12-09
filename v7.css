@@ -406,8 +406,8 @@ main.is-swiping { will-change: transform, opacity; }
 .step-star { display: inline-grid; place-items: center; }
 .step-star img { width: 100%; height: auto; }
 /* Idle motion stays on the compositor (transform and opacity only): no filter animated, no repaint per frame. */
-.step-star.star-hero { position: relative; width: 84px; animation: star-float 3.6s ease-in-out infinite; will-change: transform; }
-.step-star.star-hero::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(176, 92, 255, 0.55) 0, transparent 65%); animation: star-glow 3.6s ease-in-out infinite; will-change: opacity; }
+.step-star.star-hero { position: relative; width: 84px; animation: star-float 3.6s ease-in-out 3; }
+.step-star.star-hero::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(176, 92, 255, 0.55) 0, transparent 65%); animation: star-glow 3.6s ease-in-out 3 both; }
 .step-star.star-hero img { position: relative; filter: drop-shadow(0 0 10px rgba(176, 92, 255, 0.7)); }
 .step-star.star-hero.unlit::before { display: none; }
 .step-star.unlit img { filter: brightness(0) drop-shadow(0 0 1px #6b5a8a); opacity: 0.55; }

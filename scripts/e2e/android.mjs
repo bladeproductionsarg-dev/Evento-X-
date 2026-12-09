@@ -723,18 +723,28 @@ await step("7-fluidez", "deslizar entre secciones", async () => {
   await page.waitForTimeout(1500);
   await shell(`dumpsys gfxinfo ${PKG} reset`);
   const seen = [];
+  // Without a GPU the emulator draws a frame in up to a second: wait for the section to change (up to 3 s)
+  // instead of reading it at a fixed moment, then let the screen settle before the next gesture.
+  const settle = async (before) => {
+    for (let t = 0; t < 12; t++) {
+      await sleep(250);
+      const hash = await page.evaluate(() => location.hash);
+      if (hash !== before) { await sleep(600); return hash; }
+    }
+    return before;
+  };
   for (let i = 0; i < 4; i++) {
+    const before = await page.evaluate(() => location.hash);
     await shell("input swipe 950 1300 150 1300 160");
-    await sleep(900);
-    seen.push(await page.evaluate(() => location.hash));
+    seen.push(await settle(before));
   }
   check("7-fluidez", "deslizando a la izquierda recorre Rutinas, Racha, Pasos y Progreso", seen.join() === "#rutina,#racha,#pasos,#progreso", seen.join(" "));
   await screenshot("deslizar-progreso");
   const back = [];
   for (let i = 0; i < 4; i++) {
+    const before = await page.evaluate(() => location.hash);
     await shell("input swipe 150 1300 950 1300 160");
-    await sleep(900);
-    back.push(await page.evaluate(() => location.hash));
+    back.push(await settle(before));
   }
   check("7-fluidez", "y a la derecha vuelve hasta Inicio", back.join() === "#pasos,#racha,#rutina,#inicio", back.join(" "));
   await shell("input swipe 540 1700 540 700 250");
