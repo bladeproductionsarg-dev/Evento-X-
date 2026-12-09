@@ -72,7 +72,7 @@ function arrivalHero(state, icon, reason, now) {
     today = `${html(routine.name)} · ${routine.exercises.length} ejercicios`;
     button = `<button class="button primary wide" data-action="start" data-routine="${html(routine.id)}">Empezar ${html(routine.name)}${icon("arrow")}</button>`;
   }
-  return `<section class="panel workout-hero arrival-card" aria-labelledby="today-title" data-testid="arrival-card"><div class="arrival-top"><div class="arrival-flame" aria-hidden="true">${flame(stats.current, "flame-arrival")}</div><div class="arrival-text"><span class="eyebrow arrival ok">Llegada confirmada · ${html(time)}</span><strong class="arrival-streak">Racha de ${stats.current} ${stats.current === 1 ? "asistencia" : "asistencias"}</strong></div></div>
+  return `<section class="panel workout-hero arrival-card" aria-labelledby="today-title" data-testid="arrival-card"><div class="arrival-top"><div class="arrival-flame" aria-hidden="true">${flame(stats.current, "flame-arrival")}</div><div class="arrival-text"><span class="eyebrow arrival ok">Racha encendida · ${html(time)}</span><strong class="arrival-streak">Día ${stats.current} de tu racha</strong></div></div>
     <h2 id="today-title">Hoy: ${today}</h2>
     ${button}</section>`;
 }
@@ -82,11 +82,11 @@ function trainingHero(state, icon, reason, now) {
   const assigned = routineForDay(state, now);
   const confirmed = reason.kind === "recorded";
   const setup = reason.kind === "setup" || reason.kind === "rest";
-  return `<section class="panel workout-hero mode-training ${confirmed ? "confirmed" : ""}" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow arrival ${confirmed ? "ok" : ""}">${confirmed ? `Llegada confirmada · ${html(reason.title.slice(-5))}` : setup ? "Tu próxima rutina" : html(reason.title)}</span></div>
+  return `<section class="panel workout-hero mode-training ${confirmed ? "confirmed" : ""}" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow arrival ${confirmed ? "ok" : ""}">${confirmed ? `Racha encendida · ${html(reason.title.slice(-5))}` : setup ? "Tu próxima rutina" : html(reason.title)}</span></div>
     <h2 id="today-title">${assigned ? `Hoy toca ${html(routine.name)}` : html(routine.name)}</h2>
     <p class="workout-meta">${icon("dumbbell")} ${routine.exercises.length} ejercicios · ${series(routine)} series${assigned ? "" : " · próxima en tu lista"}</p>
     <button class="button primary wide" data-action="start" data-routine="${html(routine.id)}">Empezar ${html(routine.name)}${icon("arrow")}</button>
-    ${setup ? "" : `<p class="hero-reason tiny">${html(confirmed ? `Llegada confirmada · ${assigned ? `Hoy toca ${routine.name}` : routine.name}` : reason.detail)}</p>`}</section>`;
+    ${setup ? "" : `<p class="hero-reason tiny">${html(confirmed ? `Racha encendida · ${assigned ? `Hoy toca ${routine.name}` : routine.name}` : reason.detail)}</p>`}</section>`;
 }
 
 function restHero(state, icon, now) {

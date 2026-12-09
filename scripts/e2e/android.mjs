@@ -253,8 +253,8 @@ if (OLD_APK) {
     const after = await page.getByTestId("streak-count").textContent();
     check("0-actualizacion", "la racha y su asistencia se conservan", before === "1" && after === "1", `antes ${before}, después ${after}`);
     const why = await page.getByTestId("streak-why").textContent().catch(() => "");
-    check("0-actualizacion", "el historial de la racha explica la asistencia de la 0.6", /llegada confirmada a las \d\d:\d\d/.test(why), why.slice(0, 120));
-    check("0-actualizacion", "una asistencia ya celebrada en la 0.6 no se vuelve a celebrar", (await page.locator(".moment").count()) === 0);
+    check("0-actualizacion", "el historial de la racha explica la asistencia de la 0.6", /racha encendida a las \d\d:\d\d/.test(why), why.slice(0, 120));
+    check("0-actualizacion", "una asistencia ya celebrada en la 0.6 no se vuelve a celebrar", (await page.locator(".moment, .streak-moment").count()) === 0);
     const gymName = await page.locator(".gym-status h3").textContent().catch(() => "");
     check("0-actualizacion", "el gimnasio guardado se conserva", gymName.includes("Gimnasio 0.6"), gymName);
     await page.evaluate(() => (location.hash = "rutina"));
@@ -435,13 +435,16 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await shell("input keyevent KEYCODE_WAKEUP");
   await shell("wm dismiss-keyguard");
   let page = await launch();
-  // The arrival happened with the screen locked: no full-screen clip (only the 60th gets one). The fire lights
-  // in the arrival card on Inicio, or a short notice elsewhere (the app was left on «Racha»).
-  await page.waitForTimeout(1500);
-  const notice = (await page.locator("#toast").textContent().catch(() => "")) ?? "";
-  const lit = await page.locator(".arrival-card.ignite").count();
-  check("2-racha", "la llegada con pantalla bloqueada se avisa al abrir, sin clip", (lit === 1 || /Llegada confirmada · racha de 1 asistencia/.test(notice)) && (await page.locator(".moment").count()) === 0, lit ? "fuego en la tarjeta" : notice);
-  await screenshot("aviso-llegada");
+  // 0.7.4: the arrival happened with the screen locked; on opening, «Día 1» with its fire plays over the app
+  // (no video, nothing covering the screen) and the first fire is unveiled.
+  const dayMoment = page.locator('.streak-moment[data-moment="streak"]');
+  const shown = await dayMoment.waitFor({ state: "attached", timeout: 12000 }).then(() => true, () => false);
+  const label = shown ? await dayMoment.getAttribute("aria-label").catch(() => "") : "";
+  await page.waitForTimeout(1600);
+  await screenshot("racha-dia-1");
+  check("2-racha", "al abrir aparece «Día 1» con su fuego, sin tapar la app", shown && label === "Día 1 de tu racha" && (await page.locator(".moment").count()) === 0, label || "no apareció");
+  await dayMoment.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  check("2-racha", "«Día 1» se va sola", (await dayMoment.count()) === 0);
   await page.evaluate(() => (location.hash = "racha"));
   await page.waitForTimeout(2000);
   const count1 = await page.getByTestId("streak-count").textContent();
@@ -455,10 +458,11 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   await page.waitForTimeout(1500);
   const count2 = await page.getByTestId("streak-count").textContent();
   check("2-racha", "la llegada suma exactamente una asistencia", count1 === "1" && count2 === "1", `antes ${count1}, después ${count2}`);
-  check("2-racha", "volver a abrir no repite la celebración", (await page.locator(".moment").count()) === 0);
+  await page.waitForTimeout(1500);
+  check("2-racha", "volver a abrir no repite la celebración", (await page.locator(".moment, .streak-moment").count()) === 0);
   const why = await page.getByTestId("streak-why").textContent();
-  check("2-racha", "«¿Por qué cambió mi racha?» muestra la llegada", /llegada confirmada a las \d\d:\d\d/.test(why), why.replace(/\s+/g, " ").slice(0, 140));
-  check("2-racha", "«Asistencia confirmada a las HH:MM»", /Asistencia confirmada a las \d\d:\d\d/.test(reason), reason);
+  check("2-racha", "«¿Por qué cambió mi racha?» muestra la llegada", /racha encendida a las \d\d:\d\d/.test(why), why.replace(/\s+/g, " ").slice(0, 140));
+  check("2-racha", "«Racha encendida a las HH:MM», sin «Android detectó tu llegada»", /Racha encendida a las \d\d:\d\d/.test(reason) && !/Android/.test(reason), reason);
   await page.evaluate(() => (location.hash = "inicio"));
   await page.waitForTimeout(800);
   const home = await page.locator(".workout-hero, .arrival-card").first().textContent();
@@ -466,7 +470,7 @@ await step("2-racha", "una sola asistencia y motivo visible", async () => {
   if (await page.locator(".mode-finished").isVisible())
     check("2-racha", "Inicio: sesión de hoy terminada (la llegada se ve en Racha)", /Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
   else
-    check("2-racha", "Inicio: «Llegada confirmada · …» con un solo botón", /Llegada confirmada/i.test(home) && /Hoy: Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
+    check("2-racha", "Inicio: «Racha encendida · …» con un solo botón", /Racha encendida/i.test(home) && /Hoy: Piernas/.test(home), home.replace(/\s+/g, " ").slice(0, 160));
   await screenshot("inicio-llegada-confirmada");
   // Native store keeps the date and time of the visit, never a route.
   const xml = await prefs("evento_x_gym");
@@ -728,6 +732,22 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   await screenshot("intro-con-movimiento");
   check("5-animaciones", "intro con movimiento (la estrella con su sonido), centrada en pantalla 20:9", /has-star|has-video|is-fallback/.test(cls) && box && Math.abs(box.x + box.width / 2 - viewport[0] / 2) < 8, `${cls} · ${JSON.stringify(box)} · ${viewport}`);
   await moving.waitFor({ state: "detached", timeout: 12000 });
+  // 0.7.4: «Día N» with movement, replayed from the fire in Racha (the streak has its attendance by now).
+  await page.evaluate(() => (location.hash = "racha"));
+  await page.waitForTimeout(1200);
+  const replay = page.getByRole("button", { name: "Ver la animación de tu fuego" });
+  if (await replay.isEnabled().catch(() => false)) {
+    await replay.click();
+    const day = page.locator('.streak-moment[data-moment="streak"]');
+    await day.waitFor({ timeout: 5000 });
+    const dayClass = (await day.getAttribute("class")) ?? "";
+    await sleep(1700);
+    await screenshot("racha-dia-n-movimiento");
+    const emblemBox = await day.locator("img.sm-emblem").boundingBox().catch(() => null);
+    const passes = await day.evaluate((el) => getComputedStyle(el).pointerEvents);
+    check("5-animaciones", "«Día N» con movimiento: el emblema animado, centrado, sin bloquear la app", !/is-still/.test(dayClass) && emblemBox && Math.abs(emblemBox.x + emblemBox.width / 2 - viewport[0] / 2) < 12 && passes === "none", `${dayClass} · ${JSON.stringify(emblemBox)}`);
+    await day.waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
+  } else check("5-animaciones", "«Día N» con movimiento", false, "sin racha para repetir");
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
   await shell(`am force-stop ${PKG}`);
   page = await launch();

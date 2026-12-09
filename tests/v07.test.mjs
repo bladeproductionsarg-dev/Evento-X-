@@ -24,7 +24,7 @@ test("the streak history explains arrivals, rest days and a missed day, newest f
   streak = mergeVisits(streak, [visit("2026-12-07")], at("2026-12-07"));
   const rows = streakTimeline(streak, [], at("2026-12-10"));
   assert.deepEqual(rows.map((row) => row.kind), ["rest", "missed", "rest", "attended"]);
-  assert.deepEqual(timelineText(rows[3]), { day: "Lunes 7", what: "llegada confirmada a las 18:42", effect: "racha 1" });
+  assert.deepEqual(timelineText(rows[3]), { day: "Lunes 7", what: "racha encendida a las 18:42", effect: "racha 1" });
   assert.equal(timelineText(rows[2]).what, "descanso");
   assert.equal(timelineText(rows[2]).effect, "racha 1, se conserva");
   assert.deepEqual(timelineText(rows[1]), { day: "Miércoles 9", what: "sin asistencia registrada", effect: "racha de 1 a 0" });

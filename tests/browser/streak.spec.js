@@ -31,7 +31,7 @@ test("GPS attendance, duplicate prevention, rest days and missed-day reset", asy
   // No button: saving the gym checks right away, and the arrival is recorded on its own.
   await expect(page.getByRole("button", { name: "Verificar mi ubicación" })).toHaveCount(0);
   await expect(page.getByTestId("streak-count")).toHaveText("1");
-  await expect(page.getByTestId("streak-reason")).toContainText("Asistencia confirmada a las 15:00");
+  await expect(page.getByTestId("streak-reason")).toContainText("Racha encendida a las 15:00");
   await expect(page.getByTestId("auto-status")).toContainText("Última revisión: 15:00");
   await page.reload();
   await expect(page.getByTestId("streak-count")).toHaveText("1");
@@ -101,7 +101,7 @@ test("the automatic check: denied, imprecise or far GPS never adds an attendance
   await page.evaluate(() => (window.fix = { latitude: -34.6038, longitude: -58.3817, accuracy: 12 }));
   await page.clock.runFor(3 * 60000);
   await expect(page.getByTestId("streak-count")).toHaveText("1");
-  await expect(page.locator(".location-feedback")).toContainText("Llegada detectada");
+  await expect(page.locator(".location-feedback")).toContainText("Racha encendida");
 });
 
 test("the gym can be chosen on the map: search by name, tap to adjust, or paste a Google Maps link", async ({ page }) => {

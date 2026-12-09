@@ -345,3 +345,47 @@ main.is-swiping { will-change: transform, opacity; }
 .track > span { box-shadow: 0 0 12px #b25cffaa; }
 .gate-item.is-granted .gate-check { box-shadow: 0 0 12px #3fcfaeaa; }
 .arrival-card, .streak-hero { box-shadow: inset 0 0 0 1px #c77dff33, 0 0 40px -12px #b25cffcc; }
+
+/* ---------- 0.7.4: «Día N», the streak's own moment ---------- */
+/* Over the app, without covering it: only a soft shade behind the emblem so it reads on any screen. */
+.streak-moment { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: grid; place-items: center; }
+/* The shade and blur fade out towards the edges: the app stays visible around «Día N». */
+.streak-moment::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 78% 44% at 50% 50%, rgba(9, 8, 15, 0.92) 0, rgba(9, 8, 15, 0.8) 50%, rgba(9, 8, 15, 0) 100%); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); -webkit-mask-image: radial-gradient(ellipse 78% 44% at 50% 50%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 78% 44% at 50% 50%, #000 50%, transparent 100%); animation: sm-shade 0.5s ease-out both; }
+.streak-moment.leaving::before { animation: sm-shade-out 0.42s ease-in both; }
+@keyframes sm-shade-out { to { opacity: 0; } }
+@keyframes sm-shade { from { opacity: 0; } }
+.streak-moment .sm-particles { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sm-stage { position: relative; display: grid; justify-items: center; gap: 6px; transform-origin: 50% 40%; }
+.sm-emblem-box { position: relative; width: min(54vw, 230px); aspect-ratio: 1; display: grid; place-items: center; }
+.sm-emblem-box > * { grid-area: 1 / 1; }
+.sm-emblem, .sm-old, .sm-split { width: 100%; height: auto; will-change: transform, opacity, filter; }
+.sm-emblem.is-lit { animation: sm-breathe 1.8s ease-in-out infinite; }
+@keyframes sm-breathe { 50% { filter: brightness(1.12) drop-shadow(0 0 22px var(--sm-glow)); } }
+.sm-emblem { filter: drop-shadow(0 0 14px var(--sm-glow)); }
+.sm-aura { width: 135%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--sm-glow) 0, transparent 62%); opacity: 0; filter: blur(14px); mix-blend-mode: screen; }
+.sm-wave { width: 70%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--sm-color); box-shadow: 0 0 24px var(--sm-glow), inset 0 0 18px var(--sm-glow); opacity: 0; }
+.sm-flash { width: 90%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff 0, rgba(255, 255, 255, 0.6) 22%, transparent 60%); opacity: 0; mix-blend-mode: screen; }
+.sm-ring { width: 118%; height: auto; overflow: visible; }
+.sm-ring circle { fill: none; stroke: var(--sm-color); stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 4px var(--sm-glow)) drop-shadow(0 0 10px var(--sm-glow)); }
+.sm-split { opacity: 0; mix-blend-mode: screen; }
+.sm-split-a { filter: drop-shadow(0 0 0 #3df2ff) hue-rotate(-70deg) saturate(2); }
+.sm-split-b { filter: hue-rotate(40deg) saturate(2.2); }
+.sm-scan { width: 120%; height: 120%; opacity: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.18) 0 1px, transparent 1px 4px); mix-blend-mode: screen; }
+.sm-day { display: flex; flex-direction: column; align-items: center; line-height: 1; opacity: 0; margin-top: 4px; }
+.sm-dia { font: 700 0.95rem/1 Manrope, sans-serif; text-transform: uppercase; letter-spacing: 0.34em; padding-left: 0.34em; color: var(--sm-color); text-shadow: 0 0 10px var(--sm-glow); }
+.sm-num { position: relative; display: grid; height: 1.08em; font: 800 clamp(4.2rem, 21vw, 5.6rem)/1.08 Manrope, sans-serif; color: #fff; text-shadow: 0 0 6px #fff8, 0 0 18px var(--sm-glow), 0 0 42px var(--sm-glow); font-variant-numeric: tabular-nums; }
+.sm-num b { grid-area: 1 / 1; text-align: center; font-weight: inherit; }
+.sm-from { opacity: 0; }
+.streak-moment:not(.is-still) .sm-from { opacity: 1; }
+.sm-caption { font: 600 0.92rem/1.2 Manrope, sans-serif; color: #eee8ff; letter-spacing: 0.04em; opacity: 0; text-shadow: 0 0 12px var(--sm-glow); }
+.streak-moment.is-reveal .sm-caption { color: var(--sm-color); font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; }
+.streak-moment.is-still .sm-day, .streak-moment.is-still .sm-caption { opacity: 1; }
+.streak-moment.is-still .sm-from, .streak-moment.is-still .sm-old { display: none; }
+/* Racha: the fires not reached yet are a mystery, with no day attached. */
+.flame-level.locked .streak-flame { filter: brightness(0) drop-shadow(0 0 1px #6b5a8a); opacity: 0.55; }
+.flame-level.locked strong { letter-spacing: 0.2em; color: var(--muted, #8d86a3); }
+/* The intense and glitch emblems already carry their own glow: less added light, so their shape reads. */
+.sm-level-3 .sm-emblem, .sm-level-4 .sm-emblem { filter: drop-shadow(0 0 5px var(--sm-glow)); }
+.sm-level-3 .sm-aura, .sm-level-4 .sm-aura { width: 115%; }
+.sm-level-3 .sm-emblem.is-lit, .sm-level-4 .sm-emblem.is-lit { animation-name: sm-breathe-soft; }
+@keyframes sm-breathe-soft { 50% { filter: brightness(1.06) drop-shadow(0 0 9px var(--sm-glow)); } }

@@ -6,13 +6,9 @@
 import { html } from "./model.js";
 import { playStarIntro } from "./star-intro.js";
 
-export const MOMENT_FILES = {
-  "arrival-1": "llegada-fuego-blanco.mp4", // 1–20 attendances
-  "arrival-2": "llegada-fuego-neon.mp4", // 21–40
-  "arrival-3": "llegada-fuego-intenso.mp4", // 41–59
-  "arrival-4": "llegada-fuego-glitch.mp4", // 60+
-  milestone: "hito-60.mp4",
-};
+// 0.7.4: the arrival and the 60th attendance are «Día N» (streak-moment.js), drawn by the app; their videos
+// left the APK. A video added here later for a moment still plays (see docs/animaciones.md).
+export const MOMENT_FILES = {};
 
 let manifest = null;
 async function videos() {

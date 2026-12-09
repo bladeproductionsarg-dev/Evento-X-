@@ -90,7 +90,7 @@ export function createStreakController({
           const checked = await verifyGym();
           checked.checkedAt = Date.now();
           checked.feedback = checked.inside
-            ? "Llegada detectada. Asistencia de hoy confirmada."
+            ? "Racha encendida."
             : `Todavía no llegaste: estás a ${distanceText(checked.distance)} del gimnasio.`;
           accept(checked);
         } catch (error) {

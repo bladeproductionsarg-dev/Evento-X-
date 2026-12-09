@@ -16,7 +16,7 @@ test("journey 2: one arrival counts once, rest keeps the streak, a missed day re
   streak = mergeVisits(streak, [visit(7), visit(7, "geofence", 19, 30), visit(7, "gps", 20)], at(7, 21));
   assert.equal(streak.attendance.length, 1);
   assert.equal(streakStats(streak, at(7, 22)).current, 1);
-  assert.equal(attendanceReason(streak, {}, { now: at(7, 22) }).title, "Asistencia confirmada a las 18:42");
+  assert.equal(attendanceReason(streak, {}, { now: at(7, 22) }).title, "Racha encendida a las 18:42");
   // Tuesday arrival.
   streak = mergeVisits(streak, [visit(8)], at(8, 19));
   assert.equal(streakStats(streak, at(8, 23, 59)).current, 2);

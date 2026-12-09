@@ -64,7 +64,8 @@ import {
 } from "./steps.js";
 import { flame, renderStreak } from "./streak-ui.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
-import { playMoment, momentOpen, closeMoment, momentInventory } from "./moments.js";
+import { playMoment, momentOpen, closeMoment } from "./moments.js";
+import { playStreakMoment, streakMomentOpen } from "./streak-moment.js";
 import { createStreakController } from "./streak-controller.js";
 import { enableTabSwipe, fingerDown } from "./swipe-tabs.js";
 import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
@@ -274,7 +275,7 @@ function renderWorkout() {
 function arrivalStrip() {
   const stats = streakStats(state.streak);
   const today = state.streak.attendance.find((item) => item.date === dateKey());
-  return `<div class="arrival-strip" data-testid="arrival-strip"><div class="arrival-flame" aria-hidden="true">${flame(stats.current, "flame-arrival")}</div><div><span class="eyebrow arrival ok">Llegada confirmada${today ? ` · ${clock(today.at)}` : ""}</span><strong>Racha de ${stats.current} ${stats.current === 1 ? "asistencia" : "asistencias"} · arrancó tu entrenamiento</strong></div></div>`;
+  return `<div class="arrival-strip" data-testid="arrival-strip"><div class="arrival-flame" aria-hidden="true">${flame(stats.current, "flame-arrival")}</div><div><span class="eyebrow arrival ok">Racha encendida${today ? ` · ${clock(today.at)}` : ""}</span><strong>Día ${stats.current} · arrancó tu entrenamiento</strong></div></div>`;
 }
 
 function chart(values, labels, demo) {
@@ -689,29 +690,17 @@ function celebrateAttendance() {
     state.ui = markCelebrated(state.ui, event);
     const started = autoStart(event);
     await persist();
-    if (started && event.kind !== "milestone") {
-      igniteArrival = true;
+    // 0.7.4 (Felipe): the streak simply lights up. «Día N» with its fire plays over the app (Rutina when the
+    // workout started by itself, otherwise wherever the user is) and the fire ignites in its card.
+    igniteArrival = true;
+    if (started) {
       if (currentRoute() === "rutina") render();
       else location.hash = "rutina";
-      return;
-    }
+    } else if (currentRoute() === "inicio") render();
     if (!event.show) return;
     while (momentOpen()) await new Promise((resolve) => setTimeout(resolve, 200));
-    // An ordinary arrival lights the fire inside the arrival card on Inicio, next to its time, with the routine
-    // and «Empezar» at hand. Only the 60th attendance gets the full-screen celebration.
-    if (event.kind !== "milestone") {
-      igniteArrival = true;
-      if (currentRoute() === "inicio") render();
-      else toast(`Llegada confirmada · racha de ${event.count} ${event.count === 1 ? "asistencia" : "asistencias"}.`);
-      return;
-    }
-    const today = event.date === dateKey();
-    const when = today ? `Hoy a las ${clock(event.at)}` : `${new Date(`${event.date}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric" })} a las ${clock(event.at)}`;
-    const card =
-      event.kind === "milestone"
-        ? { eyebrow: "Hito de racha", title: "60 asistencias seguidas", detail: `${when} · Fuego glitch desbloqueado` }
-        : { eyebrow: "Llegada confirmada", title: `${event.count} ${event.count === 1 ? "asistencia" : "asistencias"} en tu racha`, detail: `${when} · ${event.level.name}` };
-    await playMoment(event.kind === "milestone" ? "milestone" : `arrival-${event.level.id}`, card, { flame: flame(event.count, "flame-celebrate") });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await playStreakMoment({ count: event.count, level: event.level.id });
   });
   return celebrating;
 }
@@ -787,8 +776,8 @@ main.addEventListener("click", async (event) => {
   if (action === "replay-flame") {
     const stats = streakStats(state.streak);
     if (!stats.current || momentOpen()) return;
-    const kind = stats.current >= 60 ? "milestone" : `arrival-${stats.level.id}`;
-    await playMoment(kind, { eyebrow: "Tu fuego", title: `${stats.current} ${stats.current === 1 ? "asistencia" : "asistencias"} en tu racha`, detail: stats.level.name }, { flame: flame(stats.current, "flame-celebrate") });
+    if (streakMomentOpen()) return;
+    await playStreakMoment({ count: stats.current, level: stats.level.id, replay: true });
     return;
   }
   if (action === "steps-refresh") {

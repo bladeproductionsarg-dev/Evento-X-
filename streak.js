@@ -253,8 +253,8 @@ export function attendanceReason(streak, gym = {}, { native = false, now = new D
   if (recorded)
     return {
       kind: "recorded",
-      title: `Asistencia confirmada a las ${clock(recorded.at)}`,
-      detail: recorded.source === "geofence" ? "Android detectó tu llegada al gimnasio." : "Evento X detectó tu llegada con la app abierta.",
+      title: `Racha encendida a las ${clock(recorded.at)}`,
+      detail: `Día ${stats.current} de tu racha.`,
     };
   if (!gym.gym)
     return { kind: "no-gym", title: "Falta guardar tu gimnasio", detail: "Guardá su ubicación para que la llegada cuente." };
@@ -327,7 +327,7 @@ export function timelineText(row) {
   const day = `${DAY_NAMES[date.getDay()]} ${date.getDate()}`;
   switch (row.kind) {
     case "attended":
-      return { day, what: `llegada confirmada a las ${clock(row.at)}`, effect: `racha ${row.after}` };
+      return { day, what: `racha encendida a las ${clock(row.at)}`, effect: `racha ${row.after}` };
     case "rest":
       return { day, what: "descanso", effect: row.after ? `racha ${row.after}, se conserva` : "sin cambios" };
     case "missed":

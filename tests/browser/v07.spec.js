@@ -42,8 +42,14 @@ test("arriving at the gym starts today's workout by itself, with the fire lit in
   await expect(page).toHaveURL(/#rutina$/);
   const strip = page.getByTestId("arrival-strip");
   await expect(strip).toHaveClass(/ignite/);
-  await expect(strip).toContainText("Llegada confirmada · 18:42");
-  await expect(strip).toContainText("Racha de 3 asistencias");
+  await expect(strip).toContainText("Racha encendida · 18:42");
+  await expect(strip).toContainText("Día 3 · arrancó tu entrenamiento");
+  // 0.7.4: «Día 3» with its fire plays over Rutina, without covering it, and leaves by itself.
+  const day3 = page.locator('.streak-moment[data-moment="streak"]');
+  await expect(day3).toHaveAttribute("aria-label", "Día 3 de tu racha");
+  await expect(day3).toHaveAttribute("data-level", "1");
+  await expect(day3).toHaveCSS("pointer-events", "none");
+  await expect(day3).toBeHidden({ timeout: 6000 });
   await expect(page.getByRole("heading", { name: "0 de 2 ejercicios hechos" })).toBeVisible();
   await expect(page.locator(".moment")).toHaveCount(0);
   const active = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).active);
@@ -67,20 +73,39 @@ test("no automatic start when today's session is already saved", async ({ page }
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).active)).toBeNull();
 });
 
-test("the 60th attendance plays the milestone instead of the arrival, and never again", async ({ page }) => {
+test("the 60th attendance unveils the glitch fire as a surprise, and never again", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 60 }));
-  const moment = page.locator('.moment[data-moment="milestone"]');
-  await expect(moment).toBeVisible();
-  await expect(moment).toContainText("60 asistencias seguidas");
-  await expect(page.locator('.moment[data-moment^="arrival"]')).toHaveCount(0);
-  // Reduced motion (the default here): a still card with the same text and a reachable button.
-  await expect(moment).toHaveClass(/is-still/);
-  await page.getByRole("button", { name: "Cerrar" }).click();
+  const moment = page.locator('.streak-moment[data-moment="streak"]');
+  await expect(moment).toHaveAttribute("aria-label", "Día 60 de tu racha");
+  await expect(moment).toHaveAttribute("data-level", "4");
+  await expect(moment).toHaveClass(/is-reveal/);
+  await expect(moment).toContainText("Tu fuego evolucionó");
+  await expect(moment.locator("img.sm-emblem")).toHaveAttribute("src", "./assets/racha/fuego-4.webp");
+  await expect(page.locator(".moment")).toHaveCount(0);
+  await expect(moment).toBeHidden({ timeout: 6000 });
   await page.reload();
   await page.waitForTimeout(1500);
-  await expect(page.locator(".moment")).toHaveCount(0);
+  await expect(page.locator(".streak-moment")).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).ui);
   expect(saved.milestones).toHaveLength(1);
+});
+
+test("an ordinary day is «Día N» with the fire it already has, and no fire is announced ahead", async ({ page }) => {
+  const state = seeded({ attendanceDays: 25 });
+  state.routines[0].days = []; // nothing assigned today: no automatic start, Racha stays on screen
+  await open(page, state, "racha");
+  const moment = page.locator('.streak-moment[data-moment="streak"]');
+  await expect(moment).toHaveAttribute("aria-label", "Día 25 de tu racha");
+  await expect(moment).toHaveAttribute("data-level", "2");
+  await expect(moment).not.toHaveClass(/is-reveal/);
+  await expect(moment).toContainText("Racha encendida");
+  const collection = page.getByTestId("flame-collection");
+  await expect(collection.locator(".flame-level:not(.locked)")).toHaveCount(2);
+  await expect(collection.locator(".flame-level.locked")).toHaveCount(2);
+  await expect(collection.locator(".flame-level.locked img").first()).toHaveAttribute("src", "./assets/racha/fuego-0.webp");
+  const text = await page.locator("main").innerText();
+  for (const hint of ["21–40", "41–59", "60+", "1–20", "para el siguiente fuego", "Intenso", "Glitch"]) expect(text).not.toContain(hint);
+  await expect(page.getByTestId("streak-reason")).not.toContainText("Android");
 });
 
 test("the streak explains why it changed", async ({ page }) => {
@@ -93,7 +118,7 @@ test("the streak explains why it changed", async ({ page }) => {
   await expect(why).toContainText("Lunes 7 · hoy toca gimnasio, esperando la llegada");
   await expect(why).toContainText("Domingo 6 · sin asistencia registrada · ese día la ubicación del teléfono estaba apagada (09:30)");
   await expect(why).toContainText("racha de 1 a 0");
-  await expect(why).toContainText("Sábado 5 · llegada confirmada a las 10:05");
+  await expect(why).toContainText("Sábado 5 · racha encendida a las 10:05");
   await expect(why).toContainText("Viernes 4 · descanso");
 });
 
@@ -191,5 +216,8 @@ test("the streak shows the emblem of its fire level and replays its animation on
   await expect(hero.locator("img.ember").first()).toHaveAttribute("src", "./assets/racha/fuego-2.webp");
   await expect.poll(() => hero.locator("img.ember").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Ver la animación de tu fuego" }).click();
-  await expect(page.locator('.moment[data-moment="arrival-2"]')).toContainText("25 asistencias en tu racha");
+  const replay = page.locator('.streak-moment[data-moment="streak"]');
+  await expect(replay).toHaveAttribute("aria-label", "Día 25 de tu racha");
+  await expect(replay).toHaveAttribute("data-level", "2");
+  await expect(replay).not.toHaveClass(/is-reveal/);
 });
