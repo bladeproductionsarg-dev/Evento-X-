@@ -215,6 +215,24 @@ test("0.7.7: after saving, Inicio says «Día completado» with the gym's emblem
   expect(await page.evaluate(() => window.__eventoX?.dayDone)).toBe(first);
 });
 
+test("0.7.8: «Racha guardada»: the fire splits, «But it refused.» is typed, and it comes back together", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page, seeded({ attendanceDays: 12, celebratedThrough: day(0) }), "inicio");
+  await page.evaluate(() => void window.__eventoX.playStreakSaved({ count: 12 }));
+  const saved = page.locator('.streak-saved[data-moment="streak-saved"]');
+  await expect(saved).toHaveAttribute("aria-label", "Racha guardada. But it refused. Tu racha sigue en 12 días.");
+  await expect(saved.locator(".ss-half")).toHaveCount(2);
+  await expect(saved.locator(".ss-left")).toHaveAttribute("src", "./assets/racha/fuego-1.webp");
+  await expect(saved.locator(".ss-text")).toHaveText("But it refused.");
+  // Only the compositor's properties move, so a busy phone does not freeze it.
+  const props = await saved.evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)))))]);
+  expect(props.sort()).toEqual(["opacity", "transform"]);
+  // It never blocks the app, and it leaves by itself.
+  expect(await saved.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  await page.clock.runFor(7000);
+  await expect(saved).toHaveCount(0);
+});
+
 test("«Reemplazar por hoy» suggests the same group without the busy equipment and keeps the routine", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
   await page.getByRole("button", { name: "Empezar" }).first().click();

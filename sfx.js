@@ -3,14 +3,20 @@
 // audio thread is suspended right after, so nothing keeps running.
 let ctx = null;
 let idle = 0;
-function audio() {
+let idleAt = 0;
+// `delay`: when the sound plays (seconds from now). The audio thread is suspended 4 s after the last one.
+function audio(delay = 0) {
   try {
     ctx ??= new AudioContext();
   } catch {
     return null;
   }
-  clearTimeout(idle);
-  idle = setTimeout(() => void ctx?.suspend().catch(() => {}), 4000);
+  const until = performance.now() + (delay + 4) * 1000;
+  if (until > idleAt) {
+    idleAt = until;
+    clearTimeout(idle);
+    idle = setTimeout(() => void ctx?.suspend().catch(() => {}), until - performance.now());
+  }
   void ctx.resume().catch(() => {});
   return ctx;
 }
@@ -32,7 +38,7 @@ function envelope(ac, at, peak, attack, decay) {
 
 /** A chalk-like stroke: filtered noise with a quick scrape. */
 export function scratch(delay = 0) {
-  const ac = audio();
+  const ac = audio(delay);
   if (!ac) return;
   const at = ac.currentTime + delay;
   const source = noise(ac, 0.2);
@@ -49,7 +55,7 @@ export function scratch(delay = 0) {
 
 /** The slash across a full group: a longer swipe and a soft thump. */
 export function slash(delay = 0) {
-  const ac = audio();
+  const ac = audio(delay);
   if (!ac) return;
   const at = ac.currentTime + delay;
   const source = noise(ac, 0.36);
@@ -74,7 +80,7 @@ export function slash(delay = 0) {
 
 /** A bright three-note chime for a new emblem or a new record. */
 export function chime(delay = 0) {
-  const ac = audio();
+  const ac = audio(delay);
   if (!ac) return;
   const at = ac.currentTime + delay;
   [1318.5, 1975.5, 2637].forEach((frequency, i) => {
@@ -90,7 +96,7 @@ export function chime(delay = 0) {
 
 /** 0.7.7: a deep hit for «Día completado»: a low tone that falls, with a short burst of noise on top. */
 export function thump(delay = 0) {
-  const ac = audio();
+  const ac = audio(delay);
   if (!ac) return;
   const at = ac.currentTime + delay;
   const tone = ac.createOscillator();
@@ -106,4 +112,33 @@ export function thump(delay = 0) {
   filter.frequency.value = 900;
   burst.connect(filter).connect(envelope(ac, at, 0.18, 0.003, 0.1)).connect(ac.destination);
   burst.start(at);
+}
+
+/** 0.7.8: a crack: a few dry pops of filtered noise, close together. */
+export function crack(delay = 0) {
+  const ac = audio(delay);
+  if (!ac) return;
+  const at = ac.currentTime + delay;
+  [0, 0.045, 0.07, 0.13, 0.16].forEach((offset, i) => {
+    const pop = noise(ac, 0.05);
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 2400 + i * 700;
+    filter.Q.value = 1.4;
+    pop.connect(filter).connect(envelope(ac, at + offset, 0.35 - i * 0.04, 0.002, 0.04)).connect(ac.destination);
+    pop.start(at + offset);
+  });
+}
+
+/** 0.7.8: the tick of a letter being typed (alternating pitch, very short). */
+export function blip(delay = 0, index = 0) {
+  const ac = audio(delay);
+  if (!ac) return;
+  const at = ac.currentTime + delay;
+  const tone = ac.createOscillator();
+  tone.type = "square";
+  tone.frequency.value = index % 2 ? 760 : 700;
+  tone.connect(envelope(ac, at, 0.05, 0.002, 0.045)).connect(ac.destination);
+  tone.start(at);
+  tone.stop(at + 0.06);
 }

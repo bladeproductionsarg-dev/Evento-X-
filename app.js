@@ -66,6 +66,7 @@ import {
 import { stepCelebrationDue, markStepCelebrated } from "./steps-streak.js";
 import { flame, renderStreak } from "./streak-ui.js";
 import { thump, chime } from "./sfx.js";
+import { playStreakSaved, streakSavedOpen } from "./streak-saved.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment } from "./moments.js";
 import { playStreakMoment, streakMomentOpen } from "./streak-moment.js";
@@ -1210,3 +1211,5 @@ setInterval(() => {
 }, 15000);
 // For the emulator checks: the same reconciliation, on demand.
 window.__eventoX = { ...window.__eventoX, refreshSteps: () => refreshSteps().then(() => true) };
+// 0.7.8: «Racha guardada», reachable for the checks and previews (what triggers it comes with its rules).
+window.__eventoX = { ...(window.__eventoX ?? {}), playStreakSaved };
