@@ -69,7 +69,7 @@ import { thump, chime } from "./sfx.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment } from "./moments.js";
 import { playStreakMoment, streakMomentOpen } from "./streak-moment.js";
-import { animateTally } from "./tally.js";
+import { animateTally, holdTally } from "./tally.js";
 import { createStreakController } from "./streak-controller.js";
 import { enableTabSwipe, fingerDown } from "./swipe-tabs.js";
 import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
@@ -682,20 +682,23 @@ let tallyWaiting = false;
 function playTally() {
   if (currentRoute() !== "inicio") return;
   const covered = () => momentOpen() || streakMomentOpen() || document.hidden || !appActive || !document.querySelector("#splash")?.hidden;
+  const stats = () => streakStats(state.streak);
   if (covered()) {
+    // Inicio is ready under the intro (or a moment): the new marks wait undrawn and play on this same
+    // drawing as soon as it is in view. No second render at the end of the intro.
+    holdTally(main, { count: stats().current, best: stats().best });
     if (tallyWaiting) return;
     tallyWaiting = true;
     const retry = () => {
       if (currentRoute() !== "inicio") return void (tallyWaiting = false);
-      if (covered()) return void setTimeout(retry, 400);
+      if (covered()) return void setTimeout(retry, 150);
       tallyWaiting = false;
-      redrawKeepingPlace();
+      animateTally(main, { count: stats().current, best: stats().best, delay: 250 });
     };
-    setTimeout(retry, 400);
+    setTimeout(retry, 150);
     return;
   }
-  const stats = streakStats(state.streak);
-  animateTally(main, { count: stats.current, best: stats.best });
+  animateTally(main, { count: stats().current, best: stats().best });
 }
 // After a render of Inicio: the fire of a new arrival lights up in its card, once.
 function lightArrival() {

@@ -54,7 +54,7 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", card?.title ?? "Evento X");
   const media = star
-    ? `<div class="moment-emblem star-intro" aria-hidden="true"><img src="./assets/emblema.webp" alt="" width="256" height="256"/><span class="star-glint"></span></div>`
+    ? `<i class="intro-backdrop" aria-hidden="true"></i><div class="moment-emblem star-intro" aria-hidden="true"><img src="./assets/emblema.webp" alt="" width="256" height="256"/><span class="star-glint"></span></div>`
     : video
     ? `<video class="moment-video ${video.background === "black" ? "blend" : ""}" src="./assets/animaciones/${html(file)}" muted playsinline autoplay preload="auto" ${video.poster ? `poster="./assets/animaciones/${html(video.poster)}"` : ""} aria-hidden="true"></video>`
     : still ?? `<div class="moment-emblem ${kind === "milestone" ? "glitch" : ""}" aria-hidden="true">${flame ? `<div class="moment-flame">${flame}</div>` : ""}<img src="./assets/emblema.webp" alt="" width="256" height="256"/></div>`;
@@ -71,7 +71,8 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
       if (!overlay.isConnected) return;
       clearTimeout(timer);
       overlay.classList.add("leaving");
-      setTimeout(() => overlay.remove(), reduced() ? 0 : 220);
+      // After the zoom nothing is left to fade: the overlay goes at once (no extra layer over Inicio).
+      setTimeout(() => overlay.remove(), reduced() || overlay.classList.contains("zoomed") ? 0 : 220);
       open = null;
       if (previous?.isConnected) previous.focus?.({ preventScroll: true });
       resolve();

@@ -71,6 +71,7 @@ export async function playStarIntro(emblem, glint, overlay, isOpen) {
   const travel = innerHeight / 2 + emblem.offsetHeight + 100;
   let glow = 0;
   let last = 0;
+  let prepared = false;
   await new Promise((resolve) => {
     function frame() {
       if (!isOpen()) return resolve();
@@ -81,6 +82,7 @@ export async function playStarIntro(emblem, glint, overlay, isOpen) {
         const angle = -360 * remaining ** 2 * (3 - 2 * remaining);
         emblem.style.transform = `translateY(${travel * ease}px) rotate(${angle}deg)`;
       } else {
+        if (!prepared) prepareZoom(), (prepared = true);
         const sample = sound ? sound.energy[sound.first + Math.floor((t * sound.rate) / sound.hop)] || 0 : Math.exp(-t * 3.2) * 0.7;
         const attack = Math.min(1, t / 0.075);
         const impact = smooth(attack) * Math.exp(-(Math.max(0, t - 0.075) ** 2) / 0.045);
@@ -99,13 +101,26 @@ export async function playStarIntro(emblem, glint, overlay, isOpen) {
   });
   if (!isOpen()) return;
   // Through the star: it grows past the screen while Inicio comes forward from behind it.
+  // 0.7.7 (Felipe: «el zoom se traba»): only transform and opacity move, so the phone's compositor runs it on
+  // its own even while the app is still busy starting. No blur of the whole screen and no colour animation
+  // (both were repainted on every frame); the dark background is its own layer that fades.
   const shell = document.querySelector(".app-shell");
+  const backdrop = overlay.querySelector(".intro-backdrop");
   const easing = "cubic-bezier(.55,0,.2,1)";
   emblem.style.filter = "";
+  const duration = ZOOM * 1000;
   const zoom = [
-    emblem.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(2.2)", opacity: 1, offset: 0.45 }, { transform: "scale(16)", opacity: 0 }], { duration: ZOOM * 1000, easing, fill: "forwards" }),
-    overlay.animate([{ backgroundColor: "rgba(9,8,15,1)" }, { backgroundColor: "rgba(9,8,15,1)", offset: 0.35 }, { backgroundColor: "rgba(9,8,15,0)" }], { duration: ZOOM * 1000, easing, fill: "forwards" }),
-  ];
-  shell?.animate([{ transform: "scale(.84)", opacity: 0, filter: "blur(8px)" }, { transform: "scale(.84)", opacity: 0, filter: "blur(8px)", offset: 0.3 }, { transform: "scale(1)", opacity: 1, filter: "blur(0)" }], { duration: ZOOM * 1000, easing });
+    emblem.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(2.2)", opacity: 1, offset: 0.45 }, { transform: "scale(16)", opacity: 0 }], { duration, easing, fill: "forwards" }),
+    backdrop?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration, easing, fill: "forwards" }),
+  ].filter(Boolean);
+  const entering = shell?.animate([{ transform: "scale(.86)", opacity: 0 }, { transform: "scale(.86)", opacity: 0, offset: 0.3 }, { transform: "scale(1)", opacity: 1 }], { duration, easing });
   await Promise.all(zoom.map((animation) => animation.finished.catch(() => {})));
+  await entering?.finished.catch(() => {});
+  if (shell) shell.style.willChange = "";
+}
+
+/** Called when the hit starts: the layers of the zoom are prepared before it, not on its first frame. */
+export function prepareZoom() {
+  const shell = document.querySelector(".app-shell");
+  if (shell) shell.style.willChange = "transform, opacity";
 }

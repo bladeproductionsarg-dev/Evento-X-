@@ -59,9 +59,42 @@ let active = null;
  * Plays what changed since the last time Inicio showed the tally: the new mark(s), the slash and the emblem.
  * Call it right after Inicio is drawn (before the browser paints), so the new marks start undrawn.
  */
+// What animateTally will play, without recording it as seen.
+function planFor(tally, count, best) {
+  const shown = read(SHOWN_KEY);
+  const bestBefore = read(BEST_KEY) ?? 0;
+  if (!count || (shown != null && count <= shown)) return null;
+  const lit = tally.querySelectorAll(".tally-mark.lit").length;
+  const fresh = shown == null ? lit : Math.min(lit, count - shown);
+  const newFire = shown != null && flameLevel(count).id > flameLevel(Math.max(1, shown)).id;
+  const record = shown != null && !newFire && count > bestBefore && bestBefore > 0;
+  return { fresh, complete: tally.classList.contains("is-complete"), newFire, record, first: shown == null };
+}
+
+/**
+ * 0.7.7: Inicio is drawn under the intro, and the marks wait for it to end. Until then, what is about to be
+ * drawn stays undrawn, so the end of the intro needs no second drawing of Inicio (that redraw made the zoom
+ * stutter) and nothing flashes before its animation.
+ */
+export function holdTally(root, { count, best }) {
+  const tally = root.querySelector('[data-testid="tally"]');
+  if (!tally || reduced()) return false;
+  const plan = planFor(tally, count, best);
+  if (!plan) return false;
+  if (plan.fresh) [...tally.querySelectorAll(".tally-mark.lit")].slice(-plan.fresh).forEach((mark) => (mark.style.strokeDashoffset = "1"));
+  if (plan.complete) tally.querySelector(".tally-slash").style.strokeDashoffset = "1";
+  if (plan.newFire || plan.record || plan.first) tally.querySelector(".tally-emblem").style.opacity = "0";
+  return true;
+}
+const release = (tally) => tally.querySelectorAll(".tally-mark, .tally-slash, .tally-emblem").forEach((node) => {
+  node.style.strokeDashoffset = "";
+  node.style.opacity = "";
+});
+
 export function animateTally(root, { count, best, delay = 450 }) {
   const tally = root.querySelector('[data-testid="tally"]');
   if (!tally) return null;
+  release(tally);
   if (active && active.count === count && performance.now() - active.start < active.length) {
     tally.dataset.played = JSON.stringify(active.result);
     if (!reduced()) apply(tally, active.plan, performance.now() - active.start, false);
