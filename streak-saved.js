@@ -6,7 +6,6 @@
 // movimiento» it is a still card. It never blocks the app: no pointer events, and it leaves by itself.
 
 import { flameLevel } from "./streak.js";
-import { blip } from "./sfx.js";
 
 const TEXT = "But it refused.";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -39,14 +38,22 @@ async function prepareSound() {
     return null;
   }
 }
-// Plays the tone `at` ms after `start` (performance.now()), on the audio clock.
-function tone(sound, start, at) {
+// Plays the tone `at` ms after `start` (performance.now()), on the audio clock. `length` (s) cuts it short
+// for the letters, with a quick fade so nothing clicks.
+function tone(sound, start, at, length = 0) {
   if (!sound) return;
   const { ctx, buffer } = sound;
+  const when = ctx.currentTime + Math.max(0, (start + at - performance.now()) / 1000);
   const source = ctx.createBufferSource();
   source.buffer = buffer;
-  source.connect(ctx.destination);
-  source.start(ctx.currentTime + Math.max(0, (start + at - performance.now()) / 1000));
+  const gain = ctx.createGain();
+  if (length) {
+    gain.gain.setValueAtTime(1, when + length - 0.012);
+    gain.gain.linearRampToValueAtTime(0, when + length);
+  }
+  source.connect(gain).connect(ctx.destination);
+  if (length) source.start(when, 0, length);
+  else source.start(when);
 }
 
 /** Plays «Racha guardada» for a streak of `count` days. Resolves when it is gone. */
@@ -63,16 +70,13 @@ export async function playStreakSaved({ count }) {
   root.setAttribute("aria-live", "polite");
   root.setAttribute("aria-label", `Racha guardada. ${TEXT} Tu racha sigue en ${count} ${count === 1 ? "día" : "días"}.`);
   const letters = [...TEXT].map((ch) => `<span>${ch === " " ? "&nbsp;" : ch}</span>`).join("");
-  const SPARKS = Array.from({ length: 14 }, (_, i) => ({ angle: (i * 360) / 14 + (i % 2 ? 9 : -6), reach: 86 + ((i * 37) % 50) }));
-  const sparks = SPARKS.map(() => "<i></i>").join("");
   root.innerHTML = `<div class="ss-shade" aria-hidden="true"></div><div class="ss-flash" aria-hidden="true"></div>
     <div class="ss-stage" aria-hidden="true">
       <div class="ss-emblem">
-        <span class="ss-aura"></span><span class="ss-wave"></span>
+        <span class="ss-aura"></span>
         <img class="ss-half ss-left" src="${src}" alt="" style="clip-path:${LEFT}"/>
         <img class="ss-half ss-right" src="${src}" alt="" style="clip-path:${RIGHT}"/>
         <span class="ss-crack-box" style="--ss-mask:url(${src})"><svg class="ss-crack" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${CRACK.map(([x, y]) => `${x},${y}`).join(" ")}" pathLength="1"/></svg></span>
-        <span class="ss-sparks">${sparks}</span>
       </div>
       <p class="ss-text">${letters}</p>
       <div class="ss-caption"><strong>Racha guardada</strong><span>Tu racha sigue: ${count} ${count === 1 ? "día" : "días"}</span></div>
@@ -107,15 +111,19 @@ export async function playStreakSaved({ count }) {
   const right = $(".ss-right");
   const box = $(".ss-emblem");
   const start = performance.now();
+  const letterAt = (i) => T.type + i * T.perLetter + (i >= 3 ? 60 : 0) + (i >= 6 ? 60 : 0);
+  const letterTimes = [...TEXT].map((ch, i) => (ch === " " ? null : letterAt(i))).filter((at) => at != null);
   void prepareSound().then((sound) => {
     if (stopped) return;
     tone(sound, start, T.split);
     tone(sound, start, T.rejoin);
+    // Each letter with the tone of Felipe's video, cut short so they do not pile up.
+    letterTimes.forEach((at) => tone(sound, start, at, 0.075));
     if (sound) setTimeout(() => void sound.ctx.suspend().catch(() => {}), T.end + 200);
   });
   // 1. The dark falls and the fire is there.
   $(".ss-shade").animate([{ opacity: 0 }, { opacity: 1 }], at(0, 420, { easing: ease.out }));
-  box.animate([{ opacity: 0, transform: "scale(.86)" }, { opacity: 1, transform: "scale(1)" }], at(80, 520, { easing: ease.out }));
+  box.animate([{ opacity: 0 }, { opacity: 1 }], at(80, 520, { easing: ease.out }));
   $(".ss-aura").animate([{ opacity: 0 }, { opacity: 0.4 }], at(80, 520));
   // 2. It breaks at once, down the middle: the two halves part sideways, straight, and stay there.
   // Apart, with a light tremble; then, before coming back, it shakes harder and harder (as in the reference).
@@ -146,26 +154,18 @@ export async function playStreakSaved({ count }) {
   box.animate([0, -4, 4, -2, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { delay: T.split, duration: 260, easing: "linear", composite: "add" });
   // 3. After they join: «But it refused.», one letter at a time.
   [...root.querySelectorAll(".ss-text span")].forEach((letter, i) => {
-    const delay = T.type + i * T.perLetter + (i >= 3 ? 60 : 0) + (i >= 6 ? 60 : 0);
+    const delay = letterAt(i);
     letter.animate([{ opacity: 0 }, { opacity: 1 }], at(delay, 40));
-    if (TEXT[i] !== " ") blip(Math.max(0, start + delay - performance.now()) / 1000, i); // the tick of each letter
   });
-  // 4. It refused: the halves come back together at once, with a flash and a ring.
+  // 4. It refused: the halves come back together at once, with a flash (no growing ring: Felipe).
   const snap = 140;
   const close = (side) => [{ transform: `translate(${side * 9}%,0)` }, { transform: "translate(0,0)" }];
   left.animate(close(-1), { delay: T.rejoin, duration: snap, easing: ease.in, fill: "forwards" });
   right.animate(close(1), { delay: T.rejoin, duration: snap, easing: ease.in, fill: "forwards" });
   const hit = T.rejoin + snap;
   $(".ss-flash").animate([{ opacity: 0 }, { opacity: 0.92, offset: 0.08 }, { opacity: 0 }], at(hit, 700, { easing: "ease-out" }));
-  $(".ss-wave").animate([{ opacity: 0.95, transform: "scale(.5)" }, { opacity: 0, transform: "scale(2.6)" }], at(hit, 900, { easing: ease.out }));
-  $(".ss-aura").animate([{ opacity: 0.06, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1.1)", offset: 0.2 }, { opacity: 0.6, transform: "scale(1)" }], at(hit, 1200, { easing: ease.out }));
-  box.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)", offset: 0.18 }, { transform: "scale(1)" }], { delay: hit, duration: 600, easing: ease.out, composite: "add" });
-  root.querySelectorAll(".ss-sparks i").forEach((spark, i) =>
-    spark.animate(
-      [{ opacity: 1, transform: `rotate(${SPARKS[i].angle}deg) translateY(0) scale(1)` }, { opacity: 0, transform: `rotate(${SPARKS[i].angle}deg) translateY(${-SPARKS[i].reach}px) scale(.3)` }],
-      at(hit + (i % 3) * 30, 760, { easing: ease.out }),
-    ),
-  );
+  $(".ss-aura").animate([{ opacity: 0.35 }, { opacity: 0.9, offset: 0.2 }, { opacity: 0.6 }], at(hit, 1200, { easing: ease.out }));
+
     // 6. What it means.
   $(".ss-caption").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], at(T.caption, 520, { easing: ease.out }));
   // 7. Out.
