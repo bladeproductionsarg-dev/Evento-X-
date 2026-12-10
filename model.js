@@ -88,7 +88,7 @@ export function newState() {
     active: null,
     weekGoal: 4,
     streak: newStreak(),
-    ui: { celebrated: null, lastSession: null, celebratedThrough: "", milestones: [], autoStarted: null },
+    ui: { celebrated: null, lastSession: null, celebratedThrough: "", milestones: [], autoStarted: null, savedShown: null },
     evidence: [],
   };
 }
@@ -580,6 +580,8 @@ export function readState(raw) {
             : null,
         lastSession: typeof ui.lastSession === "string" ? ui.lastSession : null,
         autoStarted: typeof ui.autoStarted === "string" ? ui.autoStarted : null,
+        // 0.7.8: the days whose «Racha guardada» was already shown (null: not yet looked at on this phone).
+        savedShown: Array.isArray(ui.savedShown) ? ui.savedShown.filter((item) => typeof item === "string").slice(-20) : null,
       },
     };
   } catch {

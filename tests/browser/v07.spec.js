@@ -233,6 +233,30 @@ test("0.7.8: «Racha guardada»: the fire splits, «But it refused.» is typed, 
   await expect(saved).toHaveCount(0);
 });
 
+test("0.7.8: a missed gym day after 7 days spends a saved streak: the streak goes on and «But it refused.» plays once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const state = seeded({ attendanceDays: 9, celebratedThrough: day(0) });
+  state.streak.attendance = state.streak.attendance.filter((item) => item.date < day(-1)); // 7 days, then yesterday missed
+  await open(page, state, "racha");
+  const saved = page.locator('.streak-saved[data-moment="streak-saved"]');
+  await expect(saved).toBeVisible({ timeout: 4000 });
+  await expect(saved).toHaveAttribute("aria-label", /Tu racha sigue en 7 días/);
+  await page.clock.runFor(7000);
+  await expect(saved).toHaveCount(0);
+  await expect(page.getByTestId("streak-count")).toHaveText("7");
+  await expect(page.getByTestId("streak-saves")).toHaveAttribute("data-saves", "0");
+  // (Monday: yesterday is last week, so it shows in the history rather than in this week's row.)
+  await expect(page.locator("main")).toContainText("la racha guardada la sostuvo");
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).ui.savedShown);
+  expect(stored).toEqual([day(-1)]);
+  // Opening again does not repeat it; «Ver» replays it.
+  await page.reload();
+  await page.clock.runFor(2500);
+  await expect(saved).toHaveCount(0);
+  await page.getByRole("button", { name: "Ver la animación de racha guardada" }).click();
+  await expect(saved).toBeVisible();
+});
+
 test("«Reemplazar por hoy» suggests the same group without the busy equipment and keeps the routine", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
   await page.getByRole("button", { name: "Empezar" }).first().click();

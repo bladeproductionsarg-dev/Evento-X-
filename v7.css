@@ -493,3 +493,12 @@ main.is-swiping { will-change: transform, opacity; }
 .ss-caption strong { font: 800 0.95rem/1 Manrope, sans-serif; text-transform: uppercase; letter-spacing: 0.3em; padding-left: 0.3em; color: #e2b6ff; text-shadow: 0 0 12px rgba(200, 130, 255, 0.9); }
 .ss-caption span { font: 600 0.92rem/1.2 Manrope, sans-serif; color: #eee8ff; }
 .streak-saved.is-still .ss-shade, .streak-saved.is-still .ss-emblem, .streak-saved.is-still .ss-text span, .streak-saved.is-still .ss-caption { opacity: 1; }
+.streak-saves { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: #a64dff14; border: 1px solid #c79bff33; text-align: left; }
+.streak-saves > div { display: grid; gap: 2px; flex: 1; }
+.streak-saves strong { font-size: 14px; color: #efe4ff; }
+.streak-saves span { font-size: 12.5px; color: var(--muted, #b9b0cc); }
+.save-slots { display: flex; gap: 5px; }
+.save-slot { width: 14px; height: 22px; border-radius: 8px 8px 9px 9px; border: 1.5px solid #c79bff66; background: transparent; }
+.save-slot.is-full { background: linear-gradient(180deg, #e2b6ff, #a64dff); border-color: transparent; box-shadow: 0 0 10px #b04dff88; }
+.save-replay { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #c79bff55; background: #ffffff0d; color: #efe4ff; font: inherit; font-weight: 700; font-size: 13px; }
+.attendance-circle.saved { background: #a64dff26; border-color: #c79bff; color: #e2b6ff; font-weight: 800; }

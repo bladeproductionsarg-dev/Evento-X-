@@ -829,6 +829,16 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
     check("5-animaciones", "«Día N» con movimiento: el emblema animado, centrado, sin bloquear la app", !/is-still/.test(dayClass) && emblemBox && Math.abs(emblemBox.x + emblemBox.width / 2 - viewport[0] / 2) < 12 && passes === "none", `${dayClass} · ${JSON.stringify(emblemBox)} · pointer-events ${passes}`);
     await day.waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
   } else check("5-animaciones", "«Día N» con movimiento", false, "sin racha para repetir");
+  // 0.7.8: «Racha guardada» on the phone: the two halves, «But it refused.», and it leaves by itself.
+  await page.raw("void window.__eventoX.playStreakSaved({ count: 7 })");
+  const savedMoment = page.locator('.streak-saved[data-moment="streak-saved"]');
+  await savedMoment.waitFor({ timeout: 5000 }).catch(() => {});
+  const halves = await page.locator(".streak-saved .ss-half").count();
+  await sleep(3200);
+  await screenshot("racha-guardada");
+  const refusedText = await page.locator(".streak-saved .ss-text").textContent().catch(() => "");
+  await savedMoment.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  check("5-animaciones", "«Racha guardada»: el fuego partido en dos, «But it refused.», y se va sola", halves === 2 && refusedText === "But it refused." && (await savedMoment.count()) === 0, `mitades ${halves} · «${refusedText}»`);
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
   await shell(`am force-stop ${PKG}`);
   page = await launch();

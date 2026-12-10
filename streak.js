@@ -156,6 +156,11 @@ export function flameLevel(days) {
     label: "1–20 asistencias",
   };
 }
+// 0.7.8 (Felipe): «Racha guardada». Every 7 days of streak earn one (2 at most); a scheduled day without
+// attendance spends one instead of breaking the streak. Nothing is stored: it follows from the attendance.
+export const SAVE_EVERY = 7;
+export const SAVE_MAX = 2;
+
 export function streakStats(streak, now = new Date()) {
   const today = dateKey(now);
   const dates = new Set(
@@ -165,7 +170,9 @@ export function streakStats(streak, now = new Date()) {
   );
   let current = 0,
     best = 0,
-    runStart = null;
+    runStart = null,
+    saves = 0;
+  const saved = [];
   let key = streak.schedules[0]?.from;
   for (
     let guard = 0;
@@ -177,11 +184,19 @@ export function streakStats(streak, now = new Date()) {
       if (current === 0) runStart = key;
       current++;
       best = Math.max(best, current);
+      if (current % SAVE_EVERY === 0) saves = Math.min(SAVE_MAX, saves + 1);
     } else if (key < today) {
-      current = 0;
-      runStart = null;
+      if (current && saves) {
+        saves--;
+        saved.push(key);
+      } else {
+        current = 0;
+        runStart = null;
+        saves = 0;
+      }
     }
   }
+  const savedDays = new Set(saved);
   const status = !streak.schedules.length
     ? "setup"
     : dates.has(today)
@@ -203,7 +218,8 @@ export function streakStats(streak, now = new Date()) {
       today: key === today,
       planned: isScheduled(streak, key),
       done: dates.has(key),
-      missed: key < today && isScheduled(streak, key) && !dates.has(key),
+      saved: savedDays.has(key),
+      missed: key < today && isScheduled(streak, key) && !dates.has(key) && !savedDays.has(key),
     };
   });
   return {
@@ -211,6 +227,8 @@ export function streakStats(streak, now = new Date()) {
     best,
     runStart,
     total: dates.size,
+    saves,
+    saved,
     status,
     level: flameLevel(current),
     week,
@@ -303,6 +321,7 @@ export function streakTimeline(streak, evidence = [], now = new Date(), limit = 
   const rows = [];
   let key = first;
   let count = 0;
+  const saved = new Set(streakStats(streak, now).saved);
   for (let guard = 0; key <= today && guard < 73050; guard++, key = nextDay(key)) {
     const scheduled = isScheduled(streak, key);
     const visit = byDay.get(key);
@@ -312,7 +331,8 @@ export function streakTimeline(streak, evidence = [], now = new Date(), limit = 
     else if (visit) {
       kind = "attended";
       count++;
-    } else if (key < today) {
+    } else if (saved.has(key)) kind = "saved";
+    else if (key < today) {
       kind = "missed";
       count = 0;
     } else kind = "waiting";
@@ -328,6 +348,8 @@ export function timelineText(row) {
   switch (row.kind) {
     case "attended":
       return { day, what: `racha encendida a las ${clock(row.at)}`, effect: `racha ${row.after}` };
+    case "saved":
+      return { day, what: "sin asistencia, pero la racha guardada la sostuvo", effect: `racha ${row.after}, guardada` };
     case "rest":
       return { day, what: "descanso", effect: row.after ? `racha ${row.after}, se conserva` : "sin cambios" };
     case "missed":

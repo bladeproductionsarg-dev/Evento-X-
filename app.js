@@ -682,7 +682,7 @@ let igniteArrival = false;
 let tallyWaiting = false;
 function playTally() {
   if (currentRoute() !== "inicio") return;
-  const covered = () => momentOpen() || streakMomentOpen() || document.hidden || !appActive || !document.querySelector("#splash")?.hidden;
+  const covered = () => momentOpen() || streakMomentOpen() || streakSavedOpen() || document.hidden || !appActive || !document.querySelector("#splash")?.hidden;
   const stats = () => streakStats(state.streak);
   if (covered()) {
     // Inicio is ready under the intro (or a moment): the new marks wait undrawn and play on this same
@@ -746,7 +746,28 @@ function celebrateAttendance() {
     window.__eventoX = { ...(window.__eventoX ?? {}), streakMoment: { count: event.count, level: event.level.id, at: Date.now() } }; // read by the emulator checks
     await playStreakMoment({ count: event.count, level: event.level.id });
   });
+  celebrating = celebrating.then(showStreakSaved).catch(() => {});
   return celebrating;
+}
+
+// 0.7.8: a missed gym day that a saved streak covered is shown once, when Evento X is next on screen
+// («But it refused.»). Saves already in the history when this version first opens are not replayed.
+async function showStreakSaved() {
+  if (!appActive || document.hidden) return;
+  const stats = streakStats(state.streak);
+  const recent = dateKey(new Date(Date.now() - 3 * 86400000));
+  if (state.ui.savedShown == null) {
+    state.ui.savedShown = stats.saved.filter((date) => date < recent);
+    await persist();
+  }
+  const fresh = stats.saved.filter((date) => date >= recent && !state.ui.savedShown.includes(date));
+  if (!fresh.length) return;
+  state.ui.savedShown = [...state.ui.savedShown, ...fresh].slice(-20);
+  await persist();
+  while (momentOpen() || streakMomentOpen()) await new Promise((resolve) => setTimeout(resolve, 200));
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  if (currentRoute() === "inicio" || currentRoute() === "racha") render();
+  await playStreakSaved({ count: stats.current });
 }
 
 // Evidence for «¿por qué cambió mi racha?»: what was wrong on a day, noted on that same day.
@@ -822,6 +843,12 @@ main.addEventListener("click", async (event) => {
     if (!stats.current || momentOpen()) return;
     if (streakMomentOpen()) return;
     await playStreakMoment({ count: stats.current, level: stats.level.id, replay: true });
+    return;
+  }
+  if (action === "replay-saved") {
+    const stats = streakStats(state.streak);
+    if (!stats.saved.length || momentOpen() || streakMomentOpen() || streakSavedOpen()) return;
+    await playStreakSaved({ count: stats.current });
     return;
   }
   if (action === "replay-step-star") {
@@ -1182,7 +1209,7 @@ enableTabSwipe({
   routes: tabs.map(([route]) => route),
   current: currentRoute,
   motion: () => motionAllowed.matches,
-  blocked: () => permissionsGateOpen() || momentOpen() || Boolean(document.querySelector("dialog[open]")),
+  blocked: () => permissionsGateOpen() || momentOpen() || streakSavedOpen() || Boolean(document.querySelector("dialog[open]")),
   go: (route, step) => {
     swipeStep = step;
     location.hash = route;
