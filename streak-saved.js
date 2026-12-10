@@ -23,7 +23,7 @@ export function closeStreakSaved() {
 }
 
 /** The timeline, in ms from the start (also read by the tests). */
-export const SAVED_TIMING = { crack: 650, split: 1150, type: 2050, perLetter: 72, rejoin: 3650, caption: 3950, leave: 5900, end: 6400 };
+export const SAVED_TIMING = { crack: 600, crackLength: 1150, split: 1850, type: 2550, perLetter: 72, rejoin: 4150, caption: 4450, leave: 6400, end: 6900 };
 
 /** Plays «Racha guardada» for a streak of `count` days. Resolves when it is gone. */
 export async function playStreakSaved({ count }) {
@@ -47,7 +47,7 @@ export async function playStreakSaved({ count }) {
         <span class="ss-aura"></span><span class="ss-wave"></span>
         <img class="ss-half ss-left" src="${src}" alt="" style="clip-path:${LEFT}"/>
         <img class="ss-half ss-right" src="${src}" alt="" style="clip-path:${RIGHT}"/>
-        <svg class="ss-crack" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${CRACK.map(([x, y]) => `${x},${Math.min(91, Math.max(9, y))}`).join(" ")}" pathLength="1"/></svg>
+        <span class="ss-crack-box" style="--ss-mask:url(${src})"><svg class="ss-crack" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${CRACK.map(([x, y]) => `${x},${y}`).join(" ")}" pathLength="1"/></svg></span>
         <span class="ss-sparks">${sparks}</span>
       </div>
       <p class="ss-text">${letters}</p>
@@ -86,27 +86,27 @@ export async function playStreakSaved({ count }) {
   $(".ss-shade").animate([{ opacity: 0 }, { opacity: 1 }], at(0, 420, { easing: ease.out }));
   box.animate([{ opacity: 0, transform: "scale(.86)" }, { opacity: 1, transform: "scale(1)" }], at(80, 520, { easing: ease.out }));
   $(".ss-aura").animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.4 }, { opacity: 0.18 }], at(80, 1300));
-  // 2. It cracks: the line runs down the middle and the emblem shudders.
-  $(".ss-crack").animate([{ opacity: 0, transform: "scaleY(0)" }, { opacity: 1, transform: "scaleY(1)" }], at(T.crack, 260, { easing: ease.in }));
+  // 2. It cracks, slowly: the emblem shudders and a line of light runs down it (only inside the emblem).
+  $(".ss-crack").animate([{ opacity: 0.9, transform: "scaleY(0)" }, { opacity: 1, transform: "scaleY(.35)", offset: 0.3 }, { opacity: 1, transform: "scaleY(.45)", offset: 0.55 }, { opacity: 1, transform: "scaleY(1)" }], at(T.crack, T.crackLength, { easing: "cubic-bezier(.4,0,.6,1)" }));
   box.animate(
-    [0, -5, 5, -4, 3, -2, 0].map((x, i) => ({ transform: `translateX(${x}px) rotate(${i % 2 ? -1.2 : 1}deg)` })),
-    { delay: T.crack, duration: 380, easing: "linear", composite: "add" },
+    [0, -2, 2, -1.5, 1.5, -3, 3, -2, 2, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { delay: T.crack, duration: T.crackLength + 100, easing: "linear", composite: "add" },
   );
   crack(T.crack / 1000);
-  // 3. It splits: each half falls away with a turn, and stays there trembling.
+  crack((T.crack + T.crackLength * 0.55) / 1000);
+  crack((T.split - 60) / 1000);
+  // 3. It splits in place: the two halves part a little, like a broken heart, and stay there trembling.
   const apart = (side) => [
-    { transform: "translate(0,0) rotate(0)", opacity: 1 },
-    { transform: `translate(${side * 16}%, 3%) rotate(${side * 9}deg)`, opacity: 0.86, offset: 0.25 },
-    { transform: `translate(${side * 24}%, 7%) rotate(${side * 14}deg)`, opacity: 0.7, offset: 0.4 },
-    { transform: `translate(${side * 23}%, 6%) rotate(${side * 12.5}deg)`, opacity: 0.68, offset: 0.55 },
-    { transform: `translate(${side * 24}%, 7%) rotate(${side * 14}deg)`, opacity: 0.66, offset: 0.7 },
-    { transform: `translate(${side * 22.5}%, 6.5%) rotate(${side * 13}deg)`, opacity: 0.66, offset: 0.85 },
-    { transform: `translate(${side * 24}%, 7%) rotate(${side * 14}deg)`, opacity: 0.66 },
+    { transform: "translateX(0) rotate(0)" },
+    { transform: `translateX(${side * 8}%) rotate(${side * 3}deg)`, offset: 0.08 },
+    { transform: `translateX(${side * 6.5}%) rotate(${side * 2.4}deg)`, offset: 0.14 },
+    ...[0.3, 0.45, 0.6, 0.75, 0.9].map((offset, i) => ({ transform: `translateX(${side * (i % 2 ? 6.2 : 7)}%) rotate(${side * (i % 2 ? 2.2 : 2.6)}deg)`, offset })),
+    { transform: `translateX(${side * 6.8}%) rotate(${side * 2.5}deg)` },
   ];
   const holdFor = T.rejoin - T.split;
-  left.animate(apart(-1), at(T.split, holdFor, { easing: ease.out }));
-  right.animate(apart(1), at(T.split, holdFor, { easing: ease.out }));
-  $(".ss-crack").animate([{ opacity: 1 }, { opacity: 0 }], at(T.split, 200));
+  left.animate(apart(-1), at(T.split, holdFor, { easing: "linear" }));
+  right.animate(apart(1), at(T.split, holdFor, { easing: "linear" }));
+  $(".ss-crack").animate([{ opacity: 1 }, { opacity: 0 }], at(T.split, 160));
   $(".ss-aura").animate([{ opacity: 0.18 }, { opacity: 0.05 }], at(T.split, 400));
   thump(T.split / 1000);
   // 4. «But it refused.», one letter at a time, each with its tick.
@@ -116,8 +116,8 @@ export async function playStreakSaved({ count }) {
     if (TEXT[i] !== " ") blip(delay / 1000, i);
   });
   // 5. It refused: the halves slam back together, a flash, a ring, sparks; the crack shines and heals.
-  const snap = 230;
-  const close = (side) => [{ transform: `translate(${side * 24}%, 7%) rotate(${side * 14}deg)`, opacity: 0.66 }, { transform: "translate(0,0) rotate(0)", opacity: 1 }];
+  const snap = 200;
+  const close = (side) => [{ transform: `translateX(${side * 6.8}%) rotate(${side * 2.5}deg)` }, { transform: "translateX(0) rotate(0)" }];
   left.animate(close(-1), { delay: T.rejoin, duration: snap, easing: ease.in, fill: "forwards" });
   right.animate(close(1), { delay: T.rejoin, duration: snap, easing: ease.in, fill: "forwards" });
   const hit = T.rejoin + snap;
