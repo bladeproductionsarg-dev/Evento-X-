@@ -138,7 +138,7 @@ export function blip(delay = 0, index = 0) {
   const tone = ac.createOscillator();
   tone.type = "square";
   tone.frequency.value = index % 2 ? 760 : 700;
-  tone.connect(envelope(ac, at, 0.05, 0.002, 0.045)).connect(ac.destination);
+  tone.connect(envelope(ac, at, 0.16, 0.002, 0.05)).connect(ac.destination);
   tone.start(at);
   tone.stop(at + 0.06);
 }

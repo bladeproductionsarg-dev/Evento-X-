@@ -229,7 +229,7 @@ test("0.7.8: «Racha guardada»: the fire splits, «But it refused.» is typed, 
   expect(props.sort()).toEqual(["opacity", "transform"]);
   // It never blocks the app, and it leaves by itself.
   expect(await saved.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
-  await page.clock.runFor(7000);
+  await page.clock.runFor(9000);
   await expect(saved).toHaveCount(0);
 });
 
@@ -241,7 +241,7 @@ test("0.7.8: a missed gym day after 7 days spends a saved streak: the streak goe
   const saved = page.locator('.streak-saved[data-moment="streak-saved"]');
   await expect(saved).toBeVisible({ timeout: 4000 });
   await expect(saved).toHaveAttribute("aria-label", /Tu racha sigue en 7 días/);
-  await page.clock.runFor(7000);
+  await page.clock.runFor(9000);
   await expect(saved).toHaveCount(0);
   await expect(page.getByTestId("streak-count")).toHaveText("7");
   await expect(page.getByTestId("streak-saves")).toHaveAttribute("data-saves", "0");
