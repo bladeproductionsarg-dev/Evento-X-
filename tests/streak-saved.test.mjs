@@ -26,7 +26,7 @@ test("7 days of streak earn one saved streak, and a missed day spends it instead
   if (week) assert.equal(week.missed, false);
   const row = streakTimeline(streakOf(days), [], at("2026-11-09")).find((item) => item.date === "2026-11-08");
   assert.equal(row.kind, "saved");
-  assert.match(timelineText(row).what, /racha guardada/);
+  assert.match(timelineText(row).what, /Falta cubierta/);
 });
 
 test("without a saved streak, a missed day still breaks it; saves cap at 2 and are lost with the streak", () => {
@@ -34,7 +34,7 @@ test("without a saved streak, a missed day still breaks it; saves cap at 2 and a
   assert.equal(short.current, 1);
   assert.deepEqual(short.saved, []);
   const long = streakStats(streakOf(range("2026-11-01", 28)), at("2026-11-28"));
-  assert.equal(long.saves, SAVE_MAX);
+  assert.equal(long.saves, 2);
   // Three days missed in a row: two are saved, the third breaks the streak and the saves are gone.
   const days = [...range("2026-11-01", 28), "2026-12-02"];
   const broken = streakStats(streakOf(days), at("2026-12-02"));
@@ -48,4 +48,18 @@ test("today, still waiting for the arrival, spends nothing", () => {
   assert.equal(stats.current, 7);
   assert.equal(stats.saves, 1);
   assert.deepEqual(stats.saved, []);
+});
+
+test("monthly earnings roll over, cap at six, and spending does not reopen the monthly quota", () => {
+  const start = "2027-01-01";
+  const days = range(start, 100);
+  const stats = (attendance, today) => streakStats(streakOf(attendance, start), at(today));
+  assert.equal(stats(days, "2027-01-31").saves, 2);
+  assert.equal(stats(days, "2027-02-28").saves, 4);
+  assert.equal(stats(days, "2027-03-31").saves, SAVE_MAX);
+  assert.equal(stats(days, "2027-04-10").saves, 6);
+  const missed = stats(days.filter(d => d !== "2027-01-16"), "2027-01-31");
+  assert.equal(missed.saves, 1);
+  assert.equal(missed.earnedThisMonth, 2);
+  assert.deepEqual(missed.saved, ["2027-01-16"]);
 });

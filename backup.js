@@ -67,14 +67,12 @@ export function parseBackup(text) {
 
 // Joins a backup with what is already on this phone without losing records.
 export function mergeBackup(current, incoming) {
-  const sessions = [
-    ...new Map(
-      [...current.sessions, ...incoming.sessions].map((session) => [
-        session.id,
-        session,
-      ]),
-    ).values(),
-  ].sort((a, b) => a.finishedAt - b.finishedAt);
+  const sessionsById = new Map();
+  for (const session of [...current.sessions, ...incoming.sessions]) {
+    const prior = sessionsById.get(session.id);
+    if (!prior || (session.editedAt ?? 0) >= (prior.editedAt ?? 0)) sessionsById.set(session.id, session);
+  }
+  const sessions = [...sessionsById.values()].sort((a, b) => a.finishedAt - b.finishedAt);
   const streak = sanitizeStreak({
     schedules: incoming.streak.schedules.length
       ? incoming.streak.schedules

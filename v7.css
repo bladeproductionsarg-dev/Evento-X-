@@ -503,3 +503,21 @@ main.is-swiping { will-change: transform, opacity; }
 .save-slot.is-full { background: linear-gradient(180deg, #e2b6ff, #a64dff); border-color: transparent; box-shadow: 0 0 10px #b04dff88; }
 .save-replay { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #c79bff55; background: #ffffff0d; color: #efe4ff; font: inherit; font-weight: 700; font-size: 13px; }
 .attendance-circle.saved { background: #a64dff26; border-color: #c79bff; color: #e2b6ff; font-weight: 800; }
+
+.activity-sheet { box-sizing:border-box; width:min(94vw,32rem); max-height:84dvh; overflow:auto; color:#f5f1fb; background:#15121b; border:1px solid #463551; border-radius:20px; padding:20px }
+.activity-sheet::backdrop { background:#07050bd9 }
+.activity-sheet header,.month-controls { display:flex; align-items:center; justify-content:space-between; gap:12px }
+.activity-sheet p { margin:12px 0 }
+.activity-sheet fieldset { min-width:0; display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; padding:12px; border:1px solid #49394e; border-radius:12px }
+.activity-sheet input { width:100%; box-sizing:border-box }
+.activity-sheet details { grid-column:1/-1 }
+.activity-sheet button,.history-row { color:inherit; cursor:pointer }
+button.history-row { width:100%; text-align:left; background:transparent }
+.month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; text-align:center; margin:14px 0 }
+.month-grid button,.month-controls button,.activity-sheet header button { min-height:42px; background:#231c2c; color:#f5f1fb; border:0; border-radius:9px }
+.month-controls button,.activity-sheet header button { min-width:44px; font-size:20px }
+.month-grid button[aria-pressed=true] { outline:2px solid #ba82ff; outline-offset:-2px }
+.month-grid button small,.calendar-legend { display:flex; justify-content:center; align-items:center; gap:3px; min-height:8px }
+.month-grid i,.calendar-legend i { width:6px; height:6px; border-radius:50%; display:inline-block }
+.calendar-legend { font-size:12px; gap:6px }
+.mark-asistencia { background:#bd88ff }.mark-sesión { background:#fff }.mark-pasos { background:#5eded3 }

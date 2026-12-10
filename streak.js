@@ -156,12 +156,26 @@ export function flameLevel(days) {
     label: "1–20 asistencias",
   };
 }
-// 0.7.8 (Felipe): «Racha guardada». Every 7 days of streak earn one (2 at most); a scheduled day without
-// attendance spends one instead of breaking the streak. Nothing is stored: it follows from the attendance.
+// Protection awards and spending are reconstructed from the dated attendance ledger.
 export const SAVE_EVERY = 7;
-export const SAVE_MAX = 2;
+export const SAVE_MAX = 6;
+export const SAVE_MONTHLY = 2;
+const PROTECTION_START = "2026-12-10";
 
+// Schedule changes and attendance imports replace the streak object. Reuse today's
+// computation across the home, calendar and widget during the same render.
+const dailyStatsCache = new WeakMap();
 export function streakStats(streak, now = new Date()) {
+  const key = dateKey(now);
+  const cached = dailyStatsCache.get(streak);
+  if (cached?.key === key && cached.attendance === streak.attendance && cached.schedules === streak.schedules &&
+      cached.count === streak.attendance.length && cached.plans === streak.schedules.length) return cached.stats;
+  const stats = computeStats(streak, now);
+  dailyStatsCache.set(streak, { key, attendance: streak.attendance, schedules: streak.schedules,
+    count: streak.attendance.length, plans: streak.schedules.length, stats });
+  return stats;
+}
+function computeStats(streak, now) {
   const today = dateKey(now);
   const dates = new Set(
     streak.attendance
@@ -172,6 +186,8 @@ export function streakStats(streak, now = new Date()) {
     best = 0,
     runStart = null,
     saves = 0;
+  let awardMonth = null;
+  let earned = 0;
   const saved = [];
   let key = streak.schedules[0]?.from;
   for (
@@ -184,7 +200,16 @@ export function streakStats(streak, now = new Date()) {
       if (current === 0) runStart = key;
       current++;
       best = Math.max(best, current);
-      if (current % SAVE_EVERY === 0) saves = Math.min(SAVE_MAX, saves + 1);
+      const month = key.slice(0, 7);
+      if (awardMonth !== month) {
+        awardMonth = month;
+        earned = 0;
+      }
+      const legacy = key < PROTECTION_START;
+      if (current % SAVE_EVERY === 0 && saves < (legacy ? 2 : SAVE_MAX) && (legacy || earned < SAVE_MONTHLY)) {
+        saves++;
+        earned++;
+      }
     } else if (key < today) {
       if (current && saves) {
         saves--;
@@ -226,6 +251,7 @@ export function streakStats(streak, now = new Date()) {
     current,
     best,
     runStart,
+    earnedThisMonth: awardMonth === today.slice(0, 7) ? earned : 0,
     total: dates.size,
     saves,
     saved,
@@ -349,7 +375,7 @@ export function timelineText(row) {
     case "attended":
       return { day, what: `racha encendida a las ${clock(row.at)}`, effect: `racha ${row.after}` };
     case "saved":
-      return { day, what: "sin asistencia, pero la racha guardada la sostuvo", effect: `racha ${row.after}, guardada` };
+      return { day, what: "Falta cubierta por una protección de racha", effect: `racha ${row.after}, guardada` };
     case "rest":
       return { day, what: "descanso", effect: row.after ? `racha ${row.after}, se conserva` : "sin cambios" };
     case "missed":

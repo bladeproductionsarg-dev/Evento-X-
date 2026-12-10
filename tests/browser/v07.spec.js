@@ -218,6 +218,7 @@ test("0.7.7: after saving, Inicio says «Día completado» with the gym's emblem
 test("0.7.8: «Racha guardada»: the fire splits, «But it refused.» is typed, and it comes back together", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await open(page, seeded({ attendanceDays: 12, celebratedThrough: day(0) }), "inicio");
+  await page.waitForFunction(() => typeof window.__eventoX?.playStreakSaved === 'function');
   await page.evaluate(() => void window.__eventoX.playStreakSaved({ count: 12 }));
   const saved = page.locator('.streak-saved[data-moment="streak-saved"]');
   await expect(saved).toHaveAttribute("aria-label", "Racha guardada. But it refused. Tu racha sigue en 12 días.");
@@ -246,7 +247,7 @@ test("0.7.8: a missed gym day after 7 days spends a saved streak: the streak goe
   await expect(page.getByTestId("streak-count")).toHaveText("7");
   await expect(page.getByTestId("streak-saves")).toHaveAttribute("data-saves", "0");
   // (Monday: yesterday is last week, so it shows in the history rather than in this week's row.)
-  await expect(page.locator("main")).toContainText("la racha guardada la sostuvo");
+  await expect(page.locator("main")).toContainText("Falta cubierta por una protección de racha");
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("evento-x:v1")).ui.savedShown);
   expect(stored).toEqual([day(-1)]);
   // Opening again does not repeat it; «Ver» replays it.
@@ -319,4 +320,37 @@ test("the streak shows the emblem of its fire level and replays its animation on
   await expect(replay).toHaveAttribute("aria-label", "Día 25 de tu racha");
   await expect(replay).toHaveAttribute("data-level", "2");
   await expect(replay).not.toHaveClass(/is-reveal/);
+});
+
+test("calendar opens a saved session and corrections survive a restart", async ({ page }) => {
+  const state = seeded({ celebratedThrough: day(0) });
+  state.sessions.push({ id:"a", routineName:"Piernas", finishedAt:+MONDAY, duration:20, volume:100, records:[{exercise:"Prensa", kg:20, reps:5}] });
+  await open(page, state, "progreso");
+  await page.getByRole("button", { name:"Calendario" }).click();
+  await page.getByRole("button", { name:"Piernas · 20 min" }).click();
+  await page.getByLabel("Peso (kg)").fill("30");
+  await page.getByRole("button", { name:"Guardar corrección" }).click();
+  await expect(page.getByLabel("Peso (kg)")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".history-row")).toContainText("150 kg");
+});
+
+test("a failed startup offers retry and keeps the saved session", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("failedOnce")) {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === "evento-x:v1") {
+          sessionStorage.setItem("failedOnce","1");
+          throw new Error("temporary read failure");
+        }
+        return get.call(this,key);
+      };
+    }
+  });
+  await open(page, seeded(), "progreso");
+  await expect(page.locator("#boot")).toContainText("No se pudo abrir");
+  await page.getByRole("button",{name:"Reintentar"}).click();
+  await expect(page.getByRole("heading",{name:"Tu progreso"})).toBeVisible();
+  await expect(page.locator("#boot")).toHaveCount(0);
 });

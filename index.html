@@ -20,9 +20,34 @@
     <link rel="stylesheet" href="./v6.css" />
     <link rel="stylesheet" href="./assets/vendor/leaflet.css" />
     <link rel="stylesheet" href="./v7.css" />
-    <script type="module" src="./app.js"></script>
+    <link rel="modulepreload" href="./app.js" />
+    <style>
+      #boot { position:fixed; inset:0; z-index:99999; display:grid; place-content:center; justify-items:center; gap:18px; background:#09080f; color:#f9f6ff; font:500 16px system-ui }
+      #boot img { width:72px; height:72px; object-fit:contain }
+      #boot [hidden] { display:none }
+      #boot progress { width:110px; accent-color:#ae74ff }
+    </style>
+    <script type="module">
+      const loader = document.querySelector("#boot");
+      const retry = loader.querySelector("button");
+      retry.onclick = () => location.reload();
+      const slow = setTimeout(() => { retry.hidden = false; }, 8000);
+      requestAnimationFrame(() => requestAnimationFrame(async () => {
+        try { await import("./app.js"); }
+        catch (error) {
+          console.error(error);
+          loader.querySelector("span").textContent = "No se pudo abrir Evento X. Tus datos siguen guardados.";
+          loader.querySelector("progress").hidden = true;
+          retry.hidden = false;
+        } finally { clearTimeout(slow); }
+      }));
+    </script>
   </head>
   <body>
+    <div id="boot" role="status" aria-live="polite">
+      <img src="./assets/emblema.webp" alt="" /><span>Abriendo Evento X…</span>
+      <progress aria-label="Cargando"></progress><button class="button secondary" hidden>Reintentar</button>
+    </div>
     <a class="skip-link" href="#main">Ir al contenido</a>
     <div id="splash" class="splash" aria-hidden="true">
       <img class="splash-emblem" src="./assets/emblema.webp" alt="" width="256" height="256" />

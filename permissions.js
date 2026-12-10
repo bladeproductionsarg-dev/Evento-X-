@@ -67,13 +67,16 @@ export function missingPermissions(data = status) {
 }
 
 /** True while the app must show the permissions screen instead of everything else. */
-export const permissionsGateOpen = () => isNative && missingPermissions().length > 0;
+let reviewing = false;
+export function reviewPermissions(open) { reviewing = open; }
+export const permissionsGateOpen = () => isNative && reviewing;
 
 function accept(next) {
   const before = permissionsGateOpen();
   const previous = JSON.stringify(status);
   status = { ...next };
   delete status.settingsOpened;
+  if (before && !missingPermissions().length) reviewing = false;
   if (JSON.stringify(status) !== previous || before !== permissionsGateOpen()) listeners.forEach((callback) => callback(status, before));
 }
 
@@ -128,6 +131,7 @@ export function renderPermissionsGate(data = status) {
       })
       .join("")}</ol>
     ${next ? `<button type="button" class="button primary wide gate-next" data-action="grant-permission" data-kind="${next.id}">${escapeHTML(next.button)}</button>` : ""}
+    <button class="button secondary wide" data-action="close-permissions">Volver a la app</button>
     <p class="field-hint">Si Android ya no muestra la pregunta, se abren los ajustes de Evento X: activalo ahí y volvé.</p>
   </section>`;
 }

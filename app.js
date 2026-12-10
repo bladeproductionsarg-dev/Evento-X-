@@ -73,7 +73,8 @@ import { playStreakMoment, streakMomentOpen } from "./streak-moment.js";
 import { animateTally, holdTally } from "./tally.js";
 import { createStreakController } from "./streak-controller.js";
 import { enableTabSwipe, fingerDown } from "./swipe-tabs.js";
-import { permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
+import { openSession, openCalendar, showExerciseHistory } from "./activity-history.js";
+import { reviewPermissions, permissionsGateOpen, renderPermissionsGate, requestPermission, watchPermissions } from "./permissions.js";
 import { WEEKDAYS, streakStats, attendanceReason, dateKey, clock, pendingCelebration, markCelebrated } from "./streak.js";
 
 const paths = {
@@ -107,17 +108,12 @@ const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 const number = (value) =>
   new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
-const APP_VERSION = "0.8.0";
+const APP_VERSION = "0.9.0";
 const main = document.querySelector("main");
 const SEEN_KEY = "evento-x:last-seen";
 let storageAvailable = true;
-let state;
-try {
-  state = readState(await readSavedState(STORAGE_KEY));
-} catch {
-  state = newState();
-  storageAvailable = false;
-}
+const stateAtStartup = await readSavedState(STORAGE_KEY);
+let state = readState(stateAtStartup);
 let period = "Mes";
 let toastTimeout;
 let timerEnd = state.active?.restEndsAt || null;
@@ -250,6 +246,23 @@ const equipment = () =>
 // 0.7.2 (Felipe): one card per exercise. Mark it done with the top weight and its reps: no set-by-set logging.
 // Beating the personal best shows the «Nuevo récord» emblem on the card.
 let recordFlash = -1;
+function viewSavedSession(session) {
+  if (!session) return;
+  openSession(session, state.sessions, async records => {
+    const previous = { records: session.records, volume: session.volume, editedAt: session.editedAt };
+    session.editedAt = Date.now();
+    session.records = records;
+    session.volume = records.reduce((sum, r) => sum + r.kg * r.reps, 0);
+    if (!await persist()) {
+      Object.assign(session, previous);
+      return false;
+    }
+    render();
+    toast("Sesión corregida.");
+    return true;
+  });
+}
+
 function renderWorkout() {
   if (!state.active) return renderRoutines();
   const workout = state.active;
@@ -267,9 +280,9 @@ function renderWorkout() {
       const plan = `${exercise.sets} × ${exercise.reps}${exercise.replaces ? ` · <span class="swap-note">Hoy en lugar de ${html(exercise.replaces)}</span>` : ""}`;
       const bestLine = best ? `Tu récord: ${formatKg(best.kg)} kg × ${best.reps}` : "Primera vez: lo que marques hoy es tu referencia";
       if (top)
-        return `<article class="lift-card is-done ${record ? "is-record" : ""} ${record && recordFlash === i ? "record-new" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true">${icon("check")}</span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small></div></div><div class="lift-result"><strong>${formatKg(top.kg ?? 0)} kg × ${top.reps}</strong>${record ? `<span class="record-badge" role="status"><img src="./assets/emblema.webp" alt="" aria-hidden="true"/>Nuevo récord</span>` : `<small class="muted">${html(bestLine)}</small>`}<button class="button text" data-action="unmark-exercise" data-index="${i}" aria-label="Corregir ${html(exercise.name)}">Corregir</button></div></article>`;
+        return `<article class="lift-card is-done ${record ? "is-record" : ""} ${record && recordFlash === i ? "record-new" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true">${icon("check")}</span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small><button class="button text" data-action="exercise-history" data-index="${i}">Últimas sesiones</button></div></div><div class="lift-result"><strong>${formatKg(top.kg ?? 0)} kg × ${top.reps}</strong>${record ? `<span class="record-badge" role="status"><img src="./assets/emblema.webp" alt="" aria-hidden="true"/>Nuevo récord</span>` : `<small class="muted">${html(bestLine)}</small>`}<button class="button text" data-action="unmark-exercise" data-index="${i}" aria-label="Corregir ${html(exercise.name)}">Corregir</button></div></article>`;
       const proposal = exerciseProposal(workout, i, state.sessions);
-      return `<article class="lift-card ${i === pending.exercise ? "is-next" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true"></span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small></div>${entry?.cue ? "" : ""}</div><p class="lift-best tiny">${html(bestLine)}</p><div class="lift-inputs"><label><span>Peso máximo</span><input class="lift-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${proposal.kg ?? ""}" placeholder="kg" aria-label="Peso máximo de ${html(exercise.name)} en kilogramos" data-field="kg"/><em>kg</em></label><label><span>Repeticiones</span><input class="lift-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${proposal.reps ?? ""}" aria-label="Repeticiones con ese peso en ${html(exercise.name)}" data-field="reps"/></label><button class="button primary lift-done" data-action="mark-exercise" data-index="${i}" aria-label="Marcar ${html(exercise.name)} como hecho">${icon("check")} Hecho</button></div><button class="button text lift-swap" data-action="swap-exercise" data-index="${i}">Reemplazar por hoy</button></article>`;
+      return `<article class="lift-card ${i === pending.exercise ? "is-next" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true"></span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small><button class="button text" data-action="exercise-history" data-index="${i}">Últimas sesiones</button></div>${entry?.cue ? "" : ""}</div><p class="lift-best tiny">${html(bestLine)}</p><div class="lift-inputs"><label><span>Peso máximo</span><input class="lift-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${proposal.kg ?? ""}" placeholder="kg" aria-label="Peso máximo de ${html(exercise.name)} en kilogramos" data-field="kg"/><em>kg</em></label><label><span>Repeticiones</span><input class="lift-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${proposal.reps ?? ""}" aria-label="Repeticiones con ese peso en ${html(exercise.name)}" data-field="reps"/></label><button class="button primary lift-done" data-action="mark-exercise" data-index="${i}" aria-label="Marcar ${html(exercise.name)} como hecho">${icon("check")} Hecho</button></div><button class="button text lift-swap" data-action="swap-exercise" data-index="${i}">Reemplazar por hoy</button></article>`;
     })
     .join("");
   return `<div class="workout-bar"><a href="#inicio" class="icon-button" aria-label="Volver al inicio">${icon("back")}</a><h1>Entrenamiento</h1><span class="workout-counter" data-testid="done-count">${done} / ${exercises.length}</span></div>${arrival}<span class="eyebrow">${html(routine.name)}</span><h2 class="exercise-heading">${done === exercises.length ? "¡Todo hecho!" : `${done} de ${exercises.length} ejercicios hechos`}</h2><p class="exercise-subtitle">Marcá cada ejercicio cuando lo termines, con el peso más alto que usaste y sus repeticiones.</p><div class="exercise-steps" aria-hidden="true">${exercises.map((_, i) => `<span class="exercise-step ${exerciseDone(workout, i) ? "completed" : i === pending.exercise ? "current" : ""}"></span>`).join("")}</div>
@@ -321,7 +334,7 @@ function chartData(sessions) {
 // Only real data: an empty account says so, the first session is the reference, later ones show concrete gains.
 function renderProgress() {
   if (!state.sessions.length)
-    return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1></div><section class="panel empty-state progress-empty" data-testid="progress-empty">${icon("chart")}<h2>Todavía no hay sesiones guardadas.</h2><p>Tu primera sesión queda como referencia. Desde la segunda, acá vas a ver mejoras concretas, por ejemplo «2 repeticiones más con 60 kg».</p><a href="#rutina" class="button secondary">Ir a mis rutinas</a></section>${actualNote()}`;
+    return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1><button class="button secondary" data-action="calendar">Calendario</button></div><section class="panel empty-state progress-empty" data-testid="progress-empty">${icon("chart")}<h2>Todavía no hay sesiones guardadas.</h2><p>Tu primera sesión queda como referencia. Desde la segunda, acá vas a ver mejoras concretas, por ejemplo «2 repeticiones más con 60 kg».</p><a href="#rutina" class="button secondary">Ir a mis rutinas</a></section>${actualNote()}`;
   const sessions = periodSessions(state.sessions, period);
   const records = sessions.flatMap((session) => session.records);
   const bestByExercise = new Map();
@@ -341,12 +354,12 @@ function renderProgress() {
   const gainsBlock = gains.length
     ? `<section><h2 class="section-heading">Mejoras recientes</h2><ul class="panel improvements progress-gains" data-testid="progress-gains">${gains.map((item) => `<li>${icon("up")}<span>${html(item.text)}<small>${new Date(item.at).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}</small></span></li>`).join("")}</ul></section>`
     : `<p class="panel progress-reference tiny" data-testid="progress-reference">${firstOnly ? "Tu primera sesión quedó como referencia. Cuando repitas esos ejercicios, acá aparecen las mejoras concretas." : "Sin marcas nuevas en tus últimas sesiones: repetir lo de la última vez también es constancia."}</p>`;
-  return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1></div>${gainsBlock}<div class="segmented" role="group" aria-label="Período del progreso">${["Semana", "Mes", "Año"].map((item) => `<button class="segment" data-action="period" data-period="${item}" aria-pressed="${period === item}">${item}</button>`).join("")}</div><section class="panel volume-panel" aria-label="Volumen de entrenamiento"><span class="label">Volumen del período</span><div class="big-metric"><strong>${number(volume)}</strong><span class="unit">kg</span></div><p class="metric-caption">peso × repeticiones</p>${chart(data.values, data.labels, false)}</section><div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("dumbbell")} Entrenamientos</div><strong class="stat-number">${sessions.length}</strong><span class="stat-caption">en este período</span></section><section class="panel stat"><div class="stat-label">${icon("trophy")} Ejercicios</div><strong class="stat-number">${bestByExercise.size}</strong><span class="stat-caption">con series registradas</span></section></div><section><h2 class="section-heading">Mayor carga registrada</h2>${best ? `<div class="panel record"><div class="exercise-glyph">${icon("dumbbell")}</div><div><h3>${html(best.exercise)}</h3><strong>${number(best.kg)} kg</strong><p>${best.reps} repeticiones · en este período</p></div></div>` : `<div class="panel empty-state">${icon("chart")}<h3>Sin sesiones en este período.</h3><p>Elegí otro período o completá una sesión.</p></div>`}</section><section class="history-list"><h2 class="section-heading">Sesiones recientes</h2>${
+  return `<div class="screen-title-row"><h1 class="page-heading">Tu progreso</h1><button class="button secondary" data-action="calendar">Calendario</button></div>${gainsBlock}<div class="segmented" role="group" aria-label="Período del progreso">${["Semana", "Mes", "Año"].map((item) => `<button class="segment" data-action="period" data-period="${item}" aria-pressed="${period === item}">${item}</button>`).join("")}</div><section class="panel volume-panel" aria-label="Volumen de entrenamiento"><span class="label">Volumen del período</span><div class="big-metric"><strong>${number(volume)}</strong><span class="unit">kg</span></div><p class="metric-caption">peso × repeticiones</p>${chart(data.values, data.labels, false)}</section><div class="stats-grid"><section class="panel stat"><div class="stat-label">${icon("dumbbell")} Entrenamientos</div><strong class="stat-number">${sessions.length}</strong><span class="stat-caption">en este período</span></section><section class="panel stat"><div class="stat-label">${icon("trophy")} Ejercicios</div><strong class="stat-number">${bestByExercise.size}</strong><span class="stat-caption">con series registradas</span></section></div><section><h2 class="section-heading">Mayor carga registrada</h2>${best ? `<div class="panel record"><div class="exercise-glyph">${icon("dumbbell")}</div><div><h3>${html(best.exercise)}</h3><strong>${number(best.kg)} kg</strong><p>${best.reps} repeticiones · en este período</p></div></div>` : `<div class="panel empty-state">${icon("chart")}<h3>Sin sesiones en este período.</h3><p>Elegí otro período o completá una sesión.</p></div>`}</section><section class="history-list"><h2 class="section-heading">Sesiones recientes</h2>${
     sessions.length
       ? [...sessions]
           .sort((a, b) => b.finishedAt - a.finishedAt)
           .slice(0, 5)
-          .map((session) => `<div class="history-row"><div>${html(session.routineName ?? "Entrenamiento")}<p>${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${session.duration} min · ${exerciseCount(session)}</p></div><strong>${number(session.volume)} kg</strong></div>`)
+          .map((session) => `<button class="history-row" data-action="session-detail" data-id="${html(session.id)}"><div>${html(session.routineName ?? "Entrenamiento")}<p>${new Date(session.finishedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })} · ${session.duration} min · ${exerciseCount(session)}</p></div><strong>${number(session.volume)} kg</strong></button>`)
           .join("")
       : '<p class="profile-note">Todavía no hay sesiones en este período.</p>'
   }</section>${actualNote()}`;
@@ -356,7 +369,7 @@ function renderProfile() {
   const platformRow = isNative
     ? `<div class="setting-row setting-static">${icon("check")}<div><strong>Evento X para Android</strong><p>Instalada en tu teléfono. Lista para entrenar sin conexión.</p></div></div>`
     : `<a class="setting-row" href="https://github.com/bladeproductionsarg-dev/Evento-X-/releases" target="_blank" rel="noopener noreferrer">${icon("download")}<div><strong>Descargar para Android</strong><p>Instalá Evento X desde el APK de la última versión.</p></div>${icon("chevron")}</a>`;
-  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>Evento X · personal</p></section><div class="settings"><button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La estrella. El golpe. Tu punto de partida.</p></div>${icon("play")}</button><a class="setting-row" href="#pasos">${icon("up")}<div><strong>Pasos y widget</strong><p>Health Connect y el widget «Pasos de hoy».</p></div>${icon("chevron")}</a><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app. Las actualizaciones lo conservan." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="export">${icon("download")}<div><strong>Exportar mis datos</strong><p>Guardá una copia para cambiar de teléfono o tener un respaldo.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="import">${icon("upload")}<div><strong>Importar una copia</strong><p>Sumá tus registros desde un archivo de Evento X.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar rutinas, sesiones y racha de este teléfono.</p></div>${icon("chevron")}</button></div><p class="profile-note">La intro respeta la opción de reducir movimiento de tu teléfono y no se repite cuando volvés de otra app entre series.</p><p class="version-label">Evento X · versión ${APP_VERSION}</p>`;
+  return `<section class="profile-hero"><div class="profile-emblem"><span class="x-mark" aria-hidden="true"></span></div><h1>Tu espacio. Tus reglas.</h1><p>Evento X · personal</p></section><div class="settings">${isNative ? '<button class="setting-row" data-action="show-permissions">Permisos de la app</button>' : ""}<button class="setting-row" data-action="replay">${icon("spark")}<div><strong>Volver a ver la intro</strong><p>La estrella. El golpe. Tu punto de partida.</p></div>${icon("play")}</button><a class="setting-row" href="#pasos">${icon("up")}<div><strong>Pasos y widget</strong><p>Health Connect y el widget «Pasos de hoy».</p></div>${icon("chevron")}</a><div class="setting-row setting-static">${icon("shield")}<div><strong>Tu progreso se queda con vos</strong><p>${storageAvailable ? (isNative ? "Guardado en el almacenamiento de la app. Las actualizaciones lo conservan." : "Los registros se guardan en este navegador.") : "No se pueden guardar los registros en este dispositivo."}</p></div></div>${platformRow}<button class="setting-row" data-action="export">${icon("download")}<div><strong>Exportar mis datos</strong><p>Guardá una copia para cambiar de teléfono o tener un respaldo.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="import">${icon("upload")}<div><strong>Importar una copia</strong><p>Sumá tus registros desde un archivo de Evento X.</p></div>${icon("chevron")}</button><button class="setting-row" data-action="reset">${icon("replay")}<div><strong>Reiniciar esta versión</strong><p>Borrar rutinas, sesiones y racha de este teléfono.</p></div>${icon("chevron")}</button></div><p class="profile-note">La intro respeta la opción de reducir movimiento de tu teléfono y no se repite cuando volvés de otra app entre series.</p><p class="version-label">Evento X · versión ${APP_VERSION}</p>`;
 }
 
 const tabs = [
@@ -804,6 +817,14 @@ main.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button || button.disabled) return;
   const action = button.dataset.action;
+  if (action === "show-permissions" || action === "close-permissions") {
+    reviewPermissions(action === "show-permissions");
+    render({ focus: true });
+    return;
+  }
+  if (action === "calendar") return openCalendar(state, viewSavedSession);
+  if (action === "session-detail") return viewSavedSession(state.sessions.find(s => s.id === button.dataset.id));
+  if (action === "exercise-history") return showExerciseHistory(state.sessions, state.active.routine.exercises[Number(button.dataset.index)]);
   if (action === "grant-permission") {
     button.disabled = true;
     try {
@@ -1090,6 +1111,7 @@ if (resumeSession) {
   if (!location.hash || location.hash === "#inicio") location.replace("#rutina");
 }
 render();
+document.querySelector('#boot')?.remove();
 if (shouldPlayIntro()) void playIntro();
 else document.querySelector("#splash").hidden = true;
 recoverSession();

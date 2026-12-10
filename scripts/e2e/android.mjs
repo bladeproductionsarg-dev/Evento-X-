@@ -283,10 +283,12 @@ await step("1-rutina", "flujo completo", async () => {
   const introAt = await page.evaluate(() => window.__eventoX?.intro ?? null);
   check("5-animaciones", "arranque en frío: se reproduce la intro (una sola presentación)", Boolean(introAt));
   await page.locator(".moment").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-  // A fresh install: the permissions screen first, with every item and no navigation.
+  await page.locator('.bottom-nav').waitFor();
+  await page.evaluate(() => (location.hash = 'perfil'));
+  await page.getByRole('button', {name:'Permisos de la app'}).click();
   await gate(page).waitFor({ timeout: 10000 });
   const items = await page.locator(".gate-item").count();
-  check("6-permisos", "instalación nueva: pantalla de permisos obligatoria antes de usar la app", items >= 6 && (await page.locator(".bottom-nav").isHidden()), `${items} permisos`);
+  check("6-permisos", "instalación nueva: permisos accesibles desde Perfil", items >= 6 && (await page.locator(".bottom-nav").isHidden()), `${items} permisos`);
   await screenshot("permisos-obligatorios");
   // The first one through Android's real dialog: «Permitir ubicación» → «Mientras la app está en uso».
   await gate(page).locator(".gate-next").click();

@@ -158,5 +158,5 @@ export function renderHomeScreen(state, icon, { gym = {}, native = false, now = 
   // Rest day: steps first, then the next routine. Gym day or a session in course: what to do comes first.
   const ring = activityRing(state, now);
   const ordered = ["active", "training"].includes(mode) ? `${top}${ring}` : `${ring}${top}`;
-  return `<div class="home-stack" data-mode="${mode}">${ordered}${arrived ? "" : streakTile(state.streak, reason)}${setup}</div>`;
+  return `<div class="home-stack" data-mode="${mode}">${ordered}${arrived || setup ? "" : streakTile(state.streak, reason)}${setup}</div>`;
 }

@@ -79,7 +79,7 @@ export async function playStreakSaved({ count }) {
         <span class="ss-crack-box" style="--ss-mask:url(${src})"><svg class="ss-crack" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${CRACK.map(([x, y]) => `${x},${y}`).join(" ")}" pathLength="1"/></svg></span>
       </div>
       <p class="ss-text">${letters}</p>
-      <div class="ss-caption"><strong>Racha guardada</strong><span>Tu racha sigue: ${count} ${count === 1 ? "día" : "días"}</span></div>
+      <div class="ss-caption"><strong>Falta cubierta</strong><span>Tu racha sigue: ${count} ${count === 1 ? "día" : "días"}</span></div>
     </div>`;
   document.body.append(root);
   let stopped = false;

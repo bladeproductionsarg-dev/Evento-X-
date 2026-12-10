@@ -85,7 +85,7 @@ export function dailySteps(count, now = new Date()) {
     date.setDate(date.getDate() - (count - 1 - i));
     const key = dayKey(date);
     let value = history[key] ?? seen[key] ?? null;
-    if (key === today && ["ready", "empty"].includes(result.status) && result.day === today) value = Number(result.count ?? 0);
+    if (key === result.day && ["ready", "empty"].includes(result.status)) value = Number(result.count ?? 0);
     return { key, date, count: value, today: key === today };
   });
 }
@@ -190,7 +190,8 @@ function liveChip(data = result) {
 
 // Invitation to the live count, in context: only where the phone has the sensor and it is not allowed yet.
 function liveCard() {
-  return ""; // 0.7.1+: «Actividad física» is asked on the permissions screen when the app opens.
+  if (!result.sensor || result.motionGranted) return "";
+  return '<button class="button secondary wide" data-action="steps-live">Activar pasos en vivo</button>';
 }
 
 export function renderStepsScreen() {
