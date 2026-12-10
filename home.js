@@ -138,7 +138,7 @@ export function homeHeader(now = new Date()) {
   return `<div class="home-greeting"><span>${html(date.charAt(0).toUpperCase() + date.slice(1))}</span><strong>${greeting(now)}</strong></div>`;
 }
 
-export function renderHomeScreen(state, icon, { gym = {}, native = false, now = new Date() } = {}) {
+export function renderHomeScreen(state, icon, { gym = {}, native = false, now = new Date(), activityPlaceholder = null } = {}) {
   const mode = homeMode(state, now);
   const reason = attendanceReason(state.streak, gym, { native, now });
   // Arrived today (and not finished yet): the arrival card replaces both the hero and the streak tile.
@@ -156,7 +156,7 @@ export function renderHomeScreen(state, icon, { gym = {}, native = false, now = 
     ? ""
     : `<section class="panel setup-hint"><p class="muted tiny">Elegí tus días de gimnasio y guardá su ubicación: la racha suma sola cuando llegás.</p><a href="#racha" class="button secondary wide">Configurar mi racha</a></section>`;
   // Rest day: steps first, then the next routine. Gym day or a session in course: what to do comes first.
-  const ring = activityRing(state, now);
+  const ring = activityPlaceholder ?? activityRing(state, now);
   const ordered = ["active", "training"].includes(mode) ? `${top}${ring}` : `${ring}${top}`;
   return `<div class="home-stack" data-mode="${mode}">${ordered}${arrived || setup ? "" : streakTile(state.streak, reason)}${setup}</div>`;
 }

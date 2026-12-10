@@ -521,3 +521,10 @@ button.history-row { width:100%; text-align:left; background:transparent }
 .month-grid i,.calendar-legend i { width:6px; height:6px; border-radius:50%; display:inline-block }
 .calendar-legend { font-size:12px; gap:6px }
 .mark-asistencia { background:#bd88ff }.mark-sesión { background:#fff }.mark-pasos { background:#5eded3 }
+
+.home-loading { min-height:13rem; display:grid; place-content:center; justify-items:center; gap:1rem; color:#d1c5df }
+.home-loading i { width:3rem; aspect-ratio:1; border-radius:50%; border:2px solid #826299; box-shadow:0 0 1rem #9d66e126 }
+@media (prefers-reduced-motion:no-preference) {
+  .home-loading i { animation:home-activity-pulse 1.4s ease-in-out infinite alternate }
+  @keyframes home-activity-pulse { to { opacity:.5; transform:scale(.92) } }
+}

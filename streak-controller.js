@@ -273,7 +273,7 @@ export function createStreakController({
     });
     void listenForVisits(accept).catch(() => {});
     void takeSharedPlace((text) => sharedPlace(text, () => (window.location.hash = "#racha"))).catch(() => {});
-    void refresh({ auto: true });
+    const initialRefresh = refresh({ auto: true });
     setInterval(() => {
       if (document.visibilityState !== "visible") return;
       if (dateKey() !== lastDay) {
@@ -282,6 +282,7 @@ export function createStreakController({
       }
       void refresh({ auto: true });
     }, 60000);
+    return initialRefresh;
   }
   return {
     get status() {

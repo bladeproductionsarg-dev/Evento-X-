@@ -108,11 +108,28 @@ const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 const number = (value) =>
   new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
-const APP_VERSION = "0.9.0";
+const APP_VERSION = "0.9.1";
 const main = document.querySelector("main");
 const SEEN_KEY = "evento-x:last-seen";
 let storageAvailable = true;
-const stateAtStartup = await readSavedState(STORAGE_KEY);
+if (shouldPlayIntro()) void playIntro();
+else document.querySelector("#splash").hidden = true;
+let homeLoading = true;
+const homePlaceholder = main.innerHTML;
+async function loadInitialState() {
+  let timeout;
+  try {
+    return await Promise.race([
+      readSavedState(STORAGE_KEY),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Tiempo de lectura agotado")), 12000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+const stateAtStartup = await loadInitialState();
 let state = readState(stateAtStartup);
 let period = "Mes";
 let toastTimeout;
@@ -436,7 +453,7 @@ function render({ focus = false } = {}) {
   const route = currentRoute();
   const gym = streakController.status;
   const screens = {
-    inicio: () => renderHomeScreen(state, icon, { gym, native: isNative }),
+    inicio: () => renderHomeScreen(state, icon, { gym, native: isNative, activityPlaceholder: homeLoading ? homePlaceholder : null }),
     rutina: renderWorkout,
     progreso: renderProgress,
     perfil: renderProfile,
@@ -1111,9 +1128,7 @@ if (resumeSession) {
   if (!location.hash || location.hash === "#inicio") location.replace("#rutina");
 }
 render();
-document.querySelector('#boot')?.remove();
-if (shouldPlayIntro()) void playIntro();
-else document.querySelector("#splash").hidden = true;
+
 recoverSession();
 markSeen();
 setInterval(markSeen, 60000);
@@ -1223,7 +1238,7 @@ document.addEventListener("visibilitychange", () => !document.hidden && setTimeo
 launchRoute(goTo)
   .then((route) => route && goTo(route))
   .catch(() => {});
-streakController.init();
+const initialGym = streakController.init();
 // Swipe left or right to go to the next or previous section (not over the permissions screen or a dialog).
 enableTabSwipe({
   main,
@@ -1245,7 +1260,18 @@ void watchPermissions((_, wasOpen) => {
     void streakController.refresh({ auto: true, force: true });
   }
 }).catch(() => {});
-void refreshSteps().then(syncStepsVisibility);
+// Keep the gym and steps bridges off the navigation path. A slow GPS fix can
+// update the visible card later, after the saved activity has been displayed.
+function revealHomeActivity() {
+  if (!homeLoading) return;
+  homeLoading = false;
+  if (currentRoute() === "inicio" && !permissionsGateOpen()) redrawKeepingPlace();
+}
+const homeFallback = setTimeout(revealHomeActivity, 2500);
+void Promise.allSettled([initialGym, refreshSteps().then(syncStepsVisibility)]).then(() => {
+  clearTimeout(homeFallback);
+  revealHomeActivity();
+});
 setTimeout(celebrateAttendance, 600);
 // While visible: the sensor moves the number with each step; Health Connect is reconciled every 15 s (today only,
 // never the history), with no button to press. A new day is noticed (yesterday's number is never today's).

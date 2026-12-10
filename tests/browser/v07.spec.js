@@ -349,8 +349,25 @@ test("a failed startup offers retry and keeps the saved session", async ({ page 
     }
   });
   await open(page, seeded(), "progreso");
-  await expect(page.locator("#boot")).toContainText("No se pudo abrir");
+  await expect(page.locator("main [role=alert]")).toContainText("No se pudo abrir");
   await page.getByRole("button",{name:"Reintentar"}).click();
   await expect(page.getByRole("heading",{name:"Tu progreso"})).toBeVisible();
-  await expect(page.locator("#boot")).toHaveCount(0);
+  await expect(page.locator("main [role=alert]")).toHaveCount(0);
+});
+
+test("slow gym lookup only loads the activity card and keeps navigation usable", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("evento-x:gym", JSON.stringify({ gym: { name:"Mi gimnasio", latitude:0, longitude:0, radius:150 } }));
+    Object.defineProperty(navigator.geolocation, "getCurrentPosition", { value: () => {} });
+  });
+  const state = seeded();
+  state.streak.attendance = [];
+  await open(page, state);
+  await expect(page.locator("main .home-loading")).toBeVisible();
+  await expect(page.locator("#boot, progress")).toHaveCount(0);
+  await page.locator('.bottom-nav a[href="#progreso"]').click();
+  await expect(page.getByRole("heading", { name:"Tu progreso" })).toBeVisible();
+  await page.clock.runFor(3000);
+  await page.locator('.bottom-nav a[href="#inicio"]').click();
+  await expect(page.locator("#steps-card")).toBeVisible();
 });
