@@ -1,10 +1,10 @@
 // 0.7.8 (Felipe): «Racha guardada». A missed gym day does not break the streak when a saved streak covers it,
-// and this is its moment: the emblem of your fire cracks and splits in two, the screen holds its breath while
-// «But it refused.» is typed out, and the halves slam back together with a flash. The reference is the
-// scene Felipe sent; the look is Evento X's own (its fire, its colours, its type).
+// and this is its moment: the emblem of your fire breaks at once down the middle and its halves part, «But it
+// refused.» is typed out, and the halves come back together with a flash. The reference and its sound are the
+// clip Felipe sent; the look is Evento X's own (its fire, its colours, its type).
 // Only transform and opacity move (the compositor plays it even while the app is busy). With «Reducir
 // movimiento» it is a still card. It never blocks the app: no pointer events, and it leaves by itself.
-import { crack, blip, thump, chime } from "./sfx.js";
+
 import { flameLevel } from "./streak.js";
 
 const TEXT = "But it refused.";
@@ -23,7 +23,30 @@ export function closeStreakSaved() {
 }
 
 /** The timeline, in ms from the start (also read by the tests). */
-export const SAVED_TIMING = { crack: 600, crackLength: 1150, split: 1850, type: 2550, perLetter: 72, rejoin: 4150, caption: 4450, leave: 6400, end: 6900 };
+export const SAVED_TIMING = { split: 700, type: 1500, perLetter: 72, rejoin: 4000, caption: 4300, leave: 6000, end: 6500 };
+
+// The sound of Felipe's reference (the same short tone when it breaks and when it comes back together).
+const SOUND = "./assets/racha/guardada.m4a";
+let audio = null;
+async function prepareSound() {
+  try {
+    audio ??= { ctx: new AudioContext(), buffer: null };
+    if (!audio.buffer) audio.buffer = await audio.ctx.decodeAudioData(await (await fetch(SOUND)).arrayBuffer());
+    await Promise.race([audio.ctx.resume(), wait(200)]);
+    return audio.ctx.state === "running" ? audio : null;
+  } catch {
+    return null;
+  }
+}
+// Plays the tone `at` ms after `start` (performance.now()), on the audio clock.
+function tone(sound, start, at) {
+  if (!sound) return;
+  const { ctx, buffer } = sound;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start(ctx.currentTime + Math.max(0, (start + at - performance.now()) / 1000));
+}
 
 /** Plays «Racha guardada» for a streak of `count` days. Resolves when it is gone. */
 export async function playStreakSaved({ count }) {
@@ -82,50 +105,46 @@ export async function playStreakSaved({ count }) {
   const left = $(".ss-left");
   const right = $(".ss-right");
   const box = $(".ss-emblem");
-  // 1. The dark falls and the fire is there, dimmed: something is wrong.
+  const start = performance.now();
+  void prepareSound().then((sound) => {
+    if (stopped) return;
+    tone(sound, start, T.split);
+    tone(sound, start, T.rejoin);
+    if (sound) setTimeout(() => void sound.ctx.suspend().catch(() => {}), T.end + 200);
+  });
+  // 1. The dark falls and the fire is there.
   $(".ss-shade").animate([{ opacity: 0 }, { opacity: 1 }], at(0, 420, { easing: ease.out }));
   box.animate([{ opacity: 0, transform: "scale(.86)" }, { opacity: 1, transform: "scale(1)" }], at(80, 520, { easing: ease.out }));
-  $(".ss-aura").animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.4 }, { opacity: 0.18 }], at(80, 1300));
-  // 2. It cracks, slowly: the emblem shudders and a line of light runs down it (only inside the emblem).
-  $(".ss-crack").animate([{ opacity: 0.9, transform: "scaleY(0)" }, { opacity: 1, transform: "scaleY(.35)", offset: 0.3 }, { opacity: 1, transform: "scaleY(.45)", offset: 0.55 }, { opacity: 1, transform: "scaleY(1)" }], at(T.crack, T.crackLength, { easing: "cubic-bezier(.4,0,.6,1)" }));
-  box.animate(
-    [0, -2, 2, -1.5, 1.5, -3, 3, -2, 2, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
-    { delay: T.crack, duration: T.crackLength + 100, easing: "linear", composite: "add" },
-  );
-  crack(T.crack / 1000);
-  crack((T.crack + T.crackLength * 0.55) / 1000);
-  crack((T.split - 60) / 1000);
-  // 3. It splits in place: the two halves part a little, like a broken heart, and stay there trembling.
+  $(".ss-aura").animate([{ opacity: 0 }, { opacity: 0.4 }], at(80, 520));
+  // 2. It breaks at once, down the middle: the two halves part sideways, straight, and stay there.
   const apart = (side) => [
-    { transform: "translateX(0) rotate(0)" },
-    { transform: `translateX(${side * 8}%) rotate(${side * 3}deg)`, offset: 0.08 },
-    { transform: `translateX(${side * 6.5}%) rotate(${side * 2.4}deg)`, offset: 0.14 },
-    ...[0.3, 0.45, 0.6, 0.75, 0.9].map((offset, i) => ({ transform: `translateX(${side * (i % 2 ? 6.2 : 7)}%) rotate(${side * (i % 2 ? 2.2 : 2.6)}deg)`, offset })),
-    { transform: `translateX(${side * 6.8}%) rotate(${side * 2.5}deg)` },
+    { transform: "translateX(0)" },
+    { transform: `translateX(${side * 11}%)`, offset: 0.035 },
+    { transform: `translateX(${side * 9}%)`, offset: 0.07 },
+    ...[0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map((offset, i) => ({ transform: `translateX(${side * (i % 2 ? 8.6 : 9.2)}%)`, offset })),
+    { transform: `translateX(${side * 9}%)` },
   ];
   const holdFor = T.rejoin - T.split;
   left.animate(apart(-1), at(T.split, holdFor, { easing: "linear" }));
   right.animate(apart(1), at(T.split, holdFor, { easing: "linear" }));
-  $(".ss-crack").animate([{ opacity: 1 }, { opacity: 0 }], at(T.split, 160));
-  $(".ss-aura").animate([{ opacity: 0.18 }, { opacity: 0.05 }], at(T.split, 400));
-  thump(T.split / 1000);
-  // 4. «But it refused.», one letter at a time, each with its tick.
+  $(".ss-crack").animate([{ opacity: 1, transform: "scaleY(1)" }, { opacity: 0 }], at(T.split, 220, { easing: "ease-out" }));
+  $(".ss-aura").animate([{ opacity: 0.4 }, { opacity: 0.06 }], at(T.split, 300));
+  box.animate([0, -4, 4, -2, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { delay: T.split, duration: 260, easing: "linear", composite: "add" });
+  // 3. «But it refused.», one letter at a time.
   [...root.querySelectorAll(".ss-text span")].forEach((letter, i) => {
     const delay = T.type + i * T.perLetter + (i >= 3 ? 60 : 0) + (i >= 6 ? 60 : 0);
-    letter.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], at(delay, 90));
-    if (TEXT[i] !== " ") blip(delay / 1000, i);
+    letter.animate([{ opacity: 0 }, { opacity: 1 }], at(delay, 40));
   });
-  // 5. It refused: the halves slam back together, a flash, a ring, sparks; the crack shines and heals.
-  const snap = 200;
-  const close = (side) => [{ transform: `translateX(${side * 6.8}%) rotate(${side * 2.5}deg)` }, { transform: "translateX(0) rotate(0)" }];
+  // 4. It refused: the halves come back together at once, with a flash and a ring.
+  const snap = 140;
+  const close = (side) => [{ transform: `translateX(${side * 9}%)` }, { transform: "translateX(0)" }];
   left.animate(close(-1), { delay: T.rejoin, duration: snap, easing: ease.in, fill: "forwards" });
   right.animate(close(1), { delay: T.rejoin, duration: snap, easing: ease.in, fill: "forwards" });
   const hit = T.rejoin + snap;
   $(".ss-flash").animate([{ opacity: 0 }, { opacity: 0.92, offset: 0.08 }, { opacity: 0 }], at(hit, 700, { easing: "ease-out" }));
-  $(".ss-crack").animate([{ opacity: 0, transform: "scaleY(1)" }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], at(hit, 900, { easing: "ease-out" }));
   $(".ss-wave").animate([{ opacity: 0.95, transform: "scale(.5)" }, { opacity: 0, transform: "scale(2.6)" }], at(hit, 900, { easing: ease.out }));
-  $(".ss-aura").animate([{ opacity: 0.05, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1.1)", offset: 0.2 }, { opacity: 0.6, transform: "scale(1)" }], at(hit, 1200, { easing: ease.out }));
-  box.animate([{ transform: "scale(1)" }, { transform: "scale(1.16)", offset: 0.18 }, { transform: "scale(1)" }], { delay: hit, duration: 600, easing: ease.out, composite: "add" });
+  $(".ss-aura").animate([{ opacity: 0.06, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1.1)", offset: 0.2 }, { opacity: 0.6, transform: "scale(1)" }], at(hit, 1200, { easing: ease.out }));
+  box.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)", offset: 0.18 }, { transform: "scale(1)" }], { delay: hit, duration: 600, easing: ease.out, composite: "add" });
   root.querySelectorAll(".ss-sparks i").forEach((spark, i) =>
     spark.animate(
       [{ opacity: 1, transform: `rotate(${SPARKS[i].angle}deg) translateY(0) scale(1)` }, { opacity: 0, transform: `rotate(${SPARKS[i].angle}deg) translateY(${-SPARKS[i].reach}px) scale(.3)` }],
@@ -133,8 +152,6 @@ export async function playStreakSaved({ count }) {
     ),
   );
   root.querySelector(".ss-text").animate([{ opacity: 1 }, { opacity: 0.55 }], at(hit + 300, 500));
-  thump(hit / 1000);
-  chime((hit + 120) / 1000);
   // 6. What it means.
   $(".ss-caption").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], at(T.caption, 520, { easing: ease.out }));
   // 7. Out.
