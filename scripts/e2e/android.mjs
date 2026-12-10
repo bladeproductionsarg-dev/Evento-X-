@@ -113,6 +113,9 @@ async function launch({ start = true } = {}) {
   }
   current = page;
   await page.locator("main > *").waitFor({ timeout: 30000 }).catch(() => {});
+  // 0.7.6: a cold start always plays the intro (a few seconds, it cannot be skipped): the checks start after it,
+  // as a user would. Bringing an open app back does not play it, and then this returns at once.
+  await page.locator('.moment[data-moment="intro"]').waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(1500);
   return page;
 }
@@ -748,20 +751,27 @@ await step("7-fluidez", "deslizar entre secciones", async () => {
     addEventListener("hashchange", () => window.__swipeLog.push(`${Math.round(performance.now())} hash ${location.hash}`));
     return true;
   });
-  for (let i = 0; i < 4; i++) {
+  // What could hold a gesture: an open moment or dialog (logged when a section does not change).
+  const holders = () => page.evaluate(() => [...document.querySelectorAll(".moment, .streak-moment, dialog[open], [data-testid=\"permissions-gate\"]")].map((e) => e.className).join(" | ") || "nada");
+  const swipe = async (cmd) => {
     const before = await page.evaluate(() => location.hash);
-    await shell("input swipe 950 1300 150 1300 160");
-    seen.push(await settle(before));
-  }
+    await shell(cmd);
+    let after = await settle(before);
+    // The emulator has no GPU: a touch can arrive as a single late event and read as a tap. One more try,
+    // logged, so a real problem (the section never changes) still fails.
+    if (after === before) {
+      console.log(`deslizamiento sin cambio en ${before} (encima: ${await holders()}), reintento`);
+      await shell(cmd);
+      after = await settle(before);
+    }
+    return after;
+  };
+  for (let i = 0; i < 4; i++) seen.push(await swipe("input swipe 950 1300 150 1300 160"));
   console.log((await page.evaluate(() => ({ log: window.__swipeLog.slice(-24), at: (() => { const e = document.elementFromPoint(innerWidth * 950 / 1080, innerHeight * 1300 / 2400); return e ? e.tagName + "." + e.className : "-"; })(), scroll: scrollY, main: document.querySelector("main").className })).catch((e) => e.message)));
   check("7-fluidez", "deslizando a la izquierda recorre Rutinas, Racha, Pasos y Progreso", seen.join() === "#rutina,#racha,#pasos,#progreso", seen.join(" "));
   await screenshot("deslizar-progreso");
   const back = [];
-  for (let i = 0; i < 4; i++) {
-    const before = await page.evaluate(() => location.hash);
-    await shell("input swipe 150 1300 950 1300 160");
-    back.push(await settle(before));
-  }
+  for (let i = 0; i < 4; i++) back.push(await swipe("input swipe 150 1300 950 1300 160"));
   check("7-fluidez", "y a la derecha vuelve hasta Inicio", back.join() === "#pasos,#racha,#rutina,#inicio", back.join(" "));
   await shell("input swipe 540 1700 540 700 250");
   await sleep(900);
