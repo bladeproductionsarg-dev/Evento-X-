@@ -221,13 +221,13 @@ if (OLD_APK) {
     await sleep(3000);
     await screenshot("0.6-antes-de-actualizar");
   }, 6);
-  await step("0-actualizacion", "datos de la 0.6.0 sobreviven a la 0.7", async () => {
+  await step("0-actualizacion", "datos de la 0.6.0 sobreviven a la 0.8", async () => {
     current?.close();
     current = null;
     const installed = adb(["install", "-r", NEW_APK], 180000);
-    check("0-actualizacion", "la 0.7 se instala encima de la 0.6.0 sin desinstalar", /Success/.test(installed), installed.split("\n").at(-1));
+    check("0-actualizacion", "la 0.8 se instala encima de la 0.6.0 sin desinstalar", /Success/.test(installed), installed.split("\n").at(-1));
     const version = await shell(`dumpsys package ${PKG} | grep versionName || true`);
-    check("0-actualizacion", "versión instalada 0.7.0", /0\.7\.0/.test(version), version.trim());
+    check("0-actualizacion", "versión instalada 0.8.0", /0\.8\.0/.test(version), version.trim());
     let page = await launch();
     // The 0.6.0 only had precise location: the 0.7.1 asks for the rest before showing anything else.
     await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
@@ -268,8 +268,8 @@ if (OLD_APK) {
   // The other journeys start from a clean install of 0.7, even if the update journey failed half-way.
   current?.close();
   current = null;
-  if (!/0\.7\.0/.test(await shell(`dumpsys package ${PKG} | grep versionName || true`))) {
-    console.log("la 0.7 no quedó instalada; la instalo para los demás recorridos");
+  if (!/0\.8\.0/.test(await shell(`dumpsys package ${PKG} | grep versionName || true`))) {
+    console.log("la 0.8 no quedó instalada; la instalo para los demás recorridos");
     console.log(adb(["install", "-r", NEW_APK], 180000).split("\n").at(-1));
   }
   await shell(`pm clear ${PKG}`);
