@@ -362,6 +362,11 @@ await step("1-rutina", "flujo completo", async () => {
   const savedText = await summary.textContent();
   const stored = await savedState();
   check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /2 ejercicios/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator('.moment:not([data-moment="intro"])').count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
+  // 0.7.7 (Felipe): Inicio marks the day as done, with the gym's emblem landing (and its sound) once.
+  const dayDone = await page.evaluate(() => { const card = document.querySelector('[data-testid="day-done"]'); return card ? { eyebrow: card.querySelector(".eyebrow")?.textContent, emblem: card.querySelector(".flame-done")?.className ?? "", played: Boolean(window.__eventoX?.dayDone) } : null; });
+  check("4-entrenamiento", "Inicio: «Día completado» con el emblema del gimnasio animado", dayDone?.eyebrow === "Día completado" && /flame-done/.test(dayDone.emblem) && dayDone.played, JSON.stringify(dayDone));
+  await sleep(1200);
+  await screenshot("dia-completado");
   await screenshot("resumen-entrenamiento-guardado");
   await page.evaluate(() => (location.hash = "progreso"));
   const history = await page.locator(".history-row").first().textContent();

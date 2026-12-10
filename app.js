@@ -65,6 +65,7 @@ import {
 } from "./steps.js";
 import { stepCelebrationDue, markStepCelebrated } from "./steps-streak.js";
 import { flame, renderStreak } from "./streak-ui.js";
+import { thump, chime } from "./sfx.js";
 import { renderHomeScreen, homeHeader } from "./home.js";
 import { playMoment, momentOpen, closeMoment } from "./moments.js";
 import { playStreakMoment, streakMomentOpen } from "./streak-moment.js";
@@ -444,7 +445,17 @@ function render({ focus = false } = {}) {
   lightArrival();
   playTally();
   // The summary of a session saved a moment ago enters with its gains (also on the re-render of the hash change).
+  // Counted from the first Inicio drawn after the save (on a slow phone that can come late), not from the save.
+  if (route === "inicio" && dayDonePending && main.querySelector(".mode-finished")) {
+    dayDonePending = false;
+    justSaved = Date.now();
+    // «Día completado»: the emblem lands with a deep hit and a chime, once per save (not on a re-render).
+    window.__eventoX = { ...(window.__eventoX ?? {}), dayDone: justSaved };
+    thump(0.12);
+    chime(0.42);
+  }
   if (route === "inicio" && Date.now() - justSaved < 1500) main.querySelector(".mode-finished")?.classList.add("just-saved");
+
   lastRendered = route;
   document.querySelector("#header-lead").innerHTML =
     route === "inicio"
@@ -542,6 +553,7 @@ function startWorkout(routineId) {
 // nothing is lost: the session stays open and a copy waits in this WebView until a retry works.
 const RECOVERY_KEY = "evento-x:sesion-sin-guardar";
 let justSaved = 0;
+let dayDonePending = false;
 async function completeSession(trigger = null) {
   storeInputs();
   const session = finishWorkout(state.active);
@@ -576,7 +588,7 @@ async function completeSession(trigger = null) {
     button.innerHTML = `${icon("check")} Sesión guardada`;
     await new Promise((resolve) => setTimeout(resolve, motionAllowed.matches ? 650 : 250));
   }
-  justSaved = Date.now();
+  dayDonePending = true;
   location.hash = "inicio";
   if (currentRoute() === "inicio") render();
 }

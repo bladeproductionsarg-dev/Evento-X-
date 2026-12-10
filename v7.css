@@ -434,3 +434,32 @@ main.is-swiping { will-change: transform, opacity; }
 .tally.is-empty .tally-emblem { opacity: 0.6; }
 .ring-center .tally-badge { margin: 0; position: absolute; left: 50%; top: -20px; transform: translateX(-50%); white-space: nowrap; font: 800 10px/1 Manrope, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; padding: 4px 8px; border-radius: 999px; background: linear-gradient(90deg, #a855f7, #ff6ad5); box-shadow: 0 0 14px rgba(255, 106, 213, 0.6); opacity: 0; }
 .activity-ring .ring-number { font-size: clamp(34px, 11vw, 44px); }
+
+/* 0.7.7: «Día completado» — the gym's emblem leads the summary of today's saved session. */
+.day-done-head { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+.day-done-head > div:last-child { display: grid; gap: 6px; justify-items: start; }
+.day-done-head .eyebrow { font-size: 15px; letter-spacing: .08em; color: #e9dcff; text-shadow: 0 0 14px #b57bff88; }
+.day-done-mark { position: relative; flex: none; width: 76px; height: 76px; display: grid; place-items: center; }
+.day-done-mark .flame-done { width: 76px; height: 76px; }
+.day-done-mark .done-ring { position: absolute; inset: 4px; border-radius: 50%; border: 2px solid #c79bff66; box-shadow: 0 0 18px #a46bff55, inset 0 0 14px #a46bff33; }
+.day-done-mark .done-burst { position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, #d9b8ff 0 12%, #a46bff66 30%, transparent 62%); opacity: 0; pointer-events: none; }
+.day-done-mark .done-check { position: absolute; right: -2px; bottom: -2px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #8ff3d9, #3fcfae); color: #0c1a16; box-shadow: 0 0 0 3px var(--panel, #15121f), 0 0 14px #5ee6c488; }
+.day-done-mark .done-check svg { width: 15px; height: 15px; stroke-width: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .day-done.just-saved .flame-done { animation: done-land 0.9s cubic-bezier(.2,.9,.25,1.15) 0.05s both; }
+  .day-done.just-saved .done-burst { animation: done-burst 0.9s ease-out 0.12s both; }
+  .day-done.just-saved .done-ring { animation: done-ring 1s cubic-bezier(.2,.8,.2,1) 0.12s both; }
+  .day-done.just-saved .done-check { animation: done-check 0.5s cubic-bezier(.3,1.6,.5,1) 0.55s both; }
+  .day-done.just-saved .day-done-head .eyebrow { animation: done-word 0.6s cubic-bezier(.2,.8,.2,1) 0.3s both; }
+  .day-done.just-saved .day-done-head .tag { animation: done-word 0.6s cubic-bezier(.2,.8,.2,1) 0.42s both; }
+}
+@keyframes done-land {
+  0% { transform: translateY(-46px) scale(.35) rotate(-160deg); opacity: 0; filter: brightness(2.4) blur(3px); }
+  55% { transform: translateY(0) scale(1.18) rotate(8deg); opacity: 1; filter: brightness(1.7) blur(0); }
+  72% { transform: scale(.94) rotate(-3deg); filter: brightness(1.2); }
+  100% { transform: none; opacity: 1; filter: none; }
+}
+@keyframes done-burst { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes done-ring { 0% { transform: scale(.4); opacity: 0; border-width: 6px; } 45% { opacity: 1; } 100% { transform: none; opacity: 1; border-width: 2px; } }
+@keyframes done-check { 0% { transform: scale(0) rotate(-45deg); } 100% { transform: none; } }
+@keyframes done-word { 0% { opacity: 0; transform: translateX(-14px); letter-spacing: .3em; } 100% { opacity: 1; transform: none; } }

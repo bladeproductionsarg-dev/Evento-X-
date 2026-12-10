@@ -47,7 +47,11 @@ function finishedHero(state, icon, now) {
   const records = sessionRecords(session, state.sessions);
   const better = improvements(session, state.sessions).filter((item) => !records.some((record) => record.exercise === item.exercise));
   const exercises = new Set(session.records.map((record) => record.ref ?? record.exercise)).size;
-  return `<section class="panel workout-hero mode-finished" aria-labelledby="today-title"><div class="hero-top"><span class="eyebrow">Sesión terminada</span><span class="tag">${icon("check")} Guardada</span></div>
+  // 0.7.7 (Felipe): the day is done. The gym's emblem (the fire of the current streak; the Evento X emblem
+  // before the first attendance) leads the card, and it lands with its animation right after saving.
+  const days = streakStats(state.streak, now).current;
+  const emblem = days ? flame(days, "flame-done") : `<span class="streak-emblem flame-done" aria-hidden="true"><img class="ember" src="./assets/emblema.webp" alt=""/></span>`;
+  return `<section class="panel workout-hero mode-finished day-done" data-testid="day-done" aria-labelledby="today-title"><div class="day-done-head"><div class="day-done-mark" aria-hidden="true"><i class="done-burst"></i><i class="done-ring"></i>${emblem}<span class="done-check">${icon("check")}</span></div><div><span class="eyebrow">Día completado</span><span class="tag">${icon("check")} Sesión guardada</span></div></div>
     <h2 id="today-title">${html(session.routineName ?? "Entrenamiento")}</h2>
     ${records.length ? `<ul class="session-records" aria-label="Nuevos récords">${records.map((item) => `<li><span class="record-badge"><img src="./assets/emblema.webp" alt="" aria-hidden="true"/>Nuevo récord</span> <span>${html(item.text)}</span></li>`).join("")}</ul>` : ""}
     ${better.length ? `<ul class="improvements saved-gains" aria-label="Lo que lograste hoy">${better.map((item) => `<li>${icon("up")} <span>${html(item.text)}</span></li>`).join("")}</ul>` : records.length ? "" : `<p class="saved-note">${comparableCount(session, state.sessions) ? "Sin marcas nuevas hoy: repetir lo de la última vez también es constancia." : "Primera vez con estos ejercicios: esta sesión queda como tu referencia."}</p>`}

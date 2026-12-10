@@ -87,3 +87,23 @@ export function chime(delay = 0) {
     tone.stop(at + i * 0.08 + 1);
   });
 }
+
+/** 0.7.7: a deep hit for «Día completado»: a low tone that falls, with a short burst of noise on top. */
+export function thump(delay = 0) {
+  const ac = audio();
+  if (!ac) return;
+  const at = ac.currentTime + delay;
+  const tone = ac.createOscillator();
+  tone.type = "sine";
+  tone.frequency.setValueAtTime(150, at);
+  tone.frequency.exponentialRampToValueAtTime(45, at + 0.35);
+  tone.connect(envelope(ac, at, 0.5, 0.005, 0.45)).connect(ac.destination);
+  tone.start(at);
+  tone.stop(at + 0.5);
+  const burst = noise(ac, 0.12);
+  const filter = ac.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 900;
+  burst.connect(filter).connect(envelope(ac, at, 0.18, 0.003, 0.1)).connect(ac.destination);
+  burst.start(at);
+}

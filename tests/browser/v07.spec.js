@@ -192,6 +192,29 @@ test("saving a workout: the summary follows the confirmed save; a failed save of
   expect(saved.active).toBeNull();
 });
 
+test("0.7.7: after saving, Inicio says «Día completado» with the gym's emblem landing once", async ({ page }) => {
+  await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
+  await page.getByRole("button", { name: "Empezar" }).first().click();
+  await page.getByRole("button", { name: "Marcar Press de banca como hecho" }).click();
+  await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
+  const done = page.getByTestId("day-done");
+  await expect(done).toBeVisible({ timeout: 3000 });
+  await expect(done).toHaveClass(/just-saved/);
+  await expect(done.locator(".eyebrow")).toHaveText("Día completado");
+  await expect(done).toContainText("Sesión guardada");
+  // The fire of the current streak (1 attendance: the first fire), not the generic app emblem.
+  await expect(done.locator(".flame-done")).toHaveClass(/level-1/);
+  const first = await page.evaluate(() => window.__eventoX?.dayDone ?? null);
+  expect(first).not.toBeNull();
+  // Going away and back shows the card without replaying the landing or its sound.
+  await page.evaluate(() => (location.hash = "racha"));
+  await page.waitForTimeout(1700);
+  await page.evaluate(() => (location.hash = "inicio"));
+  await expect(page.getByTestId("day-done")).toBeVisible();
+  await expect(page.getByTestId("day-done")).not.toHaveClass(/just-saved/);
+  expect(await page.evaluate(() => window.__eventoX?.dayDone)).toBe(first);
+});
+
 test("«Reemplazar por hoy» suggests the same group without the busy equipment and keeps the routine", async ({ page }) => {
   await open(page, seeded({ attendanceDays: 1, celebratedThrough: day(0) }), "rutina");
   await page.getByRole("button", { name: "Empezar" }).first().click();
