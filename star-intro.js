@@ -1,11 +1,18 @@
 // The intro: the star rises spinning, hits with a flash that follows the recorded sound, and the camera
-// zooms through it into Inicio. Timing comes from the audio clock when sound can play, otherwise from the
-// page clock (the same choreography, silent). Built from the intro Felipe designed (docs/animaciones.md).
+// zooms through it into Inicio. Built from the intro Felipe designed (docs/animaciones.md).
+//
+// 0.7.8 (Felipe's screen recording, «se traba»): the whole choreography is handed to the phone's compositor
+// up front, as Web Animations of transform and opacity only. Before, the star was moved frame by frame from
+// JavaScript while the app was starting (drawing Inicio, reading Health Connect, checking permissions), so
+// every busy moment froze it (0.3 s in the rise and 0.3 s at the hit on the Pixel). Now the app can be busy:
+// the compositor keeps drawing. The light that followed the sound is the same: the recording's loudness is
+// turned into keyframes before anything moves.
 
 const SOUND = "./assets/intro/golpe.m4a";
 const RISE = 1.12; // s, from below the screen to the centre
 const HIT = 1.0; // s, flash and glow after the impact
 const ZOOM = 0.62; // s, through the star into Inicio
+const STEP = 0.02; // s between the keyframes of the hit
 let cached = null;
 
 async function loadSound(ctx) {
@@ -31,11 +38,45 @@ async function loadSound(ctx) {
 
 const smooth = (x) => x * x * (3 - 2 * x);
 
+/** The rise: exact positions of the old frame-by-frame version, as keyframes. */
+export function riseFrames(travel, steps = 28) {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const remaining = 1 - i / steps;
+    const ease = remaining ** 3 * (10 - 15 * remaining + 6 * remaining ** 2);
+    const angle = -360 * smooth(remaining);
+    return { transform: `translateY(${(travel * ease).toFixed(1)}px) rotate(${angle.toFixed(2)}deg)`, offset: i / steps };
+  });
+}
+
+/** The hit: scale of the star and strength of its light, from the impact and the sound's loudness. */
+export function hitFrames(sound) {
+  const scale = [];
+  const light = [];
+  let glow = 0;
+  let last = 0;
+  const steps = Math.round(HIT / STEP);
+  for (let i = 0; i <= steps; i++) {
+    const t = i * STEP;
+    const sample = sound ? sound.energy[sound.first + Math.floor((t * sound.rate) / sound.hop)] || 0 : Math.exp(-t * 3.2) * 0.7;
+    const attack = Math.min(1, t / 0.075);
+    const impact = smooth(attack) * Math.exp(-(Math.max(0, t - 0.075) ** 2) / 0.045);
+    const target = Math.max(impact, Math.sqrt(sample / (sound?.peak ?? 1)) * 0.86);
+    glow += (target - glow) * (1 - Math.exp(-(t - last) / 0.045));
+    last = t;
+    const offset = i / steps;
+    scale.push({ transform: `scale(${(1 + 0.14 * impact + 0.03 * glow).toFixed(4)})`, offset });
+    light.push({ opacity: glow.toFixed(3), offset });
+  }
+  light[light.length - 1].opacity = "0";
+  return { scale, light };
+}
+
 /**
- * Plays the choreography inside `stage` (the moment's emblem box). Resolves when the zoom is done.
- * `isOpen()` stops it early when the user skips.
+ * Plays the intro inside the overlay. Resolves when the zoom is done.
+ * `emblem` is the star's box; it holds the image, `.star-light` (a lighter copy for the flash),
+ * `.star-glint` (a streak of light) and `.star-halo` (the glow around it).
  */
-export async function playStarIntro(emblem, glint, overlay, isOpen) {
+export async function playStarIntro(emblem, glint, overlay) {
   let ctx = null;
   let sound = null;
   try {
@@ -46,13 +87,10 @@ export async function playStarIntro(emblem, glint, overlay, isOpen) {
     sound = null;
   }
   const audible = ctx?.state === "running" && sound;
-  const startAt = performance.now() / 1000;
-  const clock = () => {
-    if (!audible) return performance.now() / 1000 - startAt;
-    const stamp = ctx.getOutputTimestamp?.();
-    return stamp?.performanceTime > 0 ? stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000 : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
-  };
-  let arrival = RISE;
+  // Everything starts together: the sound is scheduled on the audio clock and the animations get the same
+  // delay, measured in the page's clock, plus what the speaker adds.
+  const lead = 0.06;
+  let delay = lead;
   if (audible) {
     const source = ctx.createBufferSource();
     source.buffer = sound.buffer;
@@ -63,64 +101,37 @@ export async function playStarIntro(emblem, glint, overlay, isOpen) {
     const level = ctx.createGain();
     level.gain.value = 10 ** (-12 / 20);
     source.connect(highs).connect(level).connect(ctx.destination);
-    arrival = ctx.currentTime + RISE;
-    source.start(arrival, (sound.first * sound.hop) / sound.rate);
+    source.start(ctx.currentTime + lead + RISE, (sound.first * sound.hop) / sound.rate);
     source.onended = () => void ctx.close().catch(() => {});
+    delay += ctx.outputLatency || ctx.baseLatency || 0;
   } else if (ctx) void ctx.close().catch(() => {});
 
+  const ms = (s) => Math.round(s * 1000);
   const travel = innerHeight / 2 + emblem.offsetHeight + 100;
-  let glow = 0;
-  let last = 0;
-  let prepared = false;
-  await new Promise((resolve) => {
-    function frame() {
-      if (!isOpen()) return resolve();
-      const t = clock() - arrival;
-      if (t < 0) {
-        const remaining = Math.min(1, -t / RISE);
-        const ease = remaining ** 3 * (10 - 15 * remaining + 6 * remaining ** 2);
-        const angle = -360 * remaining ** 2 * (3 - 2 * remaining);
-        emblem.style.transform = `translateY(${travel * ease}px) rotate(${angle}deg)`;
-      } else {
-        if (!prepared) prepareZoom(), (prepared = true);
-        const sample = sound ? sound.energy[sound.first + Math.floor((t * sound.rate) / sound.hop)] || 0 : Math.exp(-t * 3.2) * 0.7;
-        const attack = Math.min(1, t / 0.075);
-        const impact = smooth(attack) * Math.exp(-(Math.max(0, t - 0.075) ** 2) / 0.045);
-        const target = Math.max(impact, Math.sqrt(sample / (sound?.peak ?? 1)) * 0.86);
-        glow += (target - glow) * (1 - Math.exp(-(t - last) / 0.045));
-        last = t;
-        emblem.style.transform = `scale(${1 + 0.14 * impact + 0.03 * glow})`;
-        emblem.style.filter = `brightness(${1 + 0.55 * glow}) drop-shadow(0 0 ${25 * glow}px rgba(171,65,255,${0.83 * glow}))`;
-        glint.style.opacity = String(0.82 * glow);
-        glint.style.backgroundPosition = `${80 - 62 * Math.min(1, t / 0.38)}% 40%`;
-      }
-      if (t >= HIT) resolve();
-      else requestAnimationFrame(frame);
-    }
-    frame();
-  });
-  if (!isOpen()) return;
-  // Through the star: it grows past the screen while Inicio comes forward from behind it.
-  // 0.7.7 (Felipe: «el zoom se traba»): only transform and opacity move, so the phone's compositor runs it on
-  // its own even while the app is still busy starting. No blur of the whole screen and no colour animation
-  // (both were repainted on every frame); the dark background is its own layer that fades.
+  const { scale, light } = hitFrames(audible ? sound : null);
+  const flash = emblem.querySelector(".star-light");
+  const halo = emblem.querySelector(".star-halo");
   const shell = document.querySelector(".app-shell");
   const backdrop = overlay.querySelector(".intro-backdrop");
-  const easing = "cubic-bezier(.55,0,.2,1)";
-  emblem.style.filter = "";
-  const duration = ZOOM * 1000;
-  const zoom = [
-    emblem.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(2.2)", opacity: 1, offset: 0.45 }, { transform: "scale(16)", opacity: 0 }], { duration, easing, fill: "forwards" }),
-    backdrop?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration, easing, fill: "forwards" }),
+  const zoomEase = "cubic-bezier(.55,0,.2,1)";
+  const hitAt = ms(delay + RISE);
+  const zoomAt = ms(delay + RISE + HIT);
+  const timing = (start, duration, extra = {}) => ({ delay: start, duration, fill: "both", ...extra });
+  // The star's box: rise, then the zoom. Its image: the beat of the hit (a separate element, so both run at once).
+  const img = emblem.querySelector("img");
+  const animations = [
+    emblem.animate(riseFrames(travel), timing(ms(delay), ms(RISE))),
+    img.animate(scale, timing(hitAt, ms(HIT))),
+    flash?.animate(light.map((frame) => ({ ...frame, opacity: (0.6 * Number(frame.opacity)).toFixed(3) })), timing(hitAt, ms(HIT))),
+    halo?.animate(light.map((frame) => ({ ...frame, transform: `scale(${(0.8 + 0.5 * Number(frame.opacity)).toFixed(3)})` })), timing(hitAt, ms(HIT))),
+    glint?.firstElementChild?.animate(
+      [{ transform: "translateX(28%)", opacity: 0 }, { transform: "translateX(10%)", opacity: 0.82, offset: 0.12 }, { transform: "translateX(-34%)", opacity: 0.5, offset: 0.38 }, { transform: "translateX(-40%)", opacity: 0 }],
+      timing(hitAt, ms(HIT * 0.8)),
+    ),
+    // Through the star: it grows past the screen while Inicio comes forward from behind it.
+    emblem.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(2.2)", opacity: 1, offset: 0.45 }, { transform: "scale(16)", opacity: 0 }], { delay: zoomAt, duration: ms(ZOOM), easing: zoomEase, fill: "forwards" }),
+    backdrop?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], timing(zoomAt, ms(ZOOM), { easing: zoomEase })),
+    shell?.animate([{ transform: "scale(.86)", opacity: 0 }, { transform: "scale(.86)", opacity: 0, offset: 0.3 }, { transform: "scale(1)", opacity: 1 }], { delay: zoomAt, duration: ms(ZOOM), easing: zoomEase, fill: "backwards" }),
   ].filter(Boolean);
-  const entering = shell?.animate([{ transform: "scale(.86)", opacity: 0 }, { transform: "scale(.86)", opacity: 0, offset: 0.3 }, { transform: "scale(1)", opacity: 1 }], { duration, easing });
-  await Promise.all(zoom.map((animation) => animation.finished.catch(() => {})));
-  await entering?.finished.catch(() => {});
-  if (shell) shell.style.willChange = "";
-}
-
-/** Called when the hit starts: the layers of the zoom are prepared before it, not on its first frame. */
-export function prepareZoom() {
-  const shell = document.querySelector(".app-shell");
-  if (shell) shell.style.willChange = "transform, opacity";
+  await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
 }

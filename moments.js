@@ -54,7 +54,7 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", card?.title ?? "Evento X");
   const media = star
-    ? `<i class="intro-backdrop" aria-hidden="true"></i><div class="moment-emblem star-intro" aria-hidden="true"><img src="./assets/emblema.webp" alt="" width="256" height="256"/><span class="star-glint"></span></div>`
+    ? `<i class="intro-backdrop" aria-hidden="true"></i><div class="moment-emblem star-intro" aria-hidden="true"><i class="star-halo"></i><img src="./assets/emblema.webp" alt="" width="256" height="256"/><span class="star-light"></span><span class="star-glint"><i></i></span></div>`
     : video
     ? `<video class="moment-video ${video.background === "black" ? "blend" : ""}" src="./assets/animaciones/${html(file)}" muted playsinline autoplay preload="auto" ${video.poster ? `poster="./assets/animaciones/${html(video.poster)}"` : ""} aria-hidden="true"></video>`
     : still ?? `<div class="moment-emblem ${kind === "milestone" ? "glitch" : ""}" aria-hidden="true">${flame ? `<div class="moment-flame">${flame}</div>` : ""}<img src="./assets/emblema.webp" alt="" width="256" height="256"/></div>`;
@@ -91,7 +91,7 @@ export async function playMoment(kind, card = null, { flame = "" } = {}) {
     if (star && !reduced()) {
       const emblem = overlay.querySelector(".star-intro");
       timer = setTimeout(close, 6000); // never stuck, whatever the audio does
-      void playStarIntro(emblem, emblem.querySelector(".star-glint"), overlay, () => overlay.isConnected && open?.close === close)
+      void playStarIntro(emblem, emblem.querySelector(".star-glint"), overlay)
         .catch(() => {})
         .then(() => {
           overlay.classList.add("zoomed");

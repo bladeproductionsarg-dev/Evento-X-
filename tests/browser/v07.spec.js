@@ -241,7 +241,10 @@ test("the star intro plays with its sound, ends by zooming into Inicio, and cann
   await expect(star).toBeVisible();
   expect(await star.getAttribute("src")).toBe("./assets/emblema.webp");
   // Rising: the star starts below the centre and turns.
-  await expect.poll(() => intro.locator(".star-intro").evaluate((el) => el.style.transform), { timeout: 3000 }).toMatch(/translateY\(\d/);
+  // 0.7.8: the rise, the hit and the zoom are Web Animations of transform/opacity (the compositor plays them).
+  await expect.poll(() => intro.locator(".star-intro").evaluate((el) => el.getAnimations().map((a) => a.effect.getKeyframes()[0].transform).join(" ")), { timeout: 3000 }).toMatch(/translateY\(\d/);
+  const props = await intro.evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)))))]);
+  expect(props.sort()).toEqual(["opacity", "transform"]);
   await expect(intro).toBeHidden({ timeout: 6000 });
   expect(sound).toBe(1);
   await expect(page).toHaveURL(/#inicio$|\/$/);

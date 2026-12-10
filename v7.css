@@ -225,13 +225,19 @@ dialog.map-sheet { width: 100vw; max-width: none; height: 100dvh; max-height: no
 .gym-place strong { font-size: 14px; }
 .gym-place small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
 
-/* Intro: the star (star-intro.js moves it frame by frame) */
-.moment-intro.has-star { background: transparent; }
+/* Intro: the star (star-intro.js hands its animations to the compositor: transform and opacity only) */
+.moment-intro.has-star { background: transparent; animation: none; }
 .intro-backdrop { position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 42%, #36134866, transparent 58%), #09080f; will-change: opacity; pointer-events: none; }
-.moment-intro.has-star .moment-emblem img { animation: none; filter: none; }
-.star-intro { width: min(50vw, 255px); will-change: transform, filter; transform: translateY(120vh); }
+.moment-intro.has-star .moment-emblem img { animation: none; filter: drop-shadow(0 0 10px #a64dff55); will-change: transform; }
+.star-intro { width: min(50vw, 255px); will-change: transform, opacity; transform: translateY(120vh); }
 .moment-intro.is-still .star-intro { transform: none; }
-.star-glint { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(132deg, transparent 24%, #efc6ff 38%, transparent 46%); background-size: 160% 145%; -webkit-mask: url("./assets/emblema.webp") center / contain no-repeat; mask: url("./assets/emblema.webp") center / contain no-repeat; }
+.star-halo { position: absolute; inset: -38%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, #c46bffd9 0%, #ab41ff80 28%, #ab41ff26 48%, transparent 66%); opacity: 0; will-change: transform, opacity; pointer-events: none; }
+.star-light, .star-glint { position: absolute; inset: 0; pointer-events: none; -webkit-mask: url("./assets/emblema.webp") center / contain no-repeat; mask: url("./assets/emblema.webp") center / contain no-repeat; }
+.star-light { opacity: 0; background: radial-gradient(circle at 50% 46%, #ffffff 0%, #f3ddff 40%, #d29bff 100%); will-change: opacity; }
+.star-glint { overflow: hidden; }
+.star-glint i { position: absolute; inset: -20% -70%; opacity: 0; background: linear-gradient(132deg, transparent 42%, #efc6ff 50%, transparent 58%); will-change: transform, opacity; }
+/* The launch screen stays dark: the star rises from below (with «Quitar animaciones» it is the still emblem). */
+@media (prefers-reduced-motion: no-preference) { .splash-emblem { visibility: hidden; } }
 .moment-intro.has-star .moment-skip { z-index: 2; }
 
 /* 0.7.1 — confirmations that stay out of the way */

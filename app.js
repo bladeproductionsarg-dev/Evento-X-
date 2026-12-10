@@ -693,7 +693,7 @@ function playTally() {
       if (currentRoute() !== "inicio") return void (tallyWaiting = false);
       if (covered()) return void setTimeout(retry, 150);
       tallyWaiting = false;
-      animateTally(main, { count: stats().current, best: stats().best, delay: 250 });
+      animateTally(main, { count: stats().current, best: stats().best, delay: 500 });
     };
     setTimeout(retry, 150);
     return;
