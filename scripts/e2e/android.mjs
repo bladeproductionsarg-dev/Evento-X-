@@ -317,8 +317,8 @@ await step("1-rutina", "flujo completo", async () => {
   await picker.getByLabel("Buscar ejercicio").fill("flexiones de brazos");
   await picker.getByRole("checkbox", { name: /^Flexiones de brazos/ }).check();
   await picker.getByRole("button", { name: "Agregar 3 ejercicios" }).click();
-  const repsOnlyBox = await editor.getByLabel("Solo repeticiones en Flexiones de brazos").isChecked().catch(() => false);
-  const kgField = await editor.getByLabel("Peso de Flexiones de brazos").count();
+  const repsOnlyBox = await page.evaluate(() => document.querySelector('[aria-label="Solo repeticiones en Flexiones de brazos"]')?.checked === true).catch(() => false);
+  const kgField = await page.evaluate(() => document.querySelectorAll('[aria-label="Peso de Flexiones de brazos"]').length).catch(() => -1);
   check("7-avisos", "un ejercicio de peso corporal entra como «solo repeticiones», sin campo de peso", repsOnlyBox && kgField === 0, `marcado ${repsOnlyBox} · campos de kg ${kgField}`);
   await editor.getByRole("button", { name: "Guardar rutina" }).click();
   await page.evaluate(() => (location.hash = "inicio"));
@@ -864,7 +864,12 @@ await step("5-animaciones", "movimiento y «Quitar animaciones»", async () => {
   const halves = await page.locator(".streak-saved .ss-half").count();
   await sleep(3200);
   await screenshot("racha-guardada");
-  const refusedText = await page.locator(".streak-saved .ss-text").textContent().catch(() => "");
+  // Since 0.8.0 the words are typed after the halves join (about 4.6 s in): wait for them.
+  let refusedText = "";
+  for (let i = 0; i < 20 && refusedText !== "But it refused."; i++) {
+    refusedText = (await page.locator(".streak-saved .ss-text").textContent().catch(() => "")) ?? "";
+    if (refusedText !== "But it refused.") await sleep(250);
+  }
   await savedMoment.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
   check("5-animaciones", "«Racha guardada»: el fuego partido en dos, «But it refused.», y se va sola", halves === 2 && refusedText === "But it refused." && (await savedMoment.count()) === 0, `mitades ${halves} · «${refusedText}»`);
   for (const key of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) await shell(`settings put global ${key} 0`);
