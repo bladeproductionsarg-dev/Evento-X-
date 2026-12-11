@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Evento X</string>
     <string name="title_activity_main">Evento X</string>
+    <string name="share_gym">Guardar como mi gimnasio</string>
     <string name="package_name">ar.bladeproductions.eventox</string>
     <string name="custom_url_scheme">ar.bladeproductions.eventox</string>
 </resources>

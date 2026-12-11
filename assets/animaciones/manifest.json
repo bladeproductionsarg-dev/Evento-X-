@@ -1,0 +1,4 @@
+{
+  "note": "Videos incorporados al APK. Lo escribe scripts/prepare-animations.mjs; ver docs/animaciones.md. 0.7.4: las animaciones de racha las dibuja la app (streak-moment.js); los videos de llegada y del hito 60 ya no se incluyen.",
+  "videos": {}
+}

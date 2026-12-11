@@ -1,9 +1,9 @@
 {
   "name": "evento-x",
-  "version": "0.4.0",
+  "version": "0.8.2",
   "private": true,
   "type": "module",
-  "description": "Primera versión personal de Evento X para Android.",
+  "description": "Evento X, app personal de gimnasio para Android.",
   "scripts": {
     "start": "npm run build && node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
@@ -21,7 +21,8 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
-    "@capacitor/preferences": "^8.0.1"
+    "@capacitor/preferences": "^8.0.1",
+    "leaflet": "^1.9.4"
   },
   "engines": {
     "node": ">=24"

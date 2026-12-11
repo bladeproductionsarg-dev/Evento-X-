@@ -9,6 +9,8 @@ export default defineConfig({
     isMobile: true,
     hasTouch: true,
     reducedMotion: "reduce",
+    // Local override when the pinned browser build cannot be downloaded.
+    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },
   webServer: {
     command: "npm start",

@@ -34,8 +34,74 @@ public class GymLocationPlugin extends Plugin {
         };
         ContextCompat.registerReceiver(getContext(), receiver, new IntentFilter(GymStore.ACTION_VISIT), ContextCompat.RECEIVER_NOT_EXPORTED);
     }
+    // ---- A place shared from Google Maps («Compartir» › Evento X)
+    private String pendingShare;
+
+    static String sharedText(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        return text == null || text.isEmpty() ? null : text.length() > 2000 ? text.substring(0, 2000) : text;
+    }
+
+    @Override protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        String text = sharedText(intent);
+        if (text == null) return;
+        pendingShare = text;
+        JSObject data = new JSObject();
+        data.put("text", text);
+        notifyListeners("sharedPlace", data);
+    }
+
+    @PluginMethod public void takeSharedPlace(PluginCall call) {
+        if (pendingShare == null && getActivity() != null) pendingShare = sharedText(getActivity().getIntent());
+        JSObject data = new JSObject();
+        if (pendingShare != null) data.put("text", pendingShare);
+        pendingShare = null;
+        call.resolve(data);
+    }
+
+    /**
+     * Follows a short Google Maps link (maps.app.goo.gl) to the full address, which has the coordinates. Only
+     * Google hosts are followed and nothing else is read: the app sends nothing about the user.
+     */
+    @PluginMethod public void resolveLink(PluginCall call) {
+        String start = call.getString("url", "");
+        new Thread(() -> {
+            try {
+                String url = start;
+                for (int hop = 0; hop < 6; hop++) {
+                    Uri uri = Uri.parse(url);
+                    String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+                    if (!"https".equals(uri.getScheme()) || !(host.equals("maps.app.goo.gl") || host.equals("goo.gl") || host.equals("g.co")
+                        || host.equals("google.com") || host.endsWith(".google.com") || host.matches("(www\\.|maps\\.)?google\\.[a-z.]{2,6}")))
+                        break;
+                    if (url.contains("!3d") || url.contains("@") && hop > 0) break;
+                    java.net.HttpURLConnection connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(8000);
+                    connection.setReadTimeout(8000);
+                    int code = connection.getResponseCode();
+                    String location = connection.getHeaderField("Location");
+                    connection.disconnect();
+                    if (code < 300 || code >= 400 || location == null) break;
+                    url = new java.net.URL(new java.net.URL(url), location).toString();
+                }
+                JSObject data = new JSObject();
+                data.put("url", url);
+                call.resolve(data);
+            } catch (Exception e) {
+                call.reject("No se pudo abrir el link. Revisá la conexión.");
+            }
+        }).start();
+    }
+
     @Override protected void handleOnDestroy() { if (receiver != null) getContext().unregisterReceiver(receiver); }
     @PluginMethod public void getStatus(PluginCall call) {
+        if (GymStore.prefs(getContext()).getBoolean("registered", false)) { call.resolve(GymStore.status(getContext())); return; }
         GymMonitor.restore(getContext()).addOnCompleteListener(task -> call.resolve(GymStore.status(getContext())));
     }
     @PluginMethod public void configure(PluginCall call) {
@@ -44,7 +110,7 @@ public class GymLocationPlugin extends Plugin {
         try {
             String name = call.getString("name", "Mi gimnasio").trim(); if (name.isEmpty()) name = "Mi gimnasio";
             JSONObject previous = GymStore.gym(getContext());
-            JSONObject gym = new JSONObject().put("name", name.substring(0, Math.min(60, name.length()))).put("latitude", lat).put("longitude", lon).put("radius", radius).put("enabled", previous != null && previous.optBoolean("enabled"));
+            JSONObject gym = new JSONObject().put("name", name.substring(0, Math.min(60, name.length()))).put("latitude", lat).put("longitude", lon).put("radius", radius).put("enabled", true); // 0.7.1: detection is always on; it needs «ubicación siempre», asked when the app opens
             GymStore.saveGym(getContext(), gym);
             GymMonitor.stop(getContext()).addOnCompleteListener(ignored -> GymMonitor.restore(getContext()).addOnCompleteListener(task -> call.resolve(GymStore.status(getContext()))));
         } catch (Exception error) { call.reject("No se pudo guardar el gimnasio.", error); }
@@ -72,11 +138,11 @@ public class GymLocationPlugin extends Plugin {
                 JSONObject gym = GymStore.gym(getContext());
                 if (gym == null) { call.reject("Primero guardá la ubicación de tu gimnasio."); return; }
                 double radius = gym.optDouble("radius", 200);
-                if (!location.hasAccuracy() || location.getAccuracy() > radius) { call.reject("La ubicación todavía es imprecisa. Esperá una mejor señal GPS y volvé a intentar."); return; }
+                if (!location.hasAccuracy() || !GymRules.preciseEnough(location.getAccuracy(), radius)) { call.reject("La ubicación todavía es imprecisa (±" + Math.round(location.getAccuracy()) + " m). Esperá una mejor señal GPS y volvé a intentar."); return; }
                 float[] distance = new float[1];
                 Location.distanceBetween(location.getLatitude(), location.getLongitude(), gym.optDouble("latitude"), gym.optDouble("longitude"), distance);
-                boolean inside = distance[0] <= radius;
-                if (inside) GymStore.record(getContext(), "gps");
+                boolean inside = GymRules.inside(distance[0], location.getAccuracy(), radius);
+                if (inside) { GymStore.record(getContext(), "gps"); EventoNotify.arrival(getContext()); }
                 result = GymStore.status(getContext()); result.put("inside", inside); result.put("distance", distance[0]); result.put("accuracy", location.getAccuracy());
             }
             call.resolve(result);

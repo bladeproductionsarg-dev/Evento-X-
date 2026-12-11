@@ -13,6 +13,10 @@ const types = {
   ".png": "image/png",
   ".woff2": "font/woff2",
   ".webm": "video/webm",
+  ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".m4a": "audio/mp4",
+  ".json": "application/json",
 };
 createServer(async (req, res) => {
   try {

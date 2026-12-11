@@ -78,7 +78,8 @@ export async function verifyGym() {
   const status = webStatus();
   if (!status.gym) throw new Error("Primero guardá tu gimnasio.");
   const point = await locate();
-  if (point.accuracy > status.gym.radius)
+  // Same rule as GymRules.java: trust a fix up to the radius, never stricter than 150 m.
+  if (point.accuracy > Math.max(status.gym.radius, 150))
     throw new Error(
       "La ubicación todavía es imprecisa. Esperá una mejor señal GPS.",
     );
@@ -90,15 +91,6 @@ export async function verifyGym() {
   }
   return { ...status, inside, distance, accuracy: point.accuracy };
 }
-export async function enableBackground() {
-  if (!isNative)
-    throw new Error(
-      "La detección con la app cerrada está disponible en el APK de Android.",
-    );
-  return GymLocation.enableBackground();
-}
-export const disableBackground = () =>
-  isNative ? GymLocation.disableBackground() : Promise.resolve(webStatus());
 export async function clearGym() {
   if (isNative) return GymLocation.clear();
   localStorage.removeItem(KEY);

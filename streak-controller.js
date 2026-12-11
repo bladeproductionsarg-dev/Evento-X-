@@ -5,17 +5,18 @@ import {
   saveGym,
   locate,
   verifyGym,
-  enableBackground,
-  disableBackground,
   clearGym,
   listenForVisits,
 } from "./location.js";
+import { openGymMap, placeFromMaps, takeSharedPlace } from "./gym-map.js";
 
 export function createStreakController({
   getState,
   setStreak,
   render,
   persist,
+  onAttendance = () => {},
+  onStatus = () => {},
   toast,
   route,
 }) {
@@ -37,27 +38,40 @@ export function createStreakController({
     weekdays: [...(schedule?.weekdays || [])],
     gym: freshGym(),
   };
+  let lastAutoCheck = 0;
   let busy = false,
     dirty = false,
     lastDay = dateKey();
+  // A status check may be running (it can take a few seconds): a tap waits for it instead of being ignored.
+  async function idle() {
+    for (let waited = 0; busy && waited < 15000; waited += 150)
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    if (busy) toast("Esperá a que termine la consulta de ubicación.");
+    return !busy;
+  }
   function redraw() {
     const scroll = window.scrollY;
     render();
     window.scrollTo(0, scroll);
   }
   function accept(next) {
-    status = { ...next, feedback: next.feedback || status.feedback || "" };
+    status = { ...next, feedback: next.feedback || status.feedback || "", checkedAt: next.checkedAt || status.checkedAt };
     if (status.gym && !dirty) draft.gym = { ...status.gym };
     const streak = getState().streak;
     const updated = mergeVisits(streak, next.visits || []);
     setStreak(updated);
     if (
       JSON.stringify(updated.attendance) !== JSON.stringify(streak.attendance)
-    )
+    ) {
       void persist();
+      onAttendance();
+    }
+    onStatus(status);
     if (["inicio", "racha"].includes(route())) redraw();
   }
-  async function refresh({ auto = false } = {}) {
+  // 0.7.1: nobody taps «Verificar». While the app is open it checks by itself (on open, on return and every
+  // few minutes) on a scheduled day without attendance; with the app closed Android's geofence records it.
+  async function refresh({ auto = false, force = false } = {}) {
     if (busy) return;
     busy = true;
     try {
@@ -65,12 +79,26 @@ export function createStreakController({
       accept(next);
       if (
         auto &&
-        isNative &&
+        (force || Date.now() - lastAutoCheck > 2 * 60000) &&
         next.gym &&
-        next.preciseGranted &&
+        (!isNative || next.preciseGranted) &&
+        next.locationEnabled !== false &&
         streakStats(getState().streak).status === "pending"
-      )
-        accept(await verifyGym());
+      ) {
+        lastAutoCheck = Date.now();
+        try {
+          const checked = await verifyGym();
+          checked.checkedAt = Date.now();
+          checked.feedback = checked.inside
+            ? "Racha encendida."
+            : `Todavía no llegaste: estás a ${distanceText(checked.distance)} del gimnasio.`;
+          accept(checked);
+        } catch (error) {
+          status.checkedAt = Date.now();
+          status.feedback = error.message || "";
+          if (["inicio", "racha"].includes(route())) redraw();
+        }
+      }
     } catch (error) {
       status.feedback =
         error.message || "Revisá la ubicación y los permisos del teléfono.";
@@ -78,18 +106,25 @@ export function createStreakController({
       busy = false;
     }
   }
+  const distanceText = (meters) =>
+    meters >= 1000 ? `${(meters / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(meters)} m`;
   const actions = [
     "streak-frequency",
+    "streak-use-routines",
     "streak-weekday",
     "locate-gym",
-    "verify-gym",
-    "enable-background",
-    "disable-background",
+    "map-gym",
   ];
   async function handle(action, button) {
     if (action === "streak-frequency") {
       draft.count = Number(button.dataset.count);
       draft.weekdays = draft.weekdays.slice(0, draft.count);
+      redraw();
+      return;
+    }
+    if (action === "streak-use-routines") {
+      draft.weekdays = button.dataset.days.split(",").map(Number);
+      draft.count = draft.weekdays.length;
       redraw();
       return;
     }
@@ -107,11 +142,18 @@ export function createStreakController({
       redraw();
       return;
     }
-    if (action === "enable-background") {
-      document.querySelector("#background-dialog").showModal();
+    if (action === "map-gym") {
+      const known = Number.isFinite(draft.gym.latitude) && Number.isFinite(draft.gym.longitude);
+      openGymMap({
+        start: known ? draft.gym : null,
+        radius: draft.gym.radius || 150,
+        locate,
+        toast,
+        onPick: usePlace,
+      });
       return;
     }
-    if (busy) return;
+    if (!(await idle())) return;
     busy = true;
     button.disabled = true;
     try {
@@ -126,25 +168,34 @@ export function createStreakController({
         dirty = true;
         redraw();
         toast("Ubicación elegida. Guardá el gimnasio para confirmarla.");
-      } else if (action === "verify-gym") {
-        const next = await verifyGym();
-        const scheduled = streakStats(getState().streak).status !== "rest";
-        next.feedback = next.inside
-          ? scheduled
-            ? "Estás en tu gimnasio. Asistencia de hoy confirmada."
-            : "Estás en tu gimnasio. Hoy es descanso: tu racha se conserva."
-          : `Estás fuera de la zona (${Math.round(next.distance)} m del gimnasio).`;
-        accept(next);
-        toast(next.feedback);
-      } else if (action === "disable-background") {
-        accept(await disableBackground());
-        toast("Detección con la app cerrada desactivada.");
       }
     } catch (error) {
       toast(error.message || "No se pudo completar la acción.");
     } finally {
       busy = false;
       if (button.isConnected) button.disabled = false;
+    }
+  }
+  // A place from the map or from Google Maps fills the form; the gym is saved when the user confirms it.
+  function usePlace(place) {
+    draft.gym.latitude = place.latitude;
+    draft.gym.longitude = place.longitude;
+    if (place.radius) draft.gym.radius = place.radius;
+    // The place's name replaces the default one, never a name the user wrote.
+    if (place.name && (!draft.gym.name.trim() || draft.gym.name === freshGym().name)) draft.gym.name = place.name.slice(0, 60);
+    dirty = true;
+    redraw();
+    document.querySelector("#gym-form")?.closest("details")?.setAttribute("open", "");
+    document.querySelector("#gym-form")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    toast(`Lugar elegido${place.name ? `: ${place.name}` : ""}. Guardá el gimnasio para confirmarlo.`);
+  }
+  async function sharedPlace(text, goToStreak) {
+    try {
+      const place = await placeFromMaps(text);
+      goToStreak();
+      setTimeout(() => usePlace(place), 250);
+    } catch (error) {
+      toast(error.message);
     }
   }
   function input(event) {
@@ -177,10 +228,15 @@ export function createStreakController({
       await persist();
       redraw();
       toast("Calendario de racha guardado.");
-      void refresh({ auto: true });
+      void refresh({ auto: true, force: true });
     } else {
-      if (busy || !event.target.reportValidity()) return;
+      if (!event.target.reportValidity()) return;
       const fields = event.target.elements;
+      if (fields.latitude.value === "" || fields.longitude.value === "") {
+        toast("Elegí el lugar en el mapa o usá tu ubicación actual.");
+        return;
+      }
+      if (!(await idle())) return;
       const gym = {
         name: fields["gym-name"].value.trim(),
         latitude: Number(fields.latitude.value),
@@ -197,7 +253,7 @@ export function createStreakController({
       } finally {
         busy = false;
       }
-      void refresh({ auto: true });
+      void refresh({ auto: true, force: true });
     }
   }
   async function reset() {
@@ -215,28 +271,8 @@ export function createStreakController({
     main.addEventListener("submit", (event) => {
       void submit(event).catch((error) => toast(error.message));
     });
-    document
-      .querySelector("#cancel-background")
-      .addEventListener("click", () =>
-        document.querySelector("#background-dialog").close(),
-      );
-    document
-      .querySelector("#confirm-background")
-      .addEventListener("click", async () => {
-        document.querySelector("#background-dialog").close();
-        try {
-          const next = await enableBackground();
-          accept(next);
-          toast(
-            next.settingsOpened
-              ? "En Permisos → Ubicación, elegí «Permitir siempre» y ubicación precisa."
-              : "Detección automática activada.",
-          );
-        } catch (error) {
-          toast(error.message || "No se pudo activar la detección.");
-        }
-      });
     void listenForVisits(accept).catch(() => {});
+    void takeSharedPlace((text) => sharedPlace(text, () => (window.location.hash = "#racha"))).catch(() => {});
     void refresh({ auto: true });
     setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -244,7 +280,7 @@ export function createStreakController({
         lastDay = dateKey();
         if (["inicio", "racha"].includes(route())) redraw();
       }
-      if (isNative) void refresh({ auto: true });
+      void refresh({ auto: true });
     }, 60000);
   }
   return {

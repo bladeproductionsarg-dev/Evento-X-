@@ -47,6 +47,8 @@ jobs:
         run: |
           npm ci
           npm test
+          npx playwright install --with-deps chromium
+          npm run test:ui
           npm run android:sync
       - name: Preparar Android SDK
         run: |
@@ -55,10 +57,33 @@ jobs:
       - name: Preparar la clave de firma
         env:
           KEYSTORE_BASE64: ${{ secrets.EVENTOX_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.EVENTOX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.EVENTOX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.EVENTOX_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ vars.EVENTOX_CERT_SHA256 }}
         run: |
           echo "APP_VERSION=$(node -p 'require("./package.json").version')" >> "$GITHUB_ENV"
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/evento-x.jks"
+            # Each problem gets its own message (shown on the run) without ever printing a secret.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/evento-x.jks" \
+              || { echo "::error title=Firma::EVENTOX_KEYSTORE_BASE64 no es un base64 válido del archivo .jks."; exit 1; }
+            [ -n "$STORE_PASSWORD" ] || { echo "::error title=Firma::Falta el secreto EVENTOX_KEYSTORE_PASSWORD."; exit 1; }
+            [ -n "$KEY_ALIAS" ] || { echo "::error title=Firma::Falta el secreto EVENTOX_KEY_ALIAS."; exit 1; }
+            [ -n "$KEY_PASSWORD" ] || { echo "::error title=Firma::Falta el secreto EVENTOX_KEY_PASSWORD."; exit 1; }
+            keytool -list -keystore "$RUNNER_TEMP/evento-x.jks" -storepass "$STORE_PASSWORD" > "$RUNNER_TEMP/aliases.txt" 2>&1 \
+              || { echo "::error title=Firma::No se pudo abrir la clave: $(grep -m1 -i 'keytool error' "$RUNNER_TEMP/aliases.txt" | cut -c1-200). Revisá EVENTOX_KEYSTORE_PASSWORD y que el base64 sea del .jks completo."; exit 1; }
+            keytool -list -keystore "$RUNNER_TEMP/evento-x.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1 \
+              || { echo "::error title=Firma::El alias de EVENTOX_KEY_ALIAS no existe en la clave. Alias disponibles: $(grep -i 'PrivateKeyEntry' "$RUNNER_TEMP/aliases.txt" | cut -d, -f1 | tr '\n' ' ')"; exit 1; }
+            FINGERPRINT="$(keytool -list -v -keystore "$RUNNER_TEMP/evento-x.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | grep -m1 'SHA256:' | sed 's/.*SHA256: //; s/://g' | tr 'A-F' 'a-f')"
+            echo "::notice title=Firma::Clave abierta. Huella SHA-256 del certificado: $FINGERPRINT"
+            if [ -n "$EXPECTED_CERT_SHA256" ] && [ "$FINGERPRINT" != "$(echo "$EXPECTED_CERT_SHA256" | tr 'A-F' 'a-f' | tr -d ':')" ]; then
+              echo "::error title=Firma::La clave cargada no es la de Evento X (la huella no coincide con EVENTOX_CERT_SHA256)."; exit 1
+            fi
+            # In a PKCS12 store the key password is always the store password; using it avoids a mistyped EVENTOX_KEY_PASSWORD.
+            if grep -qi 'Keystore type: PKCS12' "$RUNNER_TEMP/aliases.txt"; then
+              echo "EVENTOX_PKCS12=1" >> "$GITHUB_ENV"
+              printf '%s' "$KEY_PASSWORD" | LC_ALL=C grep -q '[^ -~]' && echo "::notice title=Firma::EVENTOX_KEY_PASSWORD tiene caracteres no ASCII; como la clave es PKCS12 se usa la contraseña del almacén."
+            fi
             echo "EVENTOX_KEYSTORE_FILE=$RUNNER_TEMP/evento-x.jks" >> "$GITHUB_ENV"
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             echo "::warning::Sin la clave de firma: se compila un APK sin firmar solo para comprobar el código."
@@ -74,7 +99,12 @@ jobs:
           EVENTOX_KEY_PASSWORD: ${{ secrets.EVENTOX_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          [ "${EVENTOX_PKCS12:-}" = 1 ] && export EVENTOX_KEY_PASSWORD="$EVENTOX_KEYSTORE_PASSWORD"
+          set -o pipefail
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log" || {
+            msg="$(grep -A6 -E 'What went wrong|error:' "$RUNNER_TEMP/gradle.log" | head -40 | tail -c 3000)"
+            msg="${msg//'%'/'%25'}"; msg="${msg//$'\n'/'%0A'}"
+            echo "::error title=Gradle::${msg}"; exit 1; }
       - name: Verificar firma e identificador
         run: |
           APK="evento-x-v${APP_VERSION}.apk"
@@ -91,10 +121,24 @@ jobs:
           if [ -n "$EXPECTED_CERT_SHA256" ]; then
             grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" signature.txt || { echo "::error::El APK no está firmado con la clave de Evento X."; exit 1; }
           fi
+          # The same key and a higher version than the 0.6.0 installed on the phone: Android accepts it as an update.
+          if gh release download android-v0.6.0-24 --pattern 'evento-x-v0.6.0.apk' --dir "$RUNNER_TEMP/v06" 2>/dev/null; then
+            OLD="$RUNNER_TEMP/v06/evento-x-v0.6.0.apk"
+            OLD_CERT="$("$BT/apksigner" verify --print-certs "$OLD" | grep -m1 'SHA-256 digest' | sed 's/.*: //')"
+            NEW_CERT="$(grep -m1 'SHA-256 digest' signature.txt | sed 's/.*: //')"
+            OLD_CODE="$("$BT/aapt" dump badging "$OLD" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+            NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" badging.txt)"
+            echo "::notice title=Actualización desde 0.6.0::firma 0.6.0 ${OLD_CERT:0:16}… / nueva ${NEW_CERT:0:16}… · versionCode ${OLD_CODE} → ${NEW_CODE}"
+            [ "$OLD_CERT" = "$NEW_CERT" ] || { echo "::error::La firma no coincide con la de la 0.6.0 instalada."; exit 1; }
+            [ "$NEW_CODE" -gt "$OLD_CODE" ] || { echo "::error::El versionCode no es mayor que el de la 0.6.0."; exit 1; }
+          else
+            echo "::warning::No se pudo descargar la 0.6.0 para comparar la firma."
+          fi
           cd download
           sha256sum "$APK" > SHA256SUMS.txt
         env:
           EXPECTED_CERT_SHA256: ${{ vars.EVENTOX_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
@@ -102,6 +146,16 @@ jobs:
           path: download/
           if-no-files-found: error
           retention-days: 30
+      - name: APK firmado del PR (borrador privado)
+        if: github.event_name == 'pull_request' && env.EVENTOX_KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-v${APP_VERSION}-pr${{ github.event.pull_request.number }}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "download/evento-x-v${APP_VERSION}.apk" download/SHA256SUMS.txt \
+            --draft --target "${{ github.event.pull_request.head.sha }}" \
+            --title "Evento X ${APP_VERSION} - PR ${{ github.event.pull_request.number }} (compilación ${GITHUB_RUN_NUMBER})" \
+            --notes-file docs/android-release.md
       - name: Crear descarga para Android
         if: github.event_name != 'pull_request'
         env:

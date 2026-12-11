@@ -156,6 +156,11 @@ export function flameLevel(days) {
     label: "1–20 asistencias",
   };
 }
+// 0.7.8 (Felipe): «Racha guardada». Every 7 days of streak earn one (2 at most); a scheduled day without
+// attendance spends one instead of breaking the streak. Nothing is stored: it follows from the attendance.
+export const SAVE_EVERY = 7;
+export const SAVE_MAX = 2;
+
 export function streakStats(streak, now = new Date()) {
   const today = dateKey(now);
   const dates = new Set(
@@ -164,7 +169,10 @@ export function streakStats(streak, now = new Date()) {
       .map((item) => item.date),
   );
   let current = 0,
-    best = 0;
+    best = 0,
+    runStart = null,
+    saves = 0;
+  const saved = [];
   let key = streak.schedules[0]?.from;
   for (
     let guard = 0;
@@ -173,10 +181,22 @@ export function streakStats(streak, now = new Date()) {
   ) {
     if (!isScheduled(streak, key)) continue;
     if (dates.has(key)) {
+      if (current === 0) runStart = key;
       current++;
       best = Math.max(best, current);
-    } else if (key < today) current = 0;
+      if (current % SAVE_EVERY === 0) saves = Math.min(SAVE_MAX, saves + 1);
+    } else if (key < today) {
+      if (current && saves) {
+        saves--;
+        saved.push(key);
+      } else {
+        current = 0;
+        runStart = null;
+        saves = 0;
+      }
+    }
   }
+  const savedDays = new Set(saved);
   const status = !streak.schedules.length
     ? "setup"
     : dates.has(today)
@@ -198,13 +218,17 @@ export function streakStats(streak, now = new Date()) {
       today: key === today,
       planned: isScheduled(streak, key),
       done: dates.has(key),
-      missed: key < today && isScheduled(streak, key) && !dates.has(key),
+      saved: savedDays.has(key),
+      missed: key < today && isScheduled(streak, key) && !dates.has(key) && !savedDays.has(key),
     };
   });
   return {
     current,
     best,
+    runStart,
     total: dates.size,
+    saves,
+    saved,
     status,
     level: flameLevel(current),
     week,
@@ -221,4 +245,161 @@ export function distanceMeters(a, b) {
       Math.cos(rad(b.latitude)) *
       Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
   return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - Math.min(x, 1)));
+}
+
+export function clock(at) {
+  const date = new Date(at);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+// Why the streak looks the way it does today, in words. `gym` is the native status.
+export function attendanceReason(streak, gym = {}, { native = false, now = new Date() } = {}) {
+  const today = dateKey(now);
+  const stats = streakStats(streak, now);
+  const visitToday = (gym.visits || []).find((visit) => visit.date === today);
+  const recorded = streak.attendance.find((item) => item.date === today);
+  if (!streak.schedules.length)
+    return { kind: "setup", title: "Elegí tus días de gimnasio", detail: "Tu racha sigue tu calendario." };
+  if (stats.status === "rest")
+    return {
+      kind: "rest",
+      title: "Hoy descansás",
+      detail: visitToday
+        ? "Registramos tu visita, pero en descanso no suma. Tu racha se conserva."
+        : "Tu racha se conserva. Los pasos de hoy no la modifican.",
+    };
+  if (recorded)
+    return {
+      kind: "recorded",
+      title: `Racha encendida a las ${clock(recorded.at)}`,
+      detail: `Día ${stats.current} de tu racha.`,
+    };
+  if (!gym.gym)
+    return { kind: "no-gym", title: "Falta guardar tu gimnasio", detail: "Guardá su ubicación para que la llegada cuente." };
+  if (native && !gym.preciseGranted)
+    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Evento X te la pide al abrir la app para reconocer tu gimnasio." };
+  if (native && gym.locationEnabled === false)
+    return { kind: "location-off", title: "La ubicación del teléfono está apagada", detail: "Encendela para que Android detecte tu llegada." };
+  if (native && gym.gym.enabled && !gym.backgroundGranted)
+    return { kind: "permission", title: "Falta permiso de ubicación", detail: "Hace falta «Permitir siempre» para registrar la llegada con el teléfono bloqueado." };
+  const issue = gym.lastIssue;
+  if (issue && dateKey(new Date(issue.at)) === today)
+    return {
+      kind: "imprecise",
+      title: "Esperando llegada al gimnasio",
+      detail: `A las ${clock(issue.at)} Android avisó una llegada con poca precisión. Evento X vuelve a revisar sola en unos minutos.`,
+    };
+  return {
+    kind: "waiting",
+    title: "Esperando llegada al gimnasio",
+    detail: native
+      ? "Se registra sola al llegar, aunque el teléfono esté bloqueado."
+      : "Se registra sola al llegar mientras la app está abierta.",
+  };
+}
+
+// ---------- Why the streak changed ----------
+
+const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+export const EVIDENCE_REASONS = {
+  permission: "faltaba el permiso de ubicación",
+  background: "faltaba «Permitir siempre» en la ubicación",
+  "location-off": "la ubicación del teléfono estaba apagada",
+  accuracy: "Android avisó una llegada con poca precisión",
+  unavailable: "Android no pudo vigilar la zona del gimnasio",
+};
+
+/**
+ * One line per day for the last days: what happened and what it did to the streak. A missed day is only
+ * blamed on a permission or on accuracy when there is a note from that same day (`evidence`: {date, reason, at}).
+ */
+export function streakTimeline(streak, evidence = [], now = new Date(), limit = 14) {
+  if (!streak.schedules.length) return [];
+  const today = dateKey(now);
+  const first = streak.schedules[0].from;
+  const byDay = new Map(streak.attendance.map((item) => [item.date, item]));
+  const rows = [];
+  let key = first;
+  let count = 0;
+  const saved = new Set(streakStats(streak, now).saved);
+  for (let guard = 0; key <= today && guard < 73050; guard++, key = nextDay(key)) {
+    const scheduled = isScheduled(streak, key);
+    const visit = byDay.get(key);
+    const before = count;
+    let kind;
+    if (!scheduled) kind = "rest";
+    else if (visit) {
+      kind = "attended";
+      count++;
+    } else if (saved.has(key)) kind = "saved";
+    else if (key < today) {
+      kind = "missed";
+      count = 0;
+    } else kind = "waiting";
+    const notes = evidence.filter((item) => item.date === key);
+    rows.push({ date: key, kind, at: visit?.at ?? null, source: visit?.source ?? null, before, after: count, evidence: kind === "missed" ? notes[0] ?? null : null });
+  }
+  return rows.slice(-limit).reverse();
+}
+
+export function timelineText(row) {
+  const date = parseDay(row.date);
+  const day = `${DAY_NAMES[date.getDay()]} ${date.getDate()}`;
+  switch (row.kind) {
+    case "attended":
+      return { day, what: `racha encendida a las ${clock(row.at)}`, effect: `racha ${row.after}` };
+    case "saved":
+      return { day, what: "sin asistencia, pero la racha guardada la sostuvo", effect: `racha ${row.after}, guardada` };
+    case "rest":
+      return { day, what: "descanso", effect: row.after ? `racha ${row.after}, se conserva` : "sin cambios" };
+    case "missed":
+      return {
+        day,
+        what: row.evidence ? `sin asistencia registrada · ese día ${EVIDENCE_REASONS[row.evidence.reason] ?? "hubo un problema con la ubicación"} (${clock(row.evidence.at)})` : "sin asistencia registrada",
+        effect: row.before ? `racha de ${row.before} a 0` : "racha en 0",
+      };
+    default:
+      return { day, what: "hoy toca gimnasio, esperando la llegada", effect: row.after ? `racha ${row.after}` : "" };
+  }
+}
+
+// ---------- One celebration per attendance ----------
+
+/**
+ * The attendance that still deserves its moment, or null. Each attendance is celebrated once (even if it was
+ * recorded with the screen locked and the app opens later), only if it is recent. Reaching 60 within one run
+ * replaces the normal arrival with the milestone, once per run.
+ */
+export function pendingCelebration(streak, ui = {}, now = new Date()) {
+  const through = ui.celebratedThrough ?? "";
+  const fresh = streak.attendance.filter((item) => item.date > through && item.date <= dateKey(now));
+  if (!fresh.length) return null;
+  // If several arrived while the app was closed, the 60th (when one of them is) keeps its milestone.
+  const reached = fresh.slice(-5).find((item) => {
+    const at = streakStats(streak, parseDay(item.date));
+    return at.current === 60 && !(ui.milestones ?? []).includes(at.runStart);
+  });
+  const latest = reached ?? fresh.at(-1);
+  const recent = now - parseDay(latest.date) < 3 * 86400000;
+  const stats = streakStats(streak, parseDay(latest.date));
+  const milestone = Boolean(reached);
+  return {
+    date: latest.date,
+    at: latest.at,
+    count: stats.current,
+    level: flameLevel(stats.current),
+    runStart: stats.runStart,
+    kind: milestone ? "milestone" : "arrival",
+    show: recent,
+    through: fresh.at(-1).date,
+  };
+}
+
+export function markCelebrated(ui = {}, event) {
+  return {
+    ...ui,
+    // Everything up to today is settled once one moment was shown: older arrivals never pop up later.
+    celebratedThrough: [event.through ?? event.date, ui.celebratedThrough ?? ""].sort().at(-1),
+    milestones: event.kind === "milestone" ? [...new Set([...(ui.milestones ?? []), event.runStart])].slice(-10) : ui.milestones ?? [],
+  };
 }

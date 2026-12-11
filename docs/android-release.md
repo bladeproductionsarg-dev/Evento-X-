@@ -1,11 +1,15 @@
-Evento X 0.4 es la primera versión definitiva: se instala como **Evento X** (`ar.bladeproductions.eventox`) y está firmada siempre con la misma clave. Desde ahora, cada APK nuevo se instala encima del anterior y conserva tus entrenamientos, tu rutina, tu racha y tu gimnasio.
+Evento X 0.8 se instala como **Evento X** (`ar.bladeproductions.eventox`), firmada con la misma clave: se instala encima de la 0.6.0 y conserva rutinas, sesiones, racha, gimnasio y pasos.
 
-1. Desde tu Pixel, descargá el archivo **evento-x-v….apk** de esta versión.
-2. Abrí el archivo. Si Android lo pide, habilitá la instalación desde esa aplicación y confirmá **Instalar** (o **Actualizar**, si ya la tenés).
-3. Abrí **Evento X** desde su icono.
+**Novedades**
+- **Pasos en vivo**: con Inicio o Pasos en pantalla, el número y el anillo avanzan al caminar (sensor del teléfono). Health Connect sigue siendo el total del día y la app concilia las dos fuentes sin contar dos veces.
+- **Widget** con día y hora en cada número, actualizado al salir de la app y pendiente después de medianoche hasta tener la lectura del día nuevo.
+- **Racha**: «¿Por qué cambió mi racha?» con los últimos días, y una sola celebración por llegada (también si llegaste con el teléfono bloqueado). Hito especial al llegar a 60.
+- **Gimnasio**: equipo, indicación técnica y alternativas en la biblioteca; «Reemplazar por hoy» sugiere primero movimientos del mismo grupo sin el equipo ocupado.
+- **Progreso** solo con tus datos: la primera sesión es la referencia y después ves mejoras concretas.
+- **Animaciones** de intro, llegada, entrenamiento guardado y hito 60 (con el emblema mientras faltan los videos).
 
-**Copia de tus datos.** En **Perfil → Exportar mis datos** guardás un archivo con tus sesiones, rutina, racha y gimnasio, en Drive, Descargas o donde elijas. En otro teléfono, o después de reinstalar, usá **Perfil → Importar una copia**: suma las sesiones y asistencias a las que ya hay, sin borrar nada.
+**Instalar**: descargá **evento-x-v0.8.2.apk** desde el Pixel, abrilo y tocá **Actualizar**. No hace falta desinstalar nada.
 
-Las versiones de prueba anteriores (0.2 y 0.3, «preview») son apps separadas y no se actualizan con esta. Pueden quedar instaladas al lado.
+## Pruebas en emulador
 
-La detección con la app cerrada se habilita desde **Racha** y necesita ubicación precisa y **Permitir siempre**. El total de pasos usa Health Connect en Android 14 o posterior. No hay cuenta ni servidor: tus datos quedan en el teléfono y en las copias que exportes. No está publicada en Google Play.
+El flujo «Evento X - Pruebas en emulador Android» instala el APK de depuración en un Android 15 (API 35, gráficos `guest`) y recorre: crear una rutina, entrenar, matar la app y retomar la serie; llegada al gimnasio con pantalla bloqueada (geofence) y una sola asistencia; widget «Pasos de hoy» con y sin permiso. La evidencia queda en un borrador privado `e2e-*` que se reemplaza en cada corrida.

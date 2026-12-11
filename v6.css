@@ -1,0 +1,388 @@
+/* Evento X 0.6: rediseño. Misma identidad (negro, violeta, la X, Manrope) con superficies limpias,
+   etiquetas en minúscula, números grandes, anillos y barra flotante. El menta es solo para pasos. */
+
+:root {
+  --bg: #0a0910;
+  --panel: #14121c;
+  --s2: #1c1927;
+  --s3: #262236;
+  --line: rgba(255, 255, 255, 0.07);
+  --text: #f4f2f9;
+  --muted: #958fa8;
+  --dim: #5f5a70;
+  --violet: #a66bff;
+  --violet-2: #7c3aed;
+  --violet-soft: rgba(166, 107, 255, 0.14);
+  --light: #c9a2ff;
+  --mint: #5ee6c4;
+  --mint-soft: rgba(94, 230, 196, 0.13);
+  --ring-track: #1c1927;
+  --gradient: linear-gradient(135deg, #b07bff, #7c3aed);
+}
+
+.app-shell {
+  background: var(--bg);
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+}
+body.native .app-shell {
+  padding-bottom: calc(112px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
+/* ---------- Encabezado ---------- */
+.app-header {
+  height: auto;
+  min-height: 72px;
+  padding: 18px 20px 8px;
+}
+.header-lead { min-width: 0; }
+.brand {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  gap: 10px;
+}
+.brand .x-mark { width: 26px; height: 26px; filter: none; }
+.home-greeting { display: grid; gap: 2px; }
+.home-greeting span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.home-greeting strong { font-size: 26px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.15; }
+.avatar {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  background: var(--s2);
+  color: var(--light);
+  flex: none;
+}
+.avatar .icon { width: 20px; height: 20px; }
+
+main { padding: 4px 20px 24px; }
+
+/* ---------- Tipografía y componentes base ---------- */
+.eyebrow {
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.label.soft { font-weight: 600; }
+.page-heading { font-size: 28px; letter-spacing: -0.8px; }
+.section-heading { font-size: 18px; letter-spacing: -0.3px; font-weight: 800; }
+.tiny { font-size: 12.5px; }
+.field-hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.sample-note { font-size: 12px; letter-spacing: 0; text-transform: none; }
+
+.panel {
+  border: 0;
+  border-radius: 24px;
+  background: var(--panel);
+}
+.button {
+  min-height: 54px;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.button.primary {
+  background: var(--gradient);
+  border: 0;
+  box-shadow: 0 10px 30px -12px rgba(140, 70, 255, 0.8);
+}
+.button.primary .icon:last-child { margin-left: 0; }
+.button.secondary { border: 0; background: var(--s2); }
+.button.text { color: var(--violet); font-size: 14px; min-height: 44px; }
+.tag, .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  padding: 7px 12px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--violet-soft);
+  color: var(--violet);
+  white-space: nowrap;
+}
+.chip { background: var(--s2); color: var(--muted); min-height: 34px; }
+.chip.mint { background: var(--mint-soft); color: var(--mint); }
+.screen-title-row { margin: 4px 0 18px; gap: 12px; }
+.screen-title-row .chip { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+
+.segmented {
+  border: 0;
+  border-radius: 14px;
+  padding: 4px;
+  background: var(--s2);
+  margin-bottom: 14px;
+}
+.segment { font-size: 13px; font-weight: 700; color: var(--muted); border-radius: 10px; min-height: 38px; }
+.segment[aria-pressed="true"] { background: var(--s3); color: var(--text); box-shadow: none; }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+.dot.mint { background: var(--mint); }
+.dot.violet { background: var(--violet); }
+
+/* ---------- Barra flotante ---------- */
+.bottom-nav,
+body.native .bottom-nav {
+  left: 16px;
+  right: 16px;
+  width: auto;
+  max-width: 468px;
+  margin: 0 auto;
+  transform: none;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  height: 70px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: rgba(24, 21, 33, 0.92);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.7);
+}
+body.native .bottom-nav { bottom: calc(14px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
+.bottom-nav::before { display: none; }
+.nav-item { color: var(--dim); font-size: 11px; font-weight: 700; gap: 4px; }
+.nav-item .icon { width: 23px; height: 23px; }
+.nav-item[aria-current="page"] { color: var(--text); }
+.nav-item[aria-current="page"] .icon { color: var(--violet); filter: none; transform: none; }
+.nav-item[href="#pasos"][aria-current="page"] .icon { color: var(--mint); }
+.nav-item:hover { background: transparent; }
+.toast, body.native .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+/* ---------- Inicio ---------- */
+.home-stack { gap: 14px; margin-top: 0; }
+.activity-ring { display: grid; gap: 14px; justify-items: center; padding: 4px 0 6px; color: inherit; text-decoration: none; }
+.ring-figure { position: relative; width: min(250px, 72vw); aspect-ratio: 1; }
+.ring-figure svg { display: block; width: 100%; height: 100%; }
+.ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ring-number { font-size: clamp(40px, 13vw, 52px); font-weight: 800; letter-spacing: -1.5px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring-center span { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 6px; }
+.ring-legend { display: flex; gap: 22px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.ring-legend b { color: var(--text); }
+
+.workout-hero {
+  margin-top: 0;
+  padding: 20px;
+  border: 0;
+  background: linear-gradient(150deg, #2a1d45 0%, #16121f 72%);
+  position: relative;
+  isolation: isolate;
+}
+.workout-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  background: radial-gradient(circle, rgba(166, 107, 255, 0.3), transparent 65%);
+  pointer-events: none;
+}
+.workout-hero .eyebrow { color: var(--light); }
+.workout-hero .eyebrow.arrival.ok { color: var(--mint); }
+.workout-hero h2 { font-size: 26px; letter-spacing: -0.8px; margin: 6px 0 4px; }
+.workout-meta { color: var(--muted); font-size: 14px; font-weight: 600; }
+.workout-hero > .button { margin-top: 16px; }
+.hero-reason { color: var(--muted); margin-top: 10px; }
+.improvements li { color: var(--mint); }
+
+.streak-home {
+  margin-top: 0;
+  padding: 16px;
+  border: 0;
+  background: var(--panel);
+}
+.streak-home .eyebrow { color: var(--muted); }
+.streak-home-icon { width: 46px; height: 46px; border-radius: 14px; background: var(--violet-soft); }
+.streak-home .streak-flame { width: 26px; height: 31px; }
+.setup-hint { margin-top: 0; padding: 18px; }
+
+/* ---------- Pasos ---------- */
+.steps-week, .steps-day { padding: 18px; }
+.metric-line { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 2px; }
+.metric-big { font-size: 40px; font-weight: 800; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+.steps-chart, .volume-chart {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  height: 170px;
+  margin-top: 16px;
+  padding-top: 18px;
+}
+.volume-chart { height: 150px; padding-top: 8px; }
+.steps-chart.dense { gap: 3px; }
+.chart-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.chart-track { flex: 1; display: flex; align-items: flex-end; }
+.chart-bar { width: 100%; border-radius: 8px; background: var(--s3); display: block; }
+.steps-chart.dense .chart-bar { border-radius: 3px; }
+.chart-bar.hit { background: var(--mint); }
+.chart-bar.none { background: var(--s2); }
+.chart-col.today .chart-bar { background: repeating-linear-gradient(135deg, var(--mint) 0 6px, #49c7a8 6px 12px); }
+.chart-col.today .chart-bar.none { background: var(--s3); }
+.chart-col small { text-align: center; font-size: 11.5px; color: var(--muted); font-weight: 700; height: 14px; line-height: 14px; }
+.chart-col.today small { color: var(--text); }
+.chart-goal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(22px + (100% - 40px) * var(--at) / 100);
+  border-top: 1.5px dashed rgba(94, 230, 196, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+.chart-goal em { position: absolute; right: 0; top: -19px; font-style: normal; font-size: 11px; color: var(--mint); font-weight: 700; }
+.steps-empty { color: var(--muted); font-size: 13px; margin-top: 16px; line-height: 1.5; }
+.tile-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.tile { background: var(--panel); border-radius: 20px; padding: 16px; display: grid; gap: 6px; }
+.tile-number { font-size: 28px; font-weight: 800; letter-spacing: -0.8px; font-variant-numeric: tabular-nums; }
+.tile-number small { font-size: 14px; color: var(--muted); font-weight: 700; letter-spacing: 0; }
+.steps-day { display: grid; justify-items: center; gap: 12px; }
+.steps-ring { position: relative; width: min(230px, 66vw); aspect-ratio: 1; }
+.steps-ring svg { width: 100%; height: 100%; display: block; }
+.steps-big { font-size: 46px; font-weight: 800; letter-spacing: -1.4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.steps-caption { color: var(--muted); font-size: 13px; text-align: center; }
+.steps-actions { display: grid; gap: 10px; margin: 12px 0; }
+.steps-row { font-size: 13px; line-height: 1.5; margin: 12px 4px; }
+.steps-row.ok { color: var(--mint); }
+.steps-row.warn { color: #f5c46b; }
+.steps-help { padding: 18px; margin: 12px 0; }
+.widget-card { display: flex; gap: 14px; align-items: center; padding: 16px; margin: 12px 0; }
+.widget-preview {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: var(--s2);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  flex: none;
+}
+.widget-preview svg { width: 44px; height: 44px; }
+.widget-preview span { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.widget-card h2 { font-size: 15px; font-weight: 800; margin: 0 0 4px; }
+.widget-card p { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.widget-card .button.text { padding: 0; min-height: 36px; justify-content: flex-start; }
+.goal-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border-radius: 18px; padding: 10px 10px 10px 16px; margin: 12px 0; font-weight: 700; font-size: 14px; }
+.goal-row select { width: auto; min-width: 0; background: var(--s2); border: 0; border-radius: 12px; color: var(--text); font: inherit; padding: 10px 12px; }
+
+/* ---------- Entrenamiento ---------- */
+.workout-bar { margin-bottom: 14px; }
+.icon-button { border: 0; background: var(--panel); border-radius: 14px; }
+.workout-bar h1 { font-size: 17px; color: var(--muted); }
+.workout-bar .workout-counter { background: var(--violet-soft); color: var(--violet); font-weight: 700; font-size: 12px; padding: 7px 12px; border-radius: 99px; }
+.exercise-steps { gap: 6px; }
+.exercise-step { height: 5px; border-radius: 4px; background: var(--s3); }
+.exercise-step.current, .exercise-step.completed { background: var(--violet); box-shadow: none; }
+.exercise-heading { font-size: 30px; letter-spacing: -0.9px; }
+.exercise-subtitle { color: var(--muted); font-weight: 600; }
+.last-time { border: 0; background: var(--violet-soft); border-radius: 16px; }
+.last-time .eyebrow { display: none; }
+.last-time .button { background: transparent; color: var(--violet); min-height: 36px; }
+.set-head { background: transparent; color: var(--dim); font-size: 11.5px; font-weight: 800; letter-spacing: 0; }
+.set-row { grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; }
+.set-row.current-set { box-shadow: none; background: transparent; }
+.set-index { border: 0; background: transparent; color: var(--muted); font-weight: 800; font-size: 15px; height: 52px; }
+.set-row.current-set .set-index { color: var(--violet); }
+.set-input { height: 52px; border: 0; border-radius: 14px; background: var(--s2); font-size: 21px; font-weight: 800; }
+.set-row.current-set .set-input:first-of-type { box-shadow: inset 0 0 0 1.5px var(--violet); background: transparent; }
+.set-input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--violet); }
+.set-check { width: 48px; height: 48px; border: 0; border-radius: 14px; background: var(--s2); color: var(--dim); }
+.set-check[aria-pressed="true"] { background: var(--mint); color: #062a20; box-shadow: none; }
+.set-row:has(.set-check[aria-pressed="true"]) .set-input { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.set-row:has(.set-check[aria-pressed="true"]) .set-index { color: var(--muted); }
+.set-hint { font-size: 12px; }
+.timer {
+  border: 0;
+  background: var(--panel);
+  box-shadow: none;
+  gap: 16px;
+  padding: 16px;
+  margin: 18px 0 14px;
+}
+.timer-ring {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border: 0;
+  border-radius: 0;
+  flex: none;
+}
+.timer-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.timer-ring .timer-time { position: relative; font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+#timer-arc { transition: stroke-dashoffset 250ms linear; }
+.timer-body { display: grid; gap: 10px; min-width: 0; }
+.timer-title { font-weight: 800; font-size: 16px; }
+.timer-adjust { display: flex; gap: 8px; }
+.timer-adjust .chip { min-height: 34px; padding: 6px 10px; }
+.timer-control { background: var(--violet-soft); color: var(--violet); width: 46px; height: 46px; }
+.workout-summary details { background: var(--panel); border-radius: 20px; padding: 14px 16px; }
+.exercise-list button.active { color: var(--violet); }
+
+/* ---------- Rutinas ---------- */
+.routine-card { padding: 18px; border: 0; }
+.routine-card.today { box-shadow: inset 0 0 0 1.5px var(--violet); border: 0; background: linear-gradient(150deg, #2a1d45 0%, #16121f 72%); }
+.routine-card .eyebrow { color: var(--light); }
+
+/* ---------- Racha ---------- */
+.streak-hero {
+  background: radial-gradient(circle at 50% 30%, rgba(166, 107, 255, 0.24), transparent 60%), var(--panel);
+  border: 0;
+}
+.streak-count strong { font-size: 64px; letter-spacing: -2px; }
+.streak-count > span { font-size: 14px; letter-spacing: 0; font-weight: 600; }
+.streak-hero > p { font-size: 13px; }
+.reason-card { border: 0; background: var(--panel); border-radius: 18px; }
+.reason-card.reason-recorded { background: var(--mint-soft); }
+.reason-card.reason-recorded h2 { color: var(--mint); }
+.reason-card p { font-size: 13px; }
+.attendance-week { border: 0; }
+.attendance-circle { border-radius: 12px; }
+.attendance-circle.done { background: var(--violet); border-color: transparent; box-shadow: none; }
+.attendance-circle.rest { border-style: dashed; }
+.evolution, .streak-form, .gym-status { border: 0; }
+.zone-preview { border: 0; background: var(--s2); }
+.frequency-options button, .weekday-options button { border: 0; background: var(--s2); border-radius: 12px; }
+.frequency-options button[aria-pressed="true"], .weekday-options button[aria-pressed="true"] { background: var(--violet); color: #fff; }
+.text-input { border: 0; background: var(--s2); border-radius: 12px; }
+
+/* ---------- Progreso ---------- */
+.volume-panel { padding: 18px; margin-bottom: 14px; }
+.volume-panel .big-metric { gap: 8px; align-items: baseline; margin-top: 4px; }
+.volume-panel .big-metric strong { font-size: 40px; letter-spacing: -1.2px; line-height: 1.1; }
+.volume-panel .unit { color: var(--muted); font-weight: 700; }
+.metric-caption { color: var(--muted); font-size: 13px; font-weight: 600; }
+.volume-chart .chart-bar.current { background: var(--violet); }
+.stats-grid { gap: 12px; }
+.stat { border: 0; padding: 16px; border-radius: 20px; }
+.stat-label { font-size: 12.5px; letter-spacing: 0; font-weight: 700; color: var(--muted); }
+.stat-number { font-size: 32px; letter-spacing: -1px; }
+.record { border: 0; }
+.record .exercise-glyph { background: var(--violet-soft); border: 0; border-radius: 12px; }
+.history-row { border-color: var(--line); }
+
+/* ---------- Perfil ---------- */
+.settings { gap: 8px; }
+.setting-row { border: 0; background: var(--panel); border-radius: 18px; }
+.version-label { letter-spacing: 0; font-size: 12px; }
+
+dialog { border: 0; border-radius: 24px; background: #15131d; }
+
+/* Etiquetas sin el espaciado ancho de la 0.5, en cualquier tarjeta. */
+.workout-hero .eyebrow,
+.streak-home .eyebrow,
+.panel .eyebrow,
+.timer .eyebrow,
+.screen-title-row .eyebrow {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.streak-home .reason-title { font-size: 16px; }
+.streak-home p { font-size: 12.5px; color: var(--muted); }
+.streak-best { font-size: 12.5px; }
