@@ -7,7 +7,7 @@ import android.util.Log;
 
 /**
  * Debug builds only: the emulator checks press the lock-screen buttons and fire the 20:00 reminder without
- * waiting for it (adb shell am broadcast -n ar.bladeproductions.eventox/.DebugNotifyReceiver --es do done).
+ * waiting for it (adb shell am broadcast -n ar.bladeproductions.eventox.dev/ar.bladeproductions.eventox.DebugNotifyReceiver --es do done).
  */
 public class DebugNotifyReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {

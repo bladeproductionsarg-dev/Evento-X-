@@ -369,7 +369,7 @@ await step("1-rutina", "flujo completo", async () => {
   shade = await notices();
   check("7-avisos", "la notificación sigue a la app: pasa al ejercicio siguiente", /Flexiones de brazos/.test(shade), "");
   // «✓ Hecho» pressed on the lock screen (debug receiver = the same code the button runs): the app marks it.
-  await shell(`am broadcast -n ${PKG}/.DebugNotifyReceiver --es do done`);
+  await shell(`am broadcast -n ${PKG}/ar.bladeproductions.eventox.DebugNotifyReceiver --es do done`);
   await page.getByTestId("lift-2").locator(".lift-result").waitFor({ timeout: 8000 }).catch(() => {});
   const pushups = await page.getByTestId("lift-2").textContent().catch(() => "");
   check("7-avisos", "«Hecho» en la pantalla de bloqueo marca el ejercicio en la app (solo repeticiones)", /10 repeticiones/.test(pushups) && !/kg/.test(pushups), pushups.replace(/\s+/g, " ").slice(0, 120));
