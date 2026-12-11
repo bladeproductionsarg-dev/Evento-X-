@@ -20,6 +20,8 @@ import {
   improvements,
   comparableCount,
   formatKg,
+  liftText,
+  isRepsOnly,
   doneCount,
   exerciseDone,
   exerciseTop,
@@ -47,6 +49,7 @@ import {
 import { getGymStatus, saveGym } from "./location.js";
 import { openRoutineEditor, openExercisePicker } from "./routine-editor.js";
 import { libraryEntry, replacementsFor, EQUIPMENT } from "./library.js";
+import { syncNotices, takeWorkoutActions, onWorkoutActions } from "./notices.js";
 import {
   refreshSteps,
   loadHistory,
@@ -107,7 +110,7 @@ const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 const number = (value) =>
   new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
-const APP_VERSION = "0.8.0";
+const APP_VERSION = "0.8.1";
 const main = document.querySelector("main");
 const SEEN_KEY = "evento-x:last-seen";
 let storageAvailable = true;
@@ -151,6 +154,7 @@ let latestSnapshot = null;
 function persist() {
   if (state.active) state.active.updatedAt = Date.now();
   latestSnapshot = JSON.stringify(state);
+  syncNotices(state);
   if (pendingSave) return pendingSave;
   // Resolves true once everything is on disk, false if the write failed.
   pendingSave = (async () => {
@@ -264,12 +268,13 @@ function renderWorkout() {
       const best = personalBest(state.sessions, exercise);
       const record = isRecord(top, best);
       const entry = libraryEntry(exercise);
-      const plan = `${exercise.sets} × ${exercise.reps}${exercise.replaces ? ` · <span class="swap-note">Hoy en lugar de ${html(exercise.replaces)}</span>` : ""}`;
-      const bestLine = best ? `Tu récord: ${formatKg(best.kg)} kg × ${best.reps}` : "Primera vez: lo que marques hoy es tu referencia";
+      const plan = `${exercise.sets} × ${exercise.reps}${isRepsOnly(exercise) ? " · solo repeticiones" : ""}${exercise.replaces ? ` · <span class="swap-note">Hoy en lugar de ${html(exercise.replaces)}</span>` : ""}`;
+      const repsOnly = isRepsOnly(exercise);
+      const bestLine = best ? `Tu récord: ${liftText(best)}` : "Primera vez: lo que marques hoy es tu referencia";
       if (top)
-        return `<article class="lift-card is-done ${record ? "is-record" : ""} ${record && recordFlash === i ? "record-new" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true">${icon("check")}</span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small></div></div><div class="lift-result"><strong>${formatKg(top.kg ?? 0)} kg × ${top.reps}</strong>${record ? `<span class="record-badge" role="status"><img src="./assets/emblema.webp" alt="" aria-hidden="true"/>Nuevo récord</span>` : `<small class="muted">${html(bestLine)}</small>`}<button class="button text" data-action="unmark-exercise" data-index="${i}" aria-label="Corregir ${html(exercise.name)}">Corregir</button></div></article>`;
+        return `<article class="lift-card is-done ${record ? "is-record" : ""} ${record && recordFlash === i ? "record-new" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true">${icon("check")}</span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small></div></div><div class="lift-result"><strong>${liftText(top)}</strong>${record ? `<span class="record-badge" role="status"><img src="./assets/emblema.webp" alt="" aria-hidden="true"/>Nuevo récord</span>` : `<small class="muted">${html(bestLine)}</small>`}<button class="button text" data-action="unmark-exercise" data-index="${i}" aria-label="Corregir ${html(exercise.name)}">Corregir</button></div></article>`;
       const proposal = exerciseProposal(workout, i, state.sessions);
-      return `<article class="lift-card ${i === pending.exercise ? "is-next" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true"></span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small></div>${entry?.cue ? "" : ""}</div><p class="lift-best tiny">${html(bestLine)}</p><div class="lift-inputs"><label><span>Peso máximo</span><input class="lift-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${proposal.kg ?? ""}" placeholder="kg" aria-label="Peso máximo de ${html(exercise.name)} en kilogramos" data-field="kg"/><em>kg</em></label><label><span>Repeticiones</span><input class="lift-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${proposal.reps ?? ""}" aria-label="Repeticiones con ese peso en ${html(exercise.name)}" data-field="reps"/></label><button class="button primary lift-done" data-action="mark-exercise" data-index="${i}" aria-label="Marcar ${html(exercise.name)} como hecho">${icon("check")} Hecho</button></div><button class="button text lift-swap" data-action="swap-exercise" data-index="${i}">Reemplazar por hoy</button></article>`;
+      return `<article class="lift-card ${i === pending.exercise ? "is-next" : ""}" data-index="${i}" data-testid="lift-${i}"><div class="lift-head"><span class="lift-check" aria-hidden="true"></span><div><h3>${html(exercise.name)}</h3><small>${html(exercise.muscle)} · ${plan}</small></div>${entry?.cue ? "" : ""}</div><p class="lift-best tiny">${html(bestLine)}</p><div class="lift-inputs ${repsOnly ? "reps-only" : ""}">${repsOnly ? "" : `<label><span>Peso máximo</span><input class="lift-input" type="number" min="0" max="1000" step="0.5" required inputmode="decimal" value="${proposal.kg ?? ""}" placeholder="kg" aria-label="Peso máximo de ${html(exercise.name)} en kilogramos" data-field="kg"/><em>kg</em></label>`}<label><span>Repeticiones</span><input class="lift-input" type="number" min="1" max="100" step="1" required inputmode="numeric" value="${proposal.reps ?? ""}" aria-label="${repsOnly ? `Repeticiones de ${html(exercise.name)}` : `Repeticiones con ese peso en ${html(exercise.name)}`}" data-field="reps"/></label><button class="button primary lift-done" data-action="mark-exercise" data-index="${i}" aria-label="Marcar ${html(exercise.name)} como hecho">${icon("check")} Hecho</button></div><button class="button text lift-swap" data-action="swap-exercise" data-index="${i}">Reemplazar por hoy</button></article>`;
     })
     .join("");
   return `<div class="workout-bar"><a href="#inicio" class="icon-button" aria-label="Volver al inicio">${icon("back")}</a><h1>Entrenamiento</h1><span class="workout-counter" data-testid="done-count">${done} / ${exercises.length}</span></div>${arrival}<span class="eyebrow">${html(routine.name)}</span><h2 class="exercise-heading">${done === exercises.length ? "¡Todo hecho!" : `${done} de ${exercises.length} ejercicios hechos`}</h2><p class="exercise-subtitle">Marcá cada ejercicio cuando lo termines, con el peso más alto que usaste y sus repeticiones.</p><div class="exercise-steps" aria-hidden="true">${exercises.map((_, i) => `<span class="exercise-step ${exerciseDone(workout, i) ? "completed" : i === pending.exercise ? "current" : ""}"></span>`).join("")}</div>
@@ -936,7 +941,7 @@ main.addEventListener("click", async (event) => {
     const card = button.closest(".lift-card");
     const inputs = [...card.querySelectorAll(".lift-input")];
     for (const input of inputs) if (!input.reportValidity()) return;
-    const value = (field) => Number(card.querySelector(`[data-field="${field}"]`).value);
+    const value = (field) => Number(card.querySelector(`[data-field="${field}"]`)?.value ?? 0);
     try {
       state.active = markExercise(state.active, index, value("kg"), value("reps"));
     } catch (error) {
@@ -1100,6 +1105,35 @@ if (!storageAvailable) toast("Este navegador no permite guardar tus registros.")
 if (!isNative && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 
+// 0.8.1: buttons pressed on the lock screen («Hecho», «Siguiente»). A «Hecho» names its exercise, so a session
+// that changed meanwhile (another exercise in that place, already marked) is never marked by mistake.
+let applyingActions = Promise.resolve();
+function applyWorkoutActions() {
+  applyingActions = applyingActions.then(async () => {
+    const actions = await takeWorkoutActions();
+    if (!actions.length || !state.active) return;
+    const marked = [];
+    for (const item of actions) {
+      const exercise = state.active.routine.exercises[item.index];
+      if (!exercise) continue;
+      if (item.type === "done" && exercise.name === item.name && !exerciseDone(state.active, item.index)) {
+        try {
+          state.active = markExercise(state.active, item.index, Number(item.kg) || 0, Math.round(Number(item.reps)) || exercise.reps);
+          marked.push(exercise.name);
+        } catch {}
+      } else if (item.type === "focus") state.active.exercise = item.index;
+    }
+    state.active.exercise = resumePoint(state.active).exercise;
+    await persist();
+    if (currentRoute() === "rutina") render();
+    if (marked.length) toast(marked.length === 1 ? `${marked[0]} hecho desde la pantalla de bloqueo.` : `${marked.length} ejercicios hechos desde la pantalla de bloqueo.`);
+  }).catch(() => {});
+  return applyingActions;
+}
+void onWorkoutActions(applyWorkoutActions);
+void applyWorkoutActions();
+syncNotices(state);
+
 document.body.classList.toggle("native", isNative);
 initializeAndroid({
   onBack: async () => {
@@ -1127,6 +1161,7 @@ initializeAndroid({
   },
   onResume: () => {
     appActive = true;
+    void applyWorkoutActions();
     setTimeout(celebrateAttendance, 400);
     markSeen();
     updateTimer();

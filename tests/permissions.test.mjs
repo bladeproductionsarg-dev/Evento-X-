@@ -10,7 +10,7 @@ test("the permissions screen asks for each missing item in order, Health Connect
   assert.deepEqual(missingPermissions({ ...all, healthBackground: false }), ["health"]);
   assert.deepEqual(missingPermissions({ ...all, healthAvailable: false, health: false }), []);
   const html = renderPermissionsGate({ ...all, location: false, background: false });
-  assert.match(html, /Antes de empezar · 5 de 7/);
+  assert.match(html, /Antes de empezar · 6 de 8/);
   assert.match(html, /gate-next" data-action="grant-permission" data-kind="location">Permitir ubicación</);
   assert.match(html, /Ubicación siempre/);
   assert.doesNotMatch(renderPermissionsGate({ ...all, healthAvailable: false }), /Health Connect/);

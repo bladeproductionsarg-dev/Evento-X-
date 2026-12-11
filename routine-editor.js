@@ -1,4 +1,4 @@
-import { html, exercisesFromPicks, validRoutine } from "./model.js";
+import { html, exercisesFromPicks, validRoutine, isRepsOnly } from "./model.js";
 import { MUSCLES, EQUIPMENT, searchExercises, sameName } from "./library.js";
 import { WEEKDAYS } from "./streak.js";
 
@@ -123,7 +123,8 @@ function exerciseRow(exercise, i, count) {
   return `<li class="edit-row" data-index="${i}">
     <div class="edit-row-top"><span class="edit-index">${String(i + 1).padStart(2, "0")}</span><div class="edit-name"><strong>${html(exercise.name)}</strong><small>${html(exercise.muscle)}</small></div>
       <div class="edit-tools"><button type="button" class="mini" data-edit="up" aria-label="Subir ${html(exercise.name)}" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="mini" data-edit="down" aria-label="Bajar ${html(exercise.name)}" ${i === count - 1 ? "disabled" : ""}>↓</button><button type="button" class="mini" data-edit="remove" aria-label="Quitar ${html(exercise.name)}">✕</button></div></div>
-    <div class="edit-numbers"><label>Series<input type="number" inputmode="numeric" min="1" max="20" data-field="sets" value="${exercise.sets}" aria-label="Series de ${html(exercise.name)}"/></label><label>Reps<input type="number" inputmode="numeric" min="1" max="100" data-field="reps" value="${exercise.reps}" aria-label="Repeticiones de ${html(exercise.name)}"/></label><label>Kg<input type="number" inputmode="decimal" min="0" max="1000" step="any" data-field="kg" value="${exercise.kg ?? ""}" placeholder="En la sesión" aria-label="Peso de ${html(exercise.name)}"/></label></div>
+    <div class="edit-numbers"><label>Series<input type="number" inputmode="numeric" min="1" max="20" data-field="sets" value="${exercise.sets}" aria-label="Series de ${html(exercise.name)}"/></label><label>Reps<input type="number" inputmode="numeric" min="1" max="100" data-field="reps" value="${exercise.reps}" aria-label="Repeticiones de ${html(exercise.name)}"/></label>${isRepsOnly(exercise) ? "" : `<label>Kg<input type="number" inputmode="decimal" min="0" max="1000" step="any" data-field="kg" value="${exercise.kg ?? ""}" placeholder="En la sesión" aria-label="Peso de ${html(exercise.name)}"/></label>`}</div>
+    <label class="reps-only-toggle"><input type="checkbox" data-edit="reps-only" ${isRepsOnly(exercise) ? "checked" : ""} aria-label="Solo repeticiones en ${html(exercise.name)}"/><span>Solo repeticiones, sin peso</span></label>
   </li>`;
 }
 
@@ -184,6 +185,11 @@ export function openRoutineEditor({ routine, gymDays = [], custom, createCustom,
         onDelete(draft.id);
       }
       return;
+    }
+    if (action === "reps-only") {
+      const exercise = draft.exercises[index];
+      exercise.repsOnly = event.target.checked;
+      if (exercise.repsOnly) exercise.kg = null;
     }
     if (action === "remove") draft.exercises.splice(index, 1);
     if (action === "up" && index > 0) draft.exercises.splice(index - 1, 0, ...draft.exercises.splice(index, 1));

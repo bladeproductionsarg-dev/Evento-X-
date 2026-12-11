@@ -142,7 +142,7 @@ public class GymLocationPlugin extends Plugin {
                 float[] distance = new float[1];
                 Location.distanceBetween(location.getLatitude(), location.getLongitude(), gym.optDouble("latitude"), gym.optDouble("longitude"), distance);
                 boolean inside = GymRules.inside(distance[0], location.getAccuracy(), radius);
-                if (inside) GymStore.record(getContext(), "gps");
+                if (inside) { GymStore.record(getContext(), "gps"); EventoNotify.arrival(getContext()); }
                 result = GymStore.status(getContext()); result.put("inside", inside); result.put("distance", distance[0]); result.put("accuracy", location.getAccuracy());
             }
             call.resolve(result);

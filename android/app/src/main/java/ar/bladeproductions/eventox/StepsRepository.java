@@ -98,13 +98,19 @@ final class StepsRepository {
 
     /** Applies a change under the lock, rolling over to a new day first, and saves it. */
     static StepsLedger update(Context c, Change change) {
+        StepsLedger ledger;
         synchronized (LOCK) {
-            StepsLedger ledger = ledger(c);
+            ledger = ledger(c);
             ledger.rollover(today(), System.currentTimeMillis());
             change.apply(ledger);
             prefs(c).edit().putString("ledger", ledger.encode()).apply();
-            return ledger;
         }
+        // 0.8.1: the goal (and the full day) is noticed with whatever total arrives first, app open or closed.
+        try {
+            StepsState state = display(c);
+            if (state.hasNumber()) EventoNotify.onSteps(c, state.count);
+        } catch (RuntimeException ignored) { }
+        return ledger;
     }
 
     /** Same as {@link #update} but only in memory: the sensor saves every few seconds and when it stops. */

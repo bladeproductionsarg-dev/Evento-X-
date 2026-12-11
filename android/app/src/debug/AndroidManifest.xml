@@ -9,6 +9,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".DebugLocationReceiver" android:exported="true" />
+        <receiver android:name=".DebugNotifyReceiver" android:exported="true" />
         <activity android:name=".DebugWidgetHostActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
     </application>
 </manifest>

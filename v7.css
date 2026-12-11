@@ -503,3 +503,8 @@ main.is-swiping { will-change: transform, opacity; }
 .save-slot.is-full { background: linear-gradient(180deg, #e2b6ff, #a64dff); border-color: transparent; box-shadow: 0 0 10px #b04dff88; }
 .save-replay { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #c79bff55; background: #ffffff0d; color: #efe4ff; font: inherit; font-weight: 700; font-size: 13px; }
 .attendance-circle.saved { background: #a64dff26; border-color: #c79bff; color: #e2b6ff; font-weight: 800; }
+
+/* 0.8.1: exercises with repetitions only (no weight) */
+.lift-inputs.reps-only { grid-template-columns: 1fr auto; }
+.edit-row .reps-only-toggle, .reps-only-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #cdb9df; min-height: 32px; }
+.edit-row .reps-only-toggle input, .reps-only-toggle input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: #b78bff; }

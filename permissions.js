@@ -39,6 +39,12 @@ const ITEMS = [
     button: "Permitir actividad física",
   },
   {
+    id: "notifications",
+    title: "Notificaciones",
+    detail: "Para avisarte la llegada, la meta de pasos, el día completo y el recordatorio de las 20:00, y ver el entrenamiento con el teléfono bloqueado.",
+    button: "Permitir notificaciones",
+  },
+  {
     id: "battery",
     title: "Sin restricción de batería",
     detail: "Para que Android no frene la detección de llegada ni los pasos.",

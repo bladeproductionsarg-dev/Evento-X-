@@ -18,6 +18,8 @@ public class StepsWorker extends Worker {
         // Geofences disappear when location is switched off or Play services resets: put the gym zone back.
         try { GymMonitor.restore(c); } catch (RuntimeException ignored) { }
         StepsScheduler.scheduleMidnight(c);
+        // The 20:00 reminder survives a cleared alarm (an app update, the clock changed).
+        EventoNotify.scheduleReminder(c);
         return Result.success();
     }
 }

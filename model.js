@@ -22,6 +22,14 @@ export function uid(prefix = "id") {
 }
 
 const libraryId = (name) => LIBRARY.find((item) => sameName(item.name, name))?.id;
+const bodyweight = (exercise) => {
+  const entry = LIBRARY.find((item) => (exercise.ref && item.id === exercise.ref) || sameName(item.name, exercise.name));
+  return entry?.equipment === "corporal";
+};
+// 0.8.1 (Felipe): some exercises only need repetitions, no weight. A routine saved before 0.8.1 has no choice
+// stored: a body-weight movement of the catalogue without a planned weight counts as «solo repeticiones».
+export const isRepsOnly = (exercise) =>
+  typeof exercise?.repsOnly === "boolean" ? exercise.repsOnly : Boolean(exercise && (exercise.kg ?? null) === null && bodyweight(exercise));
 const withIds = (exercise) => ({
   id: exercise.id || uid("e"),
   ref: exercise.ref ?? libraryId(exercise.name) ?? null,
@@ -29,7 +37,8 @@ const withIds = (exercise) => ({
   muscle: exercise.muscle,
   sets: exercise.sets,
   reps: exercise.reps,
-  kg: exercise.kg ?? null,
+  kg: exercise.repsOnly === true ? null : exercise.kg ?? null,
+  ...(typeof exercise.repsOnly === "boolean" ? { repsOnly: exercise.repsOnly } : {}),
 });
 
 export const defaultRoutine = () => ({
@@ -58,7 +67,8 @@ export function validExercise(e) {
     Number.isInteger(e.reps) &&
     e.reps >= 1 &&
     e.reps <= 100 &&
-    validKg(e.kg ?? null)
+    validKg(e.kg ?? null) &&
+    (e.repsOnly === undefined || typeof e.repsOnly === "boolean")
   );
 }
 export function validRoutine(routine) {
@@ -175,6 +185,7 @@ export function exercisesFromPicks(picks, defaults = { sets: 3, reps: 10 }) {
       sets: defaults.sets,
       reps: defaults.reps,
       kg: null,
+      repsOnly: item.equipment === "corporal",
     }),
   );
 }
@@ -218,9 +229,13 @@ export function sameExercise(record, exercise) {
   if (record.ref && wanted.ref) return record.ref === wanted.ref;
   return sameName(record.exercise, wanted.name);
 }
+// A reps-only exercise compares only with reps-only marks (kg 0), so an old weighted mark never hides a record.
 function recordsFor(session, exercise) {
-  return session.records.filter((record) => sameExercise(record, exercise));
+  const repsOnly = typeof exercise === "object" && isRepsOnly(exercise);
+  return session.records.filter((record) => sameExercise(record, exercise) && (!repsOnly || record.kg === 0));
 }
+/** «60 kg × 8», or «12 repeticiones» for a mark without weight. */
+export const liftText = ({ kg, reps }) => ((kg ?? 0) > 0 ? `${formatKg(kg)} kg × ${reps}` : `${reps} ${reps === 1 ? "repetición" : "repeticiones"}`);
 
 // The best set the last time this exercise was done, e.g. 60 kg × 8.
 export function lastPerformance(sessions, exercise, before = Infinity) {
@@ -250,14 +265,14 @@ export function formatKg(kg) {
 /** How many exercises of this session had an earlier record to compare with. 0 means: this is the reference. */
 export function comparableCount(session, sessions) {
   const seen = new Map();
-  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null });
+  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null, repsOnly: record.kg === 0 });
   const earlier = sessions.filter((item) => item.id !== session.id);
   return [...seen.values()].filter((exercise) => lastPerformance(earlier, exercise, session.finishedAt)).length;
 }
 
 export function improvements(session, sessions) {
   const seen = new Map();
-  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null });
+  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null, repsOnly: record.kg === 0 });
   const result = [];
   for (const exercise of seen.values()) {
     const name = exercise.name;
@@ -279,7 +294,7 @@ export function improvements(session, sessions) {
       result.push({
         exercise: name,
         kind: "reps",
-        text: `${name} · ${extra === 1 ? "una repetición más" : `${extra} repeticiones más`} con ${formatKg(now.kg)} kg`,
+        text: `${name} · ${extra === 1 ? "una repetición más" : `${extra} repeticiones más`} ${now.kg > 0 ? `con ${formatKg(now.kg)} kg` : "que la última vez"}`,
       });
     }
   }
@@ -339,6 +354,7 @@ export function exerciseProposal(workout, index, sessions = []) {
 }
 export function markExercise(workout, index, kg, reps, now = Date.now()) {
   if (!workout.routine.exercises[index]) throw new Error("Ese ejercicio no está en la sesión.");
+  if (isRepsOnly(workout.routine.exercises[index])) kg = 0;
   if (!Number.isFinite(kg) || kg < 0 || kg > 1000) throw new Error("Revisá el peso máximo (0 a 1000 kg).");
   if (!Number.isInteger(reps) || reps < 1 || reps > 100) throw new Error("Revisá las repeticiones (1 a 100).");
   const next = structuredClone(workout);
@@ -358,8 +374,7 @@ export function personalBest(sessions, exercise, before = Infinity) {
   let best = null;
   for (const session of sessions) {
     if (!(session.finishedAt < before)) continue;
-    for (const record of session.records) {
-      if (!sameExercise(record, exercise)) continue;
+    for (const record of recordsFor(session, exercise)) {
       if (!best || record.kg > best.kg || (record.kg === best.kg && record.reps > best.reps)) best = { kg: record.kg, reps: record.reps, at: session.finishedAt };
     }
   }
@@ -370,12 +385,12 @@ export const isRecord = (top, best) => Boolean(top && best && (top.kg > best.kg 
 export function sessionRecords(session, sessions) {
   const earlier = sessions.filter((item) => item.id !== session.id);
   const seen = new Map();
-  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null });
+  for (const record of session.records) seen.set(record.ref ?? `name:${record.exercise}`, { name: record.exercise, ref: record.ref ?? null, repsOnly: record.kg === 0 });
   const result = [];
   for (const exercise of seen.values()) {
     const top = lastPerformance([session], exercise);
     const best = personalBest(earlier, exercise, session.finishedAt);
-    if (isRecord(top, best)) result.push({ exercise: exercise.name, kg: top.kg, reps: top.reps, text: `${exercise.name} · ${formatKg(top.kg)} kg × ${top.reps}` });
+    if (isRecord(top, best)) result.push({ exercise: exercise.name, kg: top.kg, reps: top.reps, text: `${exercise.name} · ${liftText(top)}` });
   }
   return result;
 }
@@ -404,6 +419,7 @@ export function swapExercise(workout, index, replacement, sessions = []) {
     name: replacement.name,
     muscle: replacement.muscle,
     kg: null,
+    repsOnly: replacement.equipment ? replacement.equipment === "corporal" : isRepsOnly(current),
   };
   if (restoring) delete exercise.replaces;
   else exercise.replaces = original;

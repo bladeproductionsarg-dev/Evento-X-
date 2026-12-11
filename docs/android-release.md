@@ -8,7 +8,7 @@ Evento X 0.8 se instala como **Evento X** (`ar.bladeproductions.eventox`), firma
 - **Progreso** solo con tus datos: la primera sesión es la referencia y después ves mejoras concretas.
 - **Animaciones** de intro, llegada, entrenamiento guardado y hito 60 (con el emblema mientras faltan los videos).
 
-**Instalar**: descargá **evento-x-v0.8.0.apk** desde el Pixel, abrilo y tocá **Actualizar**. No hace falta desinstalar nada.
+**Instalar**: descargá **evento-x-v0.8.1.apk** desde el Pixel, abrilo y tocá **Actualizar**. No hace falta desinstalar nada.
 
 ## Pruebas en emulador
 

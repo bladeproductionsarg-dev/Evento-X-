@@ -46,6 +46,7 @@ public class GymGeofenceReceiver extends BroadcastReceiver {
         Location.distanceBetween(location.getLatitude(), location.getLongitude(), gym.optDouble("latitude"), gym.optDouble("longitude"), distance);
         if (!GymRules.inside(distance[0], location.getAccuracy(), radius)) return false;
         GymStore.record(c, "geofence");
+        EventoNotify.arrival(c);
         c.sendBroadcast(new Intent(GymStore.ACTION_VISIT).setPackage(c.getPackageName()));
         return true;
     }

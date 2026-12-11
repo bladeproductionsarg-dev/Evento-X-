@@ -140,7 +140,7 @@ async function step(journey, name, fn, minutes = 4) {
 // Here they are granted through adb, as if the person tapped «Permitir» on each.
 async function grantAll() {
   await shell("cmd location set-location-enabled true");
-  for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACTIVITY_RECOGNITION", "health.READ_STEPS", "health.READ_HEALTH_DATA_IN_BACKGROUND"]) {
+  for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACTIVITY_RECOGNITION", "health.READ_STEPS", "health.READ_HEALTH_DATA_IN_BACKGROUND", "POST_NOTIFICATIONS"]) {
     try { await shell(`pm grant ${PKG} android.permission.${p}`); } catch (error) { console.log("grant", p, error.message.split("\n")[0]); }
   }
   await shell(`dumpsys deviceidle whitelist +${PKG}`);
@@ -227,7 +227,7 @@ if (OLD_APK) {
     const installed = adb(["install", "-r", NEW_APK], 180000);
     check("0-actualizacion", "la 0.8 se instala encima de la 0.6.0 sin desinstalar", /Success/.test(installed), installed.split("\n").at(-1));
     const version = await shell(`dumpsys package ${PKG} | grep versionName || true`);
-    check("0-actualizacion", "versión instalada 0.8.0", /0\.8\.0/.test(version), version.trim());
+    check("0-actualizacion", "versión instalada 0.8.1", /0\.8\.1/.test(version), version.trim());
     let page = await launch();
     // The 0.6.0 only had precise location: the 0.7.1 asks for the rest before showing anything else.
     await gate(page).waitFor({ timeout: 10000 }).catch(() => {});
@@ -268,7 +268,7 @@ if (OLD_APK) {
   // The other journeys start from a clean install of 0.7, even if the update journey failed half-way.
   current?.close();
   current = null;
-  if (!/0\.8\.0/.test(await shell(`dumpsys package ${PKG} | grep versionName || true`))) {
+  if (!/0\.8\.1/.test(await shell(`dumpsys package ${PKG} | grep versionName || true`))) {
     console.log("la 0.8 no quedó instalada; la instalo para los demás recorridos");
     console.log(adb(["install", "-r", NEW_APK], 180000).split("\n").at(-1));
   }
@@ -313,7 +313,13 @@ await step("1-rutina", "flujo completo", async () => {
   await picker.getByLabel("Buscar ejercicio").fill("sentadilla");
   await picker.getByRole("checkbox", { name: /^Sentadilla Piernas ·/ }).check();
   await picker.getByRole("checkbox", { name: /Sentadilla búlgara/ }).check();
-  await picker.getByRole("button", { name: "Agregar 2 ejercicios" }).click();
+  // 0.8.1: a body-weight exercise comes in as «solo repeticiones» (no weight).
+  await picker.getByLabel("Buscar ejercicio").fill("flexiones de brazos");
+  await picker.getByRole("checkbox", { name: /^Flexiones de brazos/ }).check();
+  await picker.getByRole("button", { name: "Agregar 3 ejercicios" }).click();
+  const repsOnlyBox = await editor.getByLabel("Solo repeticiones en Flexiones de brazos").isChecked().catch(() => false);
+  const kgField = await editor.getByLabel("Peso de Flexiones de brazos").count();
+  check("7-avisos", "un ejercicio de peso corporal entra como «solo repeticiones», sin campo de peso", repsOnlyBox && kgField === 0, `marcado ${repsOnlyBox} · campos de kg ${kgField}`);
   await editor.getByRole("button", { name: "Guardar rutina" }).click();
   await page.evaluate(() => (location.hash = "inicio"));
   await page.getByRole("heading", { name: "Hoy toca Piernas" }).waitFor();
@@ -329,11 +335,13 @@ await step("1-rutina", "flujo completo", async () => {
   const note = await page.locator(".swap-note").textContent();
   check("4-entrenamiento", "reemplazo solo por hoy con una sugerencia del mismo grupo", note === "Hoy en lugar de Sentadilla", `${suggestion} · ${note}`);
   // 0.7.2: each exercise is marked done once, with its top weight and reps.
-  await page.getByLabel(`Peso máximo de ${suggestion} en kilogramos`).fill("60");
+  // The suggestion can be a body-weight squat: since 0.8.1 that one has no weight field.
+  const weighted = (await page.getByLabel(`Peso máximo de ${suggestion} en kilogramos`).count()) > 0;
+  if (weighted) await page.getByLabel(`Peso máximo de ${suggestion} en kilogramos`).fill("60");
   await page.getByRole("button", { name: `Marcar ${suggestion} como hecho` }).click();
   await page.waitForTimeout(800);
   const first = await page.getByTestId("lift-0").textContent();
-  check("4-entrenamiento", "un ejercicio se marca hecho con peso máximo y repeticiones", /60 kg × 10/.test(first), first.replace(/\s+/g, " ").slice(0, 120));
+  check("4-entrenamiento", "un ejercicio se marca hecho con peso máximo y repeticiones", weighted ? /60 kg × 10/.test(first) : /10 repeticiones/.test(first), first.replace(/\s+/g, " ").slice(0, 120));
   await sleep(3000);
   await screenshot("ejercicio-hecho");
   // Kill the app outright mid-session (harsher than swiping it away: no chance to save on the way out).
@@ -351,8 +359,21 @@ await step("1-rutina", "flujo completo", async () => {
   check("1-rutina", "al reabrir sigue la sesión con lo marcado (y el reemplazo de hoy)", /is-done/.test(done) && /is-next/.test(next) && kept.includes(suggestion), `${kept.replace(/\s+/g, " ").slice(0, 80)} · siguiente ${next}`);
   check("1-rutina", "al abrir de nuevo se ve la intro y después la sesión sigue igual", splashHidden);
   await screenshot("retoma-sesion");
+  // 0.8.1 (Felipe): the session is on the lock screen, like a music player, with its buttons.
+  const notices = async () => shell("dumpsys notification --noredact").catch(() => "");
+  let shade = await notices();
+  check("7-avisos", "el entrenamiento en curso aparece como notificación de pantalla de bloqueo", /Sentadilla búlgara/.test(shade) && /✓ Hecho/.test(shade), (shade.match(/android\.title=[^\n]*/g) ?? []).filter((line) => /búlgara|Hecho|Flexiones/.test(line)).join(" · ").slice(0, 160));
   await page.getByLabel("Peso máximo de Sentadilla búlgara en kilogramos").fill("20");
   await page.getByRole("button", { name: "Marcar Sentadilla búlgara como hecho" }).click();
+  await page.waitForTimeout(1500);
+  shade = await notices();
+  check("7-avisos", "la notificación sigue a la app: pasa al ejercicio siguiente", /Flexiones de brazos/.test(shade), "");
+  // «✓ Hecho» pressed on the lock screen (debug receiver = the same code the button runs): the app marks it.
+  await shell(`am broadcast -n ${PKG}/.DebugNotifyReceiver --es do done`);
+  await page.getByTestId("lift-2").locator(".lift-result").waitFor({ timeout: 8000 }).catch(() => {});
+  const pushups = await page.getByTestId("lift-2").textContent().catch(() => "");
+  check("7-avisos", "«Hecho» en la pantalla de bloqueo marca el ejercicio en la app (solo repeticiones)", /10 repeticiones/.test(pushups) && !/kg/.test(pushups), pushups.replace(/\s+/g, " ").slice(0, 120));
+  await screenshot("hecho-desde-bloqueo");
   await page.getByRole("button", { name: "Terminar y guardar sesión" }).click();
   // 0.7.1: no clip. The button confirms the save in place and Inicio shows the summary right away, with its gains.
   await page.getByRole("button", { name: "✓ Sesión guardada" }).waitFor({ timeout: 10000 }).catch(() => {});
@@ -361,12 +382,16 @@ await step("1-rutina", "flujo completo", async () => {
   await summary.waitFor({ timeout: 10000 });
   const savedText = await summary.textContent();
   const stored = await savedState();
-  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /2 ejercicios/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator('.moment:not([data-moment="intro"])').count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
+  check("4-entrenamiento", "resumen inmediato después del guardado, con el resumen real y sin clip", /Piernas/.test(savedText) && /3 ejercicios/.test(savedText) && stored?.sessions?.length === 1 && (await page.locator('.moment:not([data-moment="intro"])').count()) === 0 && (await page.evaluate(() => location.hash)) === "#inicio", savedText.replace(/\s+/g, " ").slice(0, 160));
   // 0.7.7 (Felipe): Inicio marks the day as done, with the gym's emblem landing (and its sound) once.
   const dayDone = await page.evaluate(() => { const card = document.querySelector('[data-testid="day-done"]'); return card ? { eyebrow: card.querySelector(".eyebrow")?.textContent, emblem: card.querySelector(".flame-done")?.className ?? "", played: Boolean(window.__eventoX?.dayDone) } : null; });
   check("4-entrenamiento", "Inicio: «Día completado» con el emblema del gimnasio animado", dayDone?.eyebrow === "Día completado" && /flame-done/.test(dayDone.emblem) && dayDone.played, JSON.stringify(dayDone));
   await sleep(1200);
   await screenshot("dia-completado");
+  const after = await shell("dumpsys notification --noredact").catch(() => "");
+  check("7-avisos", "al guardar la sesión la notificación del entrenamiento se va", !/Flexiones de brazos/.test(after) && !/✓ Hecho/.test(after));
+  const alarms = await shell(`dumpsys alarm | grep -c "ar.bladeproductions.eventox.REMINDER" || true`);
+  check("7-avisos", "el recordatorio de las 20:00 queda programado", Number(alarms.trim()) > 0, `${alarms.trim()} alarmas`);
   await screenshot("resumen-entrenamiento-guardado");
   await page.evaluate(() => (location.hash = "progreso"));
   const history = await page.locator(".history-row").first().textContent();
@@ -435,6 +460,9 @@ await step("2-racha", "llegada con el teléfono bloqueado", async () => {
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   check("2-racha", "Android registró la llegada con pantalla bloqueada (geofence)", visits.includes("geofence"), `${seconds} s`);
+  await sleep(2000);
+  const arrivalShade = await shell("dumpsys notification --noredact").catch(() => "");
+  check("7-avisos", "notificación «Llegaste al gimnasio» con el teléfono bloqueado", /Llegaste al gimnasio/.test(arrivalShade), "");
   writeFileSync(`${OUT}/gym-prefs-after-arrival.xml`, visits);
 }, 8);
 

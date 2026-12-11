@@ -59,6 +59,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/steps_widget_info" />
         </receiver>
+        <receiver android:name=".NotifyReceiver" android:exported="false" />
         <receiver android:name=".GymBootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -84,4 +85,6 @@
          midnight on time (the widget). Both are asked on the permissions screen when the app opens. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 0.8.1: arrival, steps goal, full day, the 20:00 reminder and the workout on the lock screen. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
