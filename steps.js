@@ -224,8 +224,8 @@ export function renderStepsScreen() {
     ${needsAccess ? `<section class="panel steps-help" id="steps-permission"><h2 class="section-heading">¿Para qué es el permiso?</h2><p class="tiny">Evento X lee el <strong>total de pasos por día</strong> que guarda Health Connect (lo cargan tu Pixel, Fitbit u otras apps). Con «lectura en segundo plano» el widget se mantiene al día con la app cerrada. No guardamos tus recorridos ni enviamos datos a ningún servidor.</p><button class="button text wide" data-action="steps-settings">Abrir permisos de Health Connect</button></section>` : ""}
     ${background}${widget}
     <label class="goal-row"><span>Meta diaria</span><select class="text-input" data-action-change="steps-goal" aria-label="Meta diaria de pasos">${GOALS.map((value) => `<option value="${value}" ${value === goal ? "selected" : ""}>${fmt(value)} pasos</option>`).join("")}</select></label>
-    <p class="field-hint">Caminar suma días a tu racha de pasos. La racha del gimnasio depende solo de la llegada.</p>
-    ${android && !needsAccess ? '<button class="button text wide" data-action="steps-settings">Permisos de Health Connect</button>' : ""}`;
+    <p class="field-hint">Caminar suma días a tu racha de pasos. La racha del gimnasio depende solo de la llegada.</p>`;
+  // 0.8.2 (Felipe): with every permission granted the screen no longer talks about permissions.
 }
 
 // ---- Painting new numbers in place: no re-render, so scroll, focus and the chosen tab stay put.

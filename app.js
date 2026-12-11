@@ -110,7 +110,7 @@ const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 const number = (value) =>
   new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
-const APP_VERSION = "0.8.1";
+const APP_VERSION = "0.8.2";
 const main = document.querySelector("main");
 const SEEN_KEY = "evento-x:last-seen";
 let storageAvailable = true;
